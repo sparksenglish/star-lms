@@ -118,7 +118,7 @@ function render0(){
   if(UI.pwMust||UI.pwOpen){stopAudio();document.getElementById("app").innerHTML=pwView();return}
   if(!(UI.open&&BY[UI.open].type==="module"&&(UI.role==="teacher"||previewing()))) stopAudio();
   if(UI.role==="teacher"){const su=UI.uid,sp=!UI.acct&&!UI.slsaLater&&UI.open!==SLSA_AFTER&&slsaDue(su)&&!UBY[su].slsaSeen&&!UBY[su].slsa;
-    if(sp)stopAudio();document.getElementById("app").innerHTML=UI.acct?acctView():sp?slsaPage(su):teacherView();return}
+    if(sp)stopAudio();document.getElementById("app").innerHTML=sp?slsaPage(su):learnerHub();return}   /* learnerHub: AppLearnerHome (left menu + panel) */
   if(UI.center){document.getElementById("app").innerHTML=UI.sel&&UBY[UI.sel]?centerDetail(UI.sel):centerView();return}
   document.getElementById("app").innerHTML=(UI.sel||UI.tTab==="users"?trainerView():UI.tTab==="courses"?coursesHub():UI.tTab==="settings"?settingsHub():trainerHome());   /* coursesHub, settingsHub: AppManage (master trainers get the Manage tools) */
 }
