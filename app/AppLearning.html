@@ -24,7 +24,7 @@ function tkBlock(b){
 /* item views */
 function itemHead(u,it){
   const st=state(u,it),[c,l]=CHIP[st];
-  return `<button class="backpill" data-act="back"><span aria-hidden="true">\u2190</span> Back to ${UI.session!=null?esc(sFull(it.s)):"My Journey"}</button>
+  return `<button class="backpill" data-act="back"><span aria-hidden="true">\u2190</span> Back to ${esc(COURSE[cOf(it)]||"my course")}</button>
   <div class="row" style="margin-top:8px"><div style="min-width:0"><div class="eyebrow">${esc(sFull(it.s))} \u00b7 ${KN(it)} \u00b7 ${durTxt(it)}</div><h2 style="margin-top:4px">${esc(it.title)}</h2></div>${st==="join"?"":`<span class="chip ${c} sp">${l}</span>`}</div>
   <p class="muted" style="margin:6px 0 0;max-width:62ch">${esc(it.desc)}</p>`;
 }
@@ -272,7 +272,6 @@ function moduleView(u,it){
   </div>
   ${pv?previewCheck(ccqFor(it,i),i):ccqCard}
   <div class="stack" style="gap:8px"><div class="row"><span class="eyebrow">Slides</span><span class="muted num sp" style="font-size:12.5px">${pv?N+" slides":(done?N:p.heard)+" of "+N+" complete"}</span></div><div class="parts">${strip}</div></div>
-  ${pv?"":askBox(u,it,part,i===N-1)}
   ${part.narr&&(!part.view||pv)?`<details ${part.src?"":"open"}><summary>${part.src?"Transcript for this slide":"Narration for this slide (audio coming soon)"}</summary><p class="muted" style="margin:8px 0 0;max-width:65ch">${esc(part.narr)}</p></details>`:""}
   ${pv?scriptBox(it):""}
   ${pv?TASKS.filter(t=>t.after===it.id).map(t=>`<div class="eyebrow" style="margin-top:6px">Shown after this module</div>`+taskCard("PV",t).replace('<section class="card stack"','<section class="stack" style="border:1px dashed var(--line);border-radius:14px;padding:16px"')).join(""):""}

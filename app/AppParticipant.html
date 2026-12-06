@@ -22,16 +22,10 @@ function teacherView(){
     nx=`<div class="eyebrow">${n.id===(lmsItems(cur)[0]||{}).id&&cur!=="onb"?"New course unlocked":"Next action"}</div><h2>${esc(verb)}</h2><p class="meta" style="margin:0">${esc(sFull(n.s))} \u00b7 ${esc(KN(n))} \u00b7 ${durTxt(n)}</p><button class="btn btn-y" data-act="open" data-id="${n.id}">${btn} \u2192</button>`;
   }
   const rv=courseDone(u,cur);
-  const crumb=`<nav class="crumb" aria-label="Breadcrumb"><button class="backpill" data-act="home"><span aria-hidden="true">\u2190</span> My courses</button><span class="muted">/</span><b>${COURSE[cur]}</b></nav>`;
-  const hero=`<section class="hero">
-    <div class="stack" style="gap:10px;position:relative;z-index:1">
-      <div class="eyebrow">Sparks English \u00b7 ${COURSE[cur]}</div>
-      <h1>Welcome, ${esc(user.name.split(" ")[0])}</h1>
-      <div class="row meta"><span>${esc(user.center)} \u00b7 ${esc(user.path)}</span><span class="sp num">${pct}%</span></div>
-      <div class="bar"><i style="width:${pct}%"></i></div>
-      <div class="meta num">${done} of ${its.length} ${cur==="psr"?"Presale Readiness":"required"} items${cur==="onb"?` \u00b7 ${TASKS.filter(t=>taskSub(u,t.id)).length} of ${TASKS.length} tasks`:""}${n?` \u00b7 Current: <b style="color:var(--on-navy)">${esc(sFull(n.s))}</b>`:""}</div>
-    </div>
-    <div class="next">${nx}</div></section>${rv?`<section class="card row rvmode" style="padding:14px 18px"><div><b>Review mode</b><div class="muted" style="font-size:13px">You've finished ${esc(COURSE[cur])}. Every module and slide stays open to read again, with no waiting. Quizzes show your results; they can't be retaken.</div></div><button class="btn btn-g sp" data-act="tab" data-v="scores">My results \u2192</button></section>`:""}`;
+  const ci=lmsItems(cur), tm=Math.floor(ci.reduce((a,i)=>a+itSecs(i),0)/60), mins=tm>=60?`${Math.floor(tm/60)} h${tm%60?" "+tm%60+" min":""}`:tm+" min";
+  /* Participant redesign, stage 2 (7 Dec 2026): a calm header, the whole outline on the Journey tab, a side column; a lesson gets outline | slide | questions. Rules and saves are unchanged. */
+  const header=`<section class="cph"><div class="cphl"><div class="eyebrow">Sparks English</div><h1>${COURSE[cur]}</h1><p class="muted">${cSess(cur).length} ${cur==="psr"&&CPMODE?"checkpoints":"sessions"} · ${ci.length} items · ${mins}</p></div>
+    <div class="cphr"><div class="row" style="gap:12px;flex-wrap:nowrap"><div class="bar lightbar" style="flex:1"><i style="width:${pct}%"></i></div><b class="num">${pct}%</b></div><small class="muted num">${done} of ${its.length} items done${cur==="onb"?` · ${TASKS.filter(t=>taskSub(u,t.id)).length} of ${TASKS.length} tasks`:""}</small></div></section>${rv?`<section class="card row rvmode" style="padding:14px 18px"><div><b>Review mode</b><div class="muted" style="font-size:13px">You've finished ${esc(COURSE[cur])}. Every module and slide stays open to read again, with no waiting. Quizzes show your results; they can't be retaken.</div></div><button class="btn btn-g sp" data-act="tab" data-v="scores">My results →</button></section>`:""}`;
   const tl=[["journey","Journey"],["scores",rv?"My results":"My Scores"],["reflections","My Reflections"],["questions","My Questions"]];
   if(cur==="onb") tl.splice(1,0,["tasks",`Onboarding tasks (${TASKS.filter(t=>taskSub(u,t.id)).length}/${TASKS.length})`]);
   if(cur==="onb"&&chkAud(u)){const cs=chkSum(u);tl.splice(tl.findIndex(t=>t[0]==="tasks")+1,0,["chk",`New Hire Checklist (${cs.pct}%)`])}
@@ -50,14 +44,26 @@ function teacherView(){
   else if(UI.tab==="sttk") main=toolkitView(TOOLKIT_ST,STK_LAB);
   else if(UI.tab==="chk") main=chkView(u);
   else if(String(UI.tab).startsWith("pg:")) main=pageView(UI.tab.slice(3));
-  else main=UI.open?itemView(u,BY[UI.open]):cur==="psr"&&CPMODE?cpCard(u,UI.session):sessionCard(u,UI.session);
-  const mapBtn=`<button class="mapbtn" data-act="mapopen" aria-expanded="${!!UI.mapOpen}"><span aria-hidden="true">\u2630</span> Course map</button>`;
-  /* The course map is a narrow strip on every tab (Journey included); the strip opens the full map as a drawer. */
-  const mini=true;
-  const strip=mini?`<nav class="mapstrip" aria-label="Course map (folded)"><button class="msbtn" data-act="mapopen" aria-expanded="${!!UI.mapOpen}" aria-controls="mapcol" title="Open the course map"><span aria-hidden="true">\u2630</span><span class="mslab">Course map</span></button><small class="num muted">${pct}%</small>${cSess(cur).map((S,k)=>{const its=ITEMS.filter(i=>i.s===S.n&&!isSkipIt(i)),tk=cur==="onb"&&sessTask(S.n),full=its.every(i=>isDone(u,i))&&(!tk||taskSub(u,tk.id));return `<button class="msdot ${full?"ok":""} ${n&&n.s===S.n?"here":""}" data-act="session" data-v="${S.n}" title="Session ${k+1}: ${esc(S.title)}" aria-label="Session ${k+1}: ${esc(S.title)}${full?" (done)":""}">${full?"\u2713":k+1}</button>`}).join("")}</nav>`:"";
-  /* Presale with checkpoints: the course map runs across the top (Journey tab), no sidebar. */
-  if(cur==="psr"&&CPMODE) return crumb+hero+tabs+(UI.tab==="journey"?cpMap(u):"")+`<div class="stack">${main}</div>`;
-  return crumb+hero+mapBtn+tabs+`<div class="lmap ${mini?"folded":""}">${strip}<aside class="mapcol stack ${UI.mapOpen?"open":""}" id="mapcol"><div class="row mapx"><b>Course map</b><button class="link sp" data-act="mapclose">Close</button></div>${journeyCard(u,cur)}${scoreTiles(u)}</aside>${UI.mapOpen?'<div class="mapscrim" data-act="mapclose"></div>':""}<div class="stack lmain">${main}</div></div>`;
+  else main=UI.open?itemView(u,BY[UI.open]):cur==="psr"&&CPMODE?cpCard(u,UI.session):cpOutline(u,cur);
+  if(UI.tab==="journey"&&UI.open&&BY[UI.open]) return lessonLayout(u,cur,BY[UI.open],main);
+  if(UI.tab!=="journey") return header+tabs+`<div class="stack">${main}</div>`;
+  return header+tabs+(cur==="psr"&&CPMODE?cpMap(u):"")+`<div class="cpgrid"><div class="stack" style="min-width:0">${main}</div><aside class="cpside">${cpSide(u,nx)}</aside></div>`;
+}
+/* the side column of the course page: what to do next, what is due, scores */
+function cpSide(u,nx){return `<section class="card cpnext stack">${nx}</section>${mgCard("Due soon","",lhWeekHtml(lhWeek(u).slice(0,4)))}${scoreTiles(u)}`}
+/* the whole outline: a card per session (the current one open), each item a row */
+function cpOutline(u,cur){
+  const n=nextItem(u), lockAll=!cOpen(u,cur)||(cur==="onb"&&!onbStarted(u));
+  const row=it=>{const st=state(u,it),[c,l]=CHIP[st],b=blockers(u,it),isN=n&&n.id===it.id,lk=st==="locked"||lockAll;
+    const sub=st==="locked"?(timeLock(u,it)?"Opens "+dayTxt(openAt(u,it)):"Complete first: "+b.map(x=>short(BY[x])).join(", ")):`${KN(it)} · ${durTxt(it)} · ${req(it)}`;
+    return `<button class="cpi ${st==="done"?"is-done":""} ${isN&&!lk?"is-next":""}" ${lk?"disabled":""} data-act="open" data-id="${it.id}">${itIcon(it,st==="done"||st==="attended")}<span class="cpit"><b>${esc(it.title)}</b><small>${esc(sub)}</small></span>${isN&&!lk?`<span class="cpgo">${it.type==="module"&&P(u,it.id).started?"Continue":"Start"}</span>`:`<span class="chip ${c}">${st==="locked"?"🔒 ":""}${l}</span>`}</button>`};
+  const cards=cSess(cur).map((S,k)=>{const all=ITEMS.filter(i=>i.s===S.n),its=all.filter(i=>!isSkipIt(i)),tk=cur==="onb"&&sessTask(S.n),tkd=tk&&taskSub(u,tk.id),
+    tot=its.length+(tk?1:0), dn=its.filter(i=>isDone(u,i)).length+(tkd?1:0), full=tot&&dn>=tot, op=mapOpen(S,n), here=n&&n.s===S.n;
+    const tkRow=tk?(()=>{const open=taskOpen(u,tk)&&!lockAll,late=!tkd&&Date.now()>taskDue(u);
+      return `<button class="cpi ${tkd?"is-done":""}" ${open?"":"disabled"} data-act="opentask" data-id="${tk.id}">${itIcon(null,!!tkd,"task")}<span class="cpit"><b>Onboarding task: ${esc(tk.title)}</b><small>${tkd?`Submitted ${fmt(tkd.at)} · ${TASK_W}% of this session`:open?`Submit a link · counts ${TASK_W}% of this session · due ${fmtDay(taskDue(u))}`:`Complete first: ${esc(short(BY[tk.after]))}`}</small></span><span class="chip ${tkd?"c-done":!open?"":late?"c-bad":"c-wait"}">${tkd?"Submitted":!open?"🔒 Locked":late?"Overdue":"To submit"}</span></button>`})():"";
+    return `<section class="cps ${op?"open":""} ${here?"here":""} ${full?"full":""}"><button class="cpsh" data-act="jtoggle" data-v="${S.n}" aria-expanded="${op}"><span class="cpsn" aria-hidden="true">${full?"✓":k+1}</span><span class="cpst"><small>Session ${k+1} · ${sessDur(S.n)}</small><b>${esc(S.title)}</b></span><span class="cpsc num" aria-label="${dn} of ${tot} done">${dn}/${tot}</span><span class="chev" aria-hidden="true"></span></button>
+     ${op?`<div class="cpsb">${S.goal?`<p class="muted">${esc(S.goal)}</p>`:""}${all.map(row).join("")}${tkRow}</div>`:""}</section>`}).join("");
+  return `<div class="cpo">${cards}<label class="mall"><input type="checkbox" data-act="jall" ${UI.jall?"checked":""}> Open all sessions</label></div>`;
 }
 const COURSE_INFO={
  onb:{tag:"Everyone \u00b7 Start here",who:"L&D Team",blurb:"Get to know Seven Retail and Sparks English, your teacher persona, conduct and safeguarding, and the Sparks Way of Teaching.",ini:"AO",cls:"cb-onb"},

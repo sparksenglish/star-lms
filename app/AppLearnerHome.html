@@ -30,6 +30,10 @@ function lhWeek(u){
   const k=chkAud(u)?chkSum(u):null;if(k&&!k.complete&&k.due&&k.due<end)out.push({t:k.due,kind:"due",title:"New Hire Checklist: "+k.left+" left",sub:k.overdue?"Overdue":"Due",late:k.overdue,go:"chk"});
   return out.sort((a,b)=>a.t-b.t).slice(0,6);
 }
+function lhWeekHtml(wk){
+  return wk.length?`<ul class="lhweek">${wk.map(e=>{const d=new Date(e.t);return `<li><span class="lhdate ${e.late?"late":""}"><b class="num">${d.getDate()}</b><small>${d.toLocaleDateString("en-GB",{weekday:"short"})}</small></span><span class="lhwt"><b>${esc(e.title)}</b><small class="${e.late?"t-bad":"muted"}">${esc(e.sub)}</small></span>
+    ${e.meet&&e.kind==="live"?`<a class="btn btn-g" href="${esc(e.meet)}" target="_blank" rel="noopener">${lic("meet",16)} Join</a>`:e.go?`<button class="link" data-act="lnav" data-v="${e.go}">Open</button>`:`<button class="link" data-act="lgo" data-c="${e.c}" data-id="${e.id}">Open</button>`}</li>`}).join("")}</ul>`:`<p class="muted" style="margin:0">Nothing due this week.</p>`;
+}
 function learnerHome(u){
   const user=UBY[u], nx=lhNext(u), wk=lhWeek(u), ck=chkAud(u)?chkSum(u):null, cs=myCourses(u);
   const open=cs.filter(c=>cOpen(u,c)), items=open.flatMap(c=>lmsItems(c)), done=items.filter(i=>isDone(u,i)).length;
@@ -40,8 +44,7 @@ function learnerHome(u){
       <div class="row" style="gap:10px"><div class="bar lightbar" style="flex:1;height:6px"><i style="width:${pct}%"></i></div><small class="num muted">${pct}% of the course</small></div></div>
       <div class="lhcr">${lock?`<span class="mgchip">Opens ${esc(dayTxt(openAt(u,n)))}</span><button class="btn btn-g" data-act="lnav" data-v="c:${c}">See the course</button>`:`<button class="btn btn-y" data-act="lgo" data-c="${c}" data-id="${n.id}">${n.type==="module"&&P(u,n.id).started?"Continue":"Start"} ${lic("play",16)}</button>`}</div></section>`}
   else cont=`<section class="lhcont"><div class="lhcl"><span class="muted">All caught up</span><h2>${cs.some(c=>!cOpen(u,c))?"Nothing to do right now":"You've finished your courses"}</h2><p class="muted">Every module stays open to read again.</p></div></section>`;
-  const week=wk.length?`<ul class="lhweek">${wk.map(e=>{const d=new Date(e.t);return `<li><span class="lhdate ${e.late?"late":""}"><b class="num">${d.getDate()}</b><small>${d.toLocaleDateString("en-GB",{weekday:"short"})}</small></span><span class="lhwt"><b>${esc(e.title)}</b><small class="${e.late?"t-bad":"muted"}">${esc(e.sub)}</small></span>
-    ${e.meet&&e.kind==="live"?`<a class="btn btn-g" href="${esc(e.meet)}" target="_blank" rel="noopener">${lic("meet",16)} Join</a>`:e.go?`<button class="link" data-act="lnav" data-v="${e.go}">Open</button>`:`<button class="link" data-act="lgo" data-c="${e.c}" data-id="${e.id}">Open</button>`}</li>`}).join("")}</ul>`:`<p class="muted" style="margin:0">Nothing due this week.</p>`;
+  const week=lhWeekHtml(wk);
   const card=c=>{const lock=!cOpen(u,c), pct=coursePct(u,c), n=nextItem(u,c), I=COURSE_INFO[c];
     return `<button class="lhcourse ${I.cls} ${lock?"locked":""}" data-act="lnav" data-v="c:${c}" ${lock?"disabled":""}><span class="lhband" aria-hidden="true"></span><span class="lhct"><small class="muted">${esc(I.tag)}</small><b>${esc(COURSE[c])}</b>
       <small class="muted">${lock?(c==="onb"?"Starts "+esc(dayTxt(user.batch)):"Opens after Academic Onboarding"):!n?"Completed":pct+"% done"}</small></span>${lock?lic("lock"):`<span class="lhring" style="--p:${pct}"><span class="num">${pct}%</span></span>`}</button>`};
@@ -59,4 +62,32 @@ Object.assign(ACT,{
 MGC.lnav=el=>ACT.lnav({v:el.value});
 /* the existing buttons (course crumbs, Home, Settings) also leave the My work pages */
 for(const k of ["home","course","settings"]){const f=ACT[k];ACT[k]=(d,e)=>{UI.lsec=null;return f(d,e)}}
+
+/* ---------- Participant redesign, stage 2 (7 Dec 2026): the lesson layout ----------
+   Outline (left, can be hidden) | the item | "Ask a question" (right, modules only, can be closed). On a phone the outline and
+   the question panel are bottom sheets, closed until opened. Same rules and saves as before. */
+const lsWide=()=>!matchMedia("(max-width:900px)").matches;
+const lsOutOn=()=>UI.lsOut??lsWide(), lsAskOn=()=>UI.lsAsk??lsWide();
+function askPanel(u,it){
+  const p=P(u,it.id), L=partsOf(it), N=L.length, i=Math.min(p.part??0,N-1), last=i===N-1, mine=(DB.questions[u]||[]).filter(q=>q.item===it.id);
+  const where=cOf(it)==="psr"?"your presale simulation":cOf(it)==="stm"?"your next check-in with your Teacher Leader or L&D":"the next Readiness Discussion";
+  return `<aside class="lsask card stack" aria-label="Ask a question"><div class="row"><h2 style="font-size:15px;margin:0">Ask a question</h2><button class="link sp" data-act="lsask">Close</button></div>
+   <p class="muted" style="margin:0;font-size:12.5px">${last?"About this module":"About slide "+(i+1)+" of "+N}</p>
+   <textarea id="askq" rows="4" placeholder="${last?"Anything you’d like to clarify from this module?":"What would you like to clarify about this slide?"}">${esc(UI.askDraft||"")}</textarea>
+   <button class="btn btn-n" data-act="ask">Send question</button><small class="muted" style="font-size:12px">Optional. Your trainer will go over questions in ${where}.</small>
+   <div class="lsqs"><div class="eyebrow">Earlier questions${mine.length?" ("+mine.length+")":""}</div>${mine.length?qList(mine,false):`<p class="muted" style="margin:6px 0 0;font-size:12.5px">None yet. Anything you ask here goes to your trainer.</p>`}</div></aside>`;
+}
+function lessonLayout(u,cur,it,main){
+  const locked=timeLock(u,it), isMod=it.type==="module"&&!locked&&u!=="PV", o=lsOutOn(), a=isMod&&lsAskOn();
+  const bar=`<div class="lsbar"><nav class="crumb" aria-label="Breadcrumb"><button class="link" data-act="back">${esc(COURSE[cur])}</button><span class="muted">/</span><span>${esc(sFull(it.s))}</span><span class="muted">/</span><b>${esc(short(it))}</b></nav>
+    <span class="sp row" style="gap:8px"><button class="btn btn-g" data-act="lsout" aria-pressed="${o}">Outline</button>${isMod?`<button class="btn btn-g" data-act="lsask" aria-pressed="${a}">Ask a question</button>`:""}</span></div>`;
+  const out=o?`<aside class="lsout" aria-label="Course outline"><div class="row lsxh"><b>Course outline</b><button class="link sp" data-act="lsclose">Close</button></div>${journeyCard(u,cur)}</aside>`:"";
+  return bar+`<div class="lsn ${o?"o":""} ${a?"a":""}">${out}<div class="stack lsmain" style="min-width:0">${main}</div>${a?askPanel(u,it):""}</div>${(o||a)?`<div class="lscrim" data-act="lsclose"></div>`:""}`;
+}
+Object.assign(ACT,{
+  lsout:()=>{UI.lsOut=!lsOutOn();if(UI.lsOut&&!lsWide())UI.lsAsk=false;render();try{paintPlayer()}catch(e){}},
+  lsask:()=>{UI.lsAsk=!lsAskOn();if(UI.lsAsk&&!lsWide())UI.lsOut=false;render();try{paintPlayer()}catch(e){}},
+  lsclose:()=>{if(!lsWide()){UI.lsOut=false;UI.lsAsk=false}render();try{paintPlayer()}catch(e){}}
+});
+{const f=ACT.open;ACT.open=(d,e)=>{if(!lsWide()){UI.lsOut=false;UI.lsAsk=false}return f(d,e)}}
 /* end of AppLearnerHome */
