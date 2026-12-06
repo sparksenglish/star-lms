@@ -42,10 +42,33 @@
     if (r && r.ok) return r.data;
     throw r || { error: "server", message: "The server sent an unexpected reply. Please try again." };
   }
+  /* The course content is kept on the device: the app says which version it has (cv), and the server sends the content
+     only when it changed. Sign-ins and reloads then carry just the person's own data. */
+  const BOOT = new Set(["login", "resume", "codeLogin"]), CKEY = "starlms.content";
+  const kept = () => { try { return JSON.parse(g.localStorage.getItem(CKEY) || "null"); } catch (e) { return null; } };
+  function withContent(action, data) {
+    if (!BOOT.has(action)) return data;
+    const k = kept();
+    return k && k.v ? Object.assign({}, data, { cv: k.v }) : data;
+  }
+  function fillContent(action, out) {
+    if (!BOOT.has(action) || !out || !out.contentVersion) return out;
+    if (out.content == null) { const k = kept(); if (k && k.v === out.contentVersion) out.content = k.c; }
+    else { try { g.localStorage.setItem(CKEY, JSON.stringify({ v: out.contentVersion, c: out.content })); } catch (e) { } }
+    return out;
+  }
   function callApi(action, data) {
-    return once(action, data).catch(e => {
-      if (e && e.error === "timeout" && QUIET.has(action)) return once(action, data);   // sent once more, quietly
+    const d = withContent(action, data);
+    return once(action, d).catch(e => {
+      if (e && e.error === "timeout" && QUIET.has(action)) return once(action, d);   // sent once more, quietly
       throw e;
+    }).then(out => {
+      if (BOOT.has(action) && out && out.content == null && out.contentVersion) {   // kept copy missing or unreadable: ask for it
+        const f = fillContent(action, out);
+        if (f.content == null) return once(action, data).then(o => fillContent(action, o));
+        return f;
+      }
+      return fillContent(action, out);
     });
   }
   callApi.limits = limits;
