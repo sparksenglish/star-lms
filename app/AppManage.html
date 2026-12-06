@@ -1,0 +1,478 @@
+/* STAR app file AppManage */
+/* ---------- Manage (rewrite step 8): master trainers only ----------
+   Courses tab: "Teachers and batches" | "Content". Content has a left menu (course switch, Modules, Sessions, Tasks,
+   Course pages, Toolkits, Discussions, New Hire Checklist, Search words) and one working panel. A module opens in the
+   builder: a tree on the left (details, slides, questions, practice checks) and the selected part on the right.
+   Settings tab: Your account, People, App settings, Health, Logs, Jobs.
+   Changes save as you leave a field (the server answers at once and writes to the Sheet in the background); work done by
+   Apps Script (slides, images, audio, publishing) shows "Saving..." until it is done. Every change is in the AuditLog. */
+const MG={saving:0,saved:0,err:"",settings:null,health:null,setup:null,logs:{},logKind:"error",logQ:"",mods:null,courses:null,slides:{},info:{},rows:{},pages:null,dirty:false,busy:{},res:{}};
+const MG_P={onb:"ONB",psr:"PSR",stm:"STM"}, MG_C={ONB:"onb",PSR:"psr",STM:"stm"};
+const MG_TYPE={module:"Module",pre_test:"Pre-test",post_test:"Post-test",check:"Check",task:"Task",reflection:"Reflection"};
+const isMaster=()=>{const m=meT();return !!(m&&m.master)};
+/* a small set of line icons (24px grid, stroke) */
+const MG_IC={user:"M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20c1.5-3.5 4.5-5 8-5s6.5 1.5 8 5",people:"M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c1-3 3.5-4.5 6.5-4.5s5.5 1.5 6.5 4.5M16 4.3a3.5 3.5 0 0 1 0 6.4M18 15.6c1.7.6 2.9 2 3.5 4.4",
+ sliders:"M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M16 4v4M10 10v4M18 16v4",pulse:"M3 12h4l2.5-6 5 12 2.5-6h4",list:"M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01",
+ play:"M7 5l12 7-12 7z",book:"M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5",cal:"M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",task:"M5 4h14v16H5zM9 9l2 2 4-4M9 15h6",
+ page:"M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5",box:"M4 7l8-4 8 4v10l-8 4-8-4zM4 7l8 4 8-4M12 11v10",chat:"M4 5h16v11H9l-5 4z",clip:"M8 4h8v3H8zM6 6H5v15h14V6h-1M9 12h6M9 16h4",
+ search:"M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4",back:"M15 6l-6 6 6 6",plus:"M12 5v14M5 12h14",dots:"M5 12h.01M12 12h.01M19 12h.01",grip:"M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01",
+ info:"M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5M12 8h.01",img:"M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15 9h.01",sound:"M5 9h3l5-4v14l-5-4H5zM16 9a4 4 0 0 1 0 6",check:"M5 12l5 5L20 7",
+ warn:"M12 4l9 16H3zM12 10v4M12 17h.01",q:"M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17h.01",eye:"M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
+ up:"M12 19V5M6 11l6-6 6 6",down:"M12 5v14M6 13l6 6 6-6",trash:"M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",refresh:"M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"};
+const ic=(n,s=18)=>`<svg class="mgic" width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><path d="${MG_IC[n]||""}"/></svg>`;
+
+/* ---------- requests ---------- */
+function mgCall(d,{quiet}={}){
+  if(!quiet){MG.saving++;mgState()}
+  return SRV.call("manage",d).then(r=>{if(!quiet){MG.saving--;MG.saved=Date.now();MG.err="";mgState()}return r||{}},
+    e=>{if(!quiet){MG.saving--;MG.err=(e&&e.message)||"Couldn't save. Check your connection and try again.";mgState()}throw e})}
+/* runs a change, then re-renders; a failure is shown as a toast and next to "Saved" */
+function mgDo(d,ok,{quiet,keep}={}){return mgCall(d,{quiet}).then(r=>{if(ok)ok(r);if(!keep)render();return r},e=>{if(!(e&&e.error==="auth"))toast((e&&e.message)||"That didn't work. Try again.");render()})}
+function mgState(){const el=document.getElementById("mgstate");if(el)el.outerHTML=mgStateHtml()}
+function mgStateHtml(){
+  const t=MG.saving?`<span class="mgspin" aria-hidden="true"></span>Saving…`:MG.err?`<span class="t-bad">${ic("warn",15)} Not saved: ${esc(MG.err)}</span>`:MG.saved?`${ic("check",15)} Saved`:"";
+  return `<span id="mgstate" class="mgstate" role="status" aria-live="polite">${t}</span>`}
+const mgLoad=(key,d,set)=>{if(MG.busy[key])return;MG.busy[key]=true;mgCall(d,{quiet:true}).then(r=>{MG.busy[key]=false;set(r);render()},e=>{MG.busy[key]=false;MG.res[key]={err:(e&&e.message)||"Couldn't load this. Try again."};render()})};
+const mgWait=(t="Loading…")=>`<div class="mgempty"><span class="mgspin" aria-hidden="true"></span>${t}</div>`;
+const mgErrBox=k=>MG.res[k]&&MG.res[k].err?`<div class="rv wrong" role="alert">${esc(MG.res[k].err)} <button class="link" data-act="mgretry" data-v="${k}">Try again</button></div>`:"";
+
+/* ---------- layout ---------- */
+function mgShell(menu,cur,body,{top=""}={}){
+  return `${top}<div class="mg"><nav class="mgnav" aria-label="Sections">${menu.map(m=>m.h!=null?`<div class="mgh">${esc(m.h)}</div>`:m.html?m.html:
+    `<button type="button" class="mgi" data-act="${m.act}" data-v="${m.v}" aria-current="${cur===m.v?"page":"false"}">${ic(m.ic)}<span>${esc(m.l)}</span>${m.n?`<b class="mgn ${m.bad?"bad":""}">${m.n}</b>`:""}</button>`).join("")}</nav>
+   <div class="mgpanel">${body}</div></div>`}
+const mgHead=(title,sub,right="")=>`<div class="mgtitle"><div><h1>${esc(title)}</h1>${sub?`<p class="muted">${sub}</p>`:""}</div><div class="row sp">${mgStateHtml()}${right}</div></div>`;
+const mgCard=(title,sub,body,right="")=>`<section class="mgcard">${title?`<div class="mgch"><div><h2>${esc(title)}</h2>${sub?`<p class="muted">${sub}</p>`:""}</div>${right?`<div class="row sp">${right}</div>`:""}</div>`:""}${body}</section>`;
+const mgSwitch=(on,attrs,label)=>`<label class="mgsw"><input type="checkbox" role="switch" ${on?"checked":""} ${attrs}><span class="mgtrack" aria-hidden="true"></span>${label?`<span>${label}</span>`:""}</label>`;
+const mgTabs=(cur,list,act)=>`<div class="mgpills" role="tablist">${list.map(([v,l])=>`<button type="button" role="tab" class="mgpill" aria-selected="${cur===v}" data-act="${act}" data-v="${v}">${esc(l)}</button>`).join("")}</div>`;
+const mgConfirm=(key,label,act,extra="",cls="btn btn-g")=>UI.mgSure===key?`<span class="row" style="gap:8px"><button class="btn btn-danger" data-act="${act}" ${extra}>${esc(label)}: confirm</button><button class="link" data-act="mgsureoff">Cancel</button></span>`
+  :`<button class="${cls}" data-act="mgsure" data-v="${key}">${esc(label)}</button>`;
+
+/* ==================== Settings tab ==================== */
+function settingsHub(){
+  if(!isMaster())return settingsView();
+  const s=UI.sx||"acct", H=MG.health, st=H&&H.store, n=st?(st.failing||[]).length+(st.dead||[]).length:0;
+  const menu=[{act:"mgsx",v:"acct",l:"Your account",ic:"user"},{h:"Manage"},{act:"mgsx",v:"people",l:"People",ic:"people"},{act:"mgsx",v:"app",l:"App settings",ic:"sliders"},
+    {act:"mgsx",v:"health",l:"Health",ic:"pulse",n:n||"",bad:true},{act:"mgsx",v:"logs",l:"Logs",ic:"list"},{act:"mgsx",v:"jobs",l:"Jobs",ic:"play"}];
+  const body=s==="people"?mgPeople():s==="app"?mgApp():s==="health"?mgHealth():s==="logs"?mgLogs():s==="jobs"?mgJobs():mgHead("Your account","Your profile and password, and the settings every trainer sees.")+`<div class="mgacct">${settingsView()}</div>`;
+  return mgShell(menu,s,body,{top:`<div class="mgselect"><label class="eyebrow" for="mgsx">Section</label><select class="inp" id="mgsx" data-mgc="sx">${menu.filter(m=>m.v).map(m=>`<option value="${m.v}" ${m.v===s?"selected":""}>${esc(m.l)}</option>`).join("")}</select></div>`});
+}
+/* ---------- People ---------- */
+function mgPeople(){
+  const r=UI.syncRes, rp=MG.res.repair;
+  const sync=mgCard("Sync from the tracker","Adds new people from the Teacher Onboarding Tracker and updates changed details. Never touches passwords, progress or the assigned trainer, and never removes anyone. The tracker is only read.",
+   `<div class="row"><button class="btn btn-y" data-act="mgsync" ${UI.syncing?"disabled":""}>${UI.syncing?`<span class="mgspin"></span>Syncing…`:"Sync now"}</button><span class="muted" style="font-size:13px">Settings for the sync are in App settings → Tracker sync.</span></div>
+   ${r?`<div class="mgres"><div class="kpis">${[["Added",r.added.length],["Updated",r.updated.length],["Unchanged",r.unchanged],["Skipped",r.skipped.length]].map(([k,v])=>`<div class="kpi"><span class="eyebrow">${k}</span><b class="num">${v}</b></div>`).join("")}</div>
+    ${r.added.length?`<p><b>Added:</b> ${esc(r.added.map(x=>x.name||x).join(", "))}</p>`:""}${r.updated.length?`<p><b>Updated:</b> ${esc(r.updated.map(x=>x.name||x).join(", "))}</p>`:""}
+    ${r.skipped.length?`<details><summary>${r.skipped.length} row${r.skipped.length>1?"s":""} skipped</summary><ul class="mglist">${r.skipped.map(x=>`<li>Row ${x.row}: ${esc(x.name||"")} — ${esc(x.why||x.reason||"")}</li>`).join("")}</ul></details>`:""}</div>`:""}`);
+  const pw=mgCard("Reset a password","For a participant or a trainer. They are signed out everywhere, then sign in with "+(MG.settings?"":"")+"the default password or an emailed code, and choose a new one.",
+   `<div class="row"><input class="inp" id="mgpw" type="email" placeholder="name@sparks.id" style="max-width:320px" autocomplete="off"><button class="btn btn-g" data-act="mgpw">Reset password</button></div>${MG.res.pw?`<p class="mgok">${esc(MG.res.pw)}</p>`:""}`);
+  const rep=mgCard("Repairs","Rarely needed. Each one says what it found before it changes anything.",
+   `<div class="mgrows"><div class="mgrow"><div><b>Repair unfinished completions</b><p class="muted">People who heard every slide and pressed Complete module, but the module isn't marked completed.</p></div>
+     <div class="row sp">${rp&&rp.list?(rp.list.length?mgConfirm("repair","Repair "+rp.list.length,"mgrepair"):`<span class="muted">Nothing to repair</span>`):`<button class="btn btn-g" data-act="mgrepfind" ${MG.busy.repfind?"disabled":""}>${MG.busy.repfind?"Looking…":"Look for them"}</button>`}</div></div>
+     ${rp&&rp.list&&rp.list.length?`<ul class="mglist">${rp.list.map(x=>`<li>${esc(x.name)}: ${esc(x.item)} (finished ${esc(fmt(x.at))})</li>`).join("")}</ul>`:""}
+    <div class="mgrow"><div><b>Rebuild the task tabs</b><p class="muted">Writes every onboarding task submission again into its task tab in the Sheet.</p></div><div class="row sp"><button class="btn btn-g" data-act="mgjob" data-v="rebuildTaskTabs">Rebuild</button></div></div></div>
+    ${MG.res.rebuildTaskTabs?`<p class="mgok">${esc(MG.res.rebuildTaskTabs)}</p>`:""}`);
+  return mgHead("People","Sync, passwords and repairs.")+sync+pw+rep;
+}
+/* ---------- App settings ---------- */
+function mgApp(){
+  const S=MG.settings; if(!S){mgLoad("settings",{do:"settings"},r=>{MG.settings=r});return mgHead("App settings","")+(mgErrBox("settings")||mgWait())}
+  const field=x=>{const id="mgk-"+x.k, v=x.v;
+    const ctl=x.t==="switch"?mgSwitch(v,`id="${id}" data-mgc="key" data-k="${x.k}"`,"")
+     :x.t==="select"?`<select class="inp" id="${id}" data-mgc="key" data-k="${x.k}">${x.options.map(([o,l])=>`<option value="${o}" ${o===v?"selected":""}>${esc(l)}</option>`).join("")}</select>`
+     :x.t==="trainer"?`<select class="inp" id="${id}" data-mgc="key" data-k="${x.k}"><option value="">Choose…</option>${S.trainers.map(t=>`<option value="${t.id}" ${t.id===v?"selected":""}>${esc(t.name)}</option>`).join("")}</select>`
+     :`<input class="inp" id="${id}" data-mgc="key" data-k="${x.k}" type="${x.t==="number"?"number":x.t==="date"?"date":x.t==="link"?"url":"text"}" value="${esc(v)}" ${x.t==="number"?`min="${x.min}" max="${x.max}" step="1"`:""} ${x.t==="link"?`placeholder="https://"`:""} autocomplete="off">`;
+    const link=x.t==="link"&&/^https:\/\//.test(v)?`<a class="link" href="${esc(v)}" target="_blank" rel="noopener">Open ↗</a>`:"";
+    return `<div class="mgkey"><label for="${id}"><b>${esc(x.label)}</b><span class="muted">${esc(x.help)}</span></label><div class="mgctl">${ctl}${link}<small class="mgerr" id="${id}-err" role="alert"></small></div></div>`};
+  const g=S.groups.map(G=>mgCard(G.title,"",`<div class="mgkeys">${G.keys.map(field).join("")}</div>`,
+    G.id==="reminders"?`<button class="btn btn-g" data-act="mgjob" data-v="reminderPreview">Send me a preview</button>`:"")).join("");
+  const other=S.other.length?mgCard("Other settings","Keys in the Settings tab that the app doesn't explain. Change them only if you know what they do.",
+    `<div class="mgkeys">${S.other.map(o=>`<div class="mgkey"><label for="mgo-${esc(o.k)}"><b class="num">${esc(o.k)}</b><span class="muted">${esc(o.notes||"")}</span></label><div class="mgctl"><input class="inp" id="mgo-${esc(o.k)}" data-mgc="key" data-k="${esc(o.k)}" value="${esc(o.v)}"><small class="mgerr" id="mgo-${esc(o.k)}-err" role="alert"></small></div></div>`).join("")}</div>`):"";
+  return mgHead("App settings","Each change is saved when you leave the field and logged in the AuditLog.")+(MG.res.reminderPreview?`<p class="mgok">${esc(MG.res.reminderPreview)}</p>`:"")+g+other;
+}
+/* ---------- Health ---------- */
+function mgHealth(){
+  const H=MG.health; if(!H){mgLoad("health",{do:"health"},r=>{MG.health=r});return mgHead("Health","")+(mgErrBox("health")||mgWait("Checking…"))}
+  const s=H.store, fail=(s.failing||[]).length, dead=(s.dead||[]).length;
+  const tile=(k,v,cls,sub)=>`<div class="mgtile"><span class="muted">${k}</span><b class="num ${cls||""}">${v==null?"—":v}</b>${sub?`<small class="muted">${sub}</small>`:""}</div>`;
+  const tiles=`<div class="mgtiles">${tile("Saves waiting",s.waiting,s.waiting>20?"t-wait":"",s.oldest?"oldest "+fmt(s.oldest):"all written to the Sheet")}${tile("Saves failed",fail+dead,fail+dead?"t-bad":"",dead?dead+" stopped trying":"none")}
+    ${tile("Emails left today",H.emailsLeft,H.emailsLeft!=null&&H.emailsLeft<50?"t-bad":"","Google's daily limit")}${tile("Errors today",H.errorsToday,H.errorsToday?"t-bad":"",H.errorsWeek!=null?H.errorsWeek+" this week":"")}</div>`;
+  const saves=fail+dead?mgCard("Saves that didn't reach the Sheet","They are kept on the server and tried again automatically. A stopped one can be tried again here.",
+    `<div class="tbl"><table class="mgtable"><thead><tr><th>What</th><th>Tries</th><th>Problem</th><th></th></tr></thead><tbody>${[...(s.failing||[]),...(s.dead||[])].map(x=>`<tr><td>${esc(x.label||"save")}<div class="muted num">${esc(fmt(x.at))}</div></td><td class="num">${x.tries}</td><td class="mgwrap">${esc(x.err||"")}</td><td>${(s.dead||[]).includes(x)?`<button class="btn btn-g" data-act="mgretrysave" data-v="${x.seq}">Try again</button>`:`<span class="muted">retrying</span>`}</td></tr>`).join("")}</tbody></table></div>`):"";
+  const P=MG.setup;
+  const fixBtn=p=>p.fix==="tests"||p.fix==="deck"||p.fix==="audio"?(p.items||[]).slice(0,4).map(id=>`<button class="link" data-act="mgopenmod" data-v="${esc(id)}">${esc(id)}</button>`).join(" "):p.fix==="people"?`<button class="link" data-act="ttab" data-v="users">Open Teachers</button>`:"";
+  const setup=mgCard("Setup check","Tabs, columns, questions without answers, slides without images or audio, people without a batch date.",
+    P?(P.problems.length?`<ul class="mgprob">${P.problems.map(p=>`<li>${ic("warn",16)}<span>${esc(p.what)}</span><span class="row sp" style="gap:10px">${fixBtn(p)}</span></li>`).join("")}</ul>`:`<p class="mgok">${ic("check",16)} Everything the app needs is in place.</p>`)
+     :MG.busy.setup?mgWait("Checking the Sheet…"):`<button class="btn btn-g" data-act="mgsetup">Run the setup check</button>`, P?`<button class="link" data-act="mgsetup">Check again</button>`:"");
+  const bad=(s.tabs||[]).filter(t=>t.bad||t.missing&&!/^(Bookings|BookingDays|ChecklistRecords|ChecklistFollowUps|ChecklistItems|TaskItems|ReflectionQuestions|CoursePages|PageContent|RemovedUsers|BatchReports|PresaleCenters)$/.test(t.tab));
+  const tabs=mgCard("Tabs the app reads",bad.length?`${bad.length} tab${bad.length>1?"s":""} need${bad.length>1?"":"s"} fixing in the Sheet.`:"All tabs are loaded and their columns are in place.",
+    `<details ${bad.length?"open":""}><summary>${(s.tabs||[]).length} tabs</summary><div class="tbl"><table class="mgtable"><thead><tr><th>Tab</th><th>Rows</th><th>Status</th></tr></thead><tbody>${(s.tabs||[]).map(t=>`<tr><td>${esc(t.tab)}</td><td class="num">${t.rows}</td><td>${t.bad?`<span class="t-bad">${esc(t.bad)}</span>`:t.missing?`<span class="muted">not in the Sheet</span>`:t.reloading?"reloading":"OK"}</td></tr>`).join("")}</tbody></table></div></details>`);
+  return mgHead("Health","Is everything reaching the Sheet, and is anything broken?",`<button class="btn btn-g" data-act="mghealth">${ic("refresh",16)} Refresh</button>`)+(H.googleError?`<div class="rv wrong">Google didn't answer: ${esc(H.googleError)}</div>`:"")+tiles+saves+setup+tabs;
+}
+/* ---------- Logs ---------- */
+function mgLogs(){
+  const k=MG.logKind, L=MG.logs[k];
+  if(!L){mgLoad("logs:"+k,{do:"logs",kind:k,q:MG.logQ},r=>{MG.logs[k]=r});}
+  const cols=k==="error"?[["Time","When"],["Code","Code"],["Who","Who"],["Action","Action"],["Message","Message"]]:[["Timestamp","When"],["ChangedBy","Who"],["Tab","Tab"],["RecordID","Record"],["Field","What"],["OldValue","Old"],["NewValue","New"]];
+  const cell=(c,v)=>c==="Time"||c==="Timestamp"?`<span class="num">${esc(v?fmt(Date.parse(v)):"")}</span>`:c==="Code"?`<b class="num">${esc(v)}</b>`:esc(String(v||"").slice(0,240));
+  const table=!L?(mgErrBox("logs:"+k)||mgWait()):L.rows.length?`<div class="tbl"><table class="mgtable"><thead><tr>${cols.map(c=>`<th>${c[1]}</th>`).join("")}</tr></thead><tbody>${L.rows.map(r=>`<tr>${cols.map(([c])=>`<td class="${c==="Message"||c==="NewValue"||c==="OldValue"?"mgwrap":""}">${cell(c,r[c])}</td>`).join("")}</tr>`).join("")}</tbody></table></div>${L.total>L.rows.length?`<p class="muted">Showing the newest ${L.rows.length} of ${L.total}.</p>`:""}`
+    :`<div class="mgempty">${MG.logQ?"Nothing matches that search.":k==="error"?"No errors. Codes like E7K2Q that people send you appear here.":"No changes yet."}</div>`;
+  return mgHead("Logs","Errors people saw, and every change made in the app or the Sheet tools.")+`<section class="mgcard"><div class="row">${mgTabs(k,[["error","Errors"],["audit","Changes"]],"mglogkind")}
+    <form class="row sp mgsearch" data-mgform="logq" role="search"><input class="inp" id="mglogq" type="search" value="${esc(MG.logQ)}" placeholder="${k==="error"?"E-code, name or action":"Name, tab, record or field"}" aria-label="Search the log"><button class="btn btn-g" type="submit">${ic("search",16)} Search</button></form></div>${table}</section>`;
+}
+/* ---------- Jobs ---------- */
+function mgJobs(){
+  const H=MG.health; if(!H&&!MG.busy.health)mgLoad("health",{do:"health"},r=>{MG.health=r});
+  const runs=H&&H.runs, A=MG.res.archive;
+  const job=(t,d,ctl,res)=>`<div class="mgrow"><div><b>${t}</b><p class="muted">${d}</p>${res?`<p class="mgok">${esc(res)}</p>`:""}</div><div class="row sp">${ctl}</div></div>`;
+  return mgHead("Jobs","Google work that runs in Apps Script. Each one tells you what it did.")+mgCard("","",`<div class="mgrows">
+   ${job("Archive the activity log","Moves the activity of courses finished more than 30 days ago to the STAR Archive spreadsheet. "+(runs?runs.archive?"Also runs every night at about 2 AM.":"The first run also schedules a nightly run.":""),
+     A&&A.count!=null?(A.count?mgConfirm("archive","Move "+A.count+" rows","mgarchive"):`<span class="muted">Nothing to archive</span>`):`<button class="btn btn-g" data-act="mgarchcount" ${MG.busy.archcount?"disabled":""}>${MG.busy.archcount?"Counting…":"Count rows"}</button>`,A&&A.done)}
+   ${job("Checklist status sheet","A read-only spreadsheet with each teacher's New Hire Checklist, rebuilt every 10 minutes for other apps.",runs?mgSwitch(runs.checklistStatus,`data-mgc="chkstatus"`,runs.checklistStatus?"On":"Off"):mgWait(""),MG.res.chkstatus)}
+   ${job("Daily reminder runs","Trainer summary at 07:00 and participant reminders at 09:00, Jakarta time. Which reminders go out is set in App settings → Reminders.",runs?(runs.digest&&runs.participants?`<span class="mgok">${ic("check",16)} Scheduled</span>`:`<button class="btn btn-g" data-act="mgjob" data-v="reminderSchedule">Schedule them</button>`):"",MG.res.reminderSchedule)}
+   ${job("Link audio files from Drive","Finds each slide's recording in its module's audio folder by file size and slide number.",`<button class="btn btn-g" data-act="mgjob" data-v="linkAudio">Link audio</button>`,MG.res.linkAudio)}</div>`);
+}
+
+/* ==================== Courses tab ==================== */
+function coursesHub(){
+  if(UI.sel||!isMaster())return trainerView();
+  const sw=!UI.tc?`<div class="mgtop">${mgTabs(UI.cx||"teach",[["teach","Teachers and batches"],["content","Content"]],"mgcx")}</div>`:"";
+  if(UI.cx!=="content"||UI.tc)return sw+trainerView();
+  if(UI.mod)return mgBuilder();
+  const c=UI.cprog||"onb", k=UI.ck||"modules";
+  const menu=[{html:`<div class="mgcourse"><label class="eyebrow" for="mgprog">Course</label><select class="inp" id="mgprog" data-mgc="prog">${Object.keys(MG_P).filter(x=>COURSE[x]).map(x=>`<option value="${x}" ${x===c?"selected":""}>${esc(COURSE[x])}</option>`).join("")}</select></div>`},
+    {act:"mgck",v:"modules",l:"Modules",ic:"book"},{act:"mgck",v:"sessions",l:"Sessions",ic:"cal"},{act:"mgck",v:"tasks",l:"Onboarding tasks",ic:"task"},{act:"mgck",v:"pages",l:"Course pages",ic:"page"},
+    {act:"mgck",v:"toolkits",l:"Toolkits",ic:"box"},{act:"mgck",v:"disc",l:"Discussions",ic:"chat"},{act:"mgck",v:"chk",l:"New Hire Checklist",ic:"clip"},{act:"mgck",v:"search",l:"Search words",ic:"search"}];
+  const body=k==="sessions"?mgRowsView("Sessions",c):k==="tasks"?mgRowsView("OnboardingTasks",c):k==="chk"?mgRowsView("ChecklistItems",c):k==="pages"?mgPages(c):k==="toolkits"?mgGroup("Toolkits","Toolkit"):k==="disc"?mgGroup("DiscussionContent","ItemID"):k==="search"?mgSearchWords(c):mgModules(c);
+  return sw+mgShell(menu,k,body,{top:`<div class="mgselect"><label class="eyebrow" for="mgprog2">Course</label><select class="inp" id="mgprog2" data-mgc="prog">${Object.keys(MG_P).filter(x=>COURSE[x]).map(x=>`<option value="${x}" ${x===c?"selected":""}>${esc(COURSE[x])}</option>`).join("")}</select></div><div class="mgselect"><label class="eyebrow" for="mgck">Section</label><select class="inp" id="mgck" data-mgc="ck">${menu.filter(m=>m.v).map(m=>`<option value="${m.v}" ${m.v===k?"selected":""}>${esc(m.l)}</option>`).join("")}</select></div>`});
+}
+/* ---------- Modules list ---------- */
+function mgMods(){if(!MG.mods)mgLoad("mods",{do:"ed",fn:"edModules"},r=>{MG.mods=r});return MG.mods}
+function mgModules(c){
+  const M=mgMods(); if(!M)return mgHead("Modules","")+(mgErrBox("mods")||mgWait());
+  const P=MG_P[c], L=M.filter(m=>m.program===P), F=UI.newMod;
+  const rows=L.map(m=>{const [code,...t]=m.label.split("  ");return `<tr class="click" data-act="mgopenmod" data-v="${esc(m.id)}" tabindex="0"><td class="num" style="padding-left:16px;width:80px"><b>${esc(code)}</b></td><td><b class="mgt">${esc(t.join("  ").replace(/^\[[^\]]+\]\s*/,""))}</b></td>
+   <td>${esc(MG_TYPE[m.type]||m.type)}</td><td class="num">${m.type==="module"?m.slides+" slide"+(m.slides===1?"":"s"):"—"}</td><td>${m.draft?`<span class="mgchip">Draft</span>`:`<span class="mgchip ok">Published</span>`}</td><td style="text-align:right;padding-right:16px">${ic("back",16).replace('d="M15','style="transform:scaleX(-1)" d="M15')}</td></tr>`}).join("");
+  return mgHead("Modules",`${esc(COURSE[c])}: ${L.length} items in course order. Open one to edit its slides, questions and rules.`,`<button class="btn btn-y" data-act="mgnewopen">${ic("plus",16)} New</button>`)+(F?mgNewForm(c):"")+
+    mgCard("","",L.length?`<div class="tbl"><table class="mgtable"><thead><tr><th style="padding-left:16px">Code</th><th>Title</th><th>Type</th><th>Slides</th><th>Status</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`:`<div class="mgempty">No items in this course yet.</div>`);
+}
+function mgNewForm(c){
+  const C=MG.courses; if(!C){mgLoad("courses",{do:"ed",fn:"edCourses"},r=>{MG.courses=r});return mgCard("New","",mgErrBox("courses")||mgWait())}
+  const P=C.find(x=>x.id===MG_P[c])||{sessions:[]}, F=UI.newMod, ses=P.sessions.find(s=>s.id===F.session);
+  const types=[["module","Module (text slides)"],["reflection","Reflection"],["task","Task"],["pre_test","Pre-test"],["post_test","Post-test"],["check","Check"]].filter(t=>t[0]!=="module"||P.modulesOk);
+  return mgCard("New item","It starts as a draft: participants don't see it until you publish it.",`<div class="fgrid">
+    <label>What<select class="inp" id="nm-type">${types.map(([v,l])=>`<option value="${v}" ${v===F.type?"selected":""}>${l}</option>`).join("")}</select></label>
+    <label>Title<input class="inp" id="nm-title" value="${esc(F.title||"")}" maxlength="120"></label>
+    <label>Minutes<input class="inp" id="nm-min" type="number" min="1" max="240" value="${esc(F.minutes||15)}"></label>
+    <label>Session<select class="inp" id="nm-ses" data-mgc="nmses">${P.sessions.map(s=>`<option value="${s.id}" ${s.id===F.session?"selected":""}>${esc(s.title)}</option>`).join("")}<option value="new" ${F.session==="new"?"selected":""}>A new session…</option></select></label>
+    ${F.session==="new"?`<label>New session title<input class="inp" id="nm-stitle" value="${esc(F.sessionTitle||"")}"></label><label>Comes after<select class="inp" id="nm-aftses"><option value="">The start of the course</option>${P.sessions.map(s=>`<option value="${s.id}">${esc(s.title)}</option>`).join("")}</select></label>`
+      :`<label>Comes after<select class="inp" id="nm-after"><option value="">The start of the session</option>${(ses||P.sessions[0]||{items:[]}).items.map(i=>`<option value="${i.id}">${esc(i.label)}</option>`).join("")}</select></label>`}
+    </div><label class="mglab">Description<textarea class="inp" id="nm-desc" rows="2" maxlength="600">${esc(F.desc||"")}</textarea></label>
+    <p class="muted" style="font-size:12.5px;margin:0">${P.modulesOk?"":"Academic Onboarding modules are made from Google Slides with the L&D team; here you can add reflections, tasks and tests. "}Tests, reflections and tasks get their questions or instructions after you create them.</p>
+    <div class="row"><button class="btn btn-y" data-act="mgnewsave">Create draft</button><button class="link" data-act="mgnewclose">Cancel</button></div>`);
+}
+/* ---------- Builder ---------- */
+function mgInfo(id){if(!MG.info[id])mgLoad("info:"+id,{do:"ed",fn:"edModuleInfo",args:[id]},r=>{MG.info[id]=r});return MG.info[id]}
+function mgSlides(id){if(!MG.slides[id])mgLoad("slides:"+id,{do:"ed",fn:"edSlides",args:[id]},r=>{MG.slides[id]=r});return MG.slides[id]}
+function mgRows(tab){if(!MG.rows[tab])mgLoad("rows:"+tab,{do:"rows",tab},r=>{MG.rows[tab]=r});return MG.rows[tab]}
+function mgBuilder(){
+  const id=UI.mod, I=mgInfo(id), S=I&&I.type==="module"?mgSlides(id):[], Q=I&&I.type==="module"?mgRows("QuickChecks"):null, IT=mgRows("Items");
+  const back=`<button class="backpill" data-act="mgclosemod">${ic("back",16)} Modules</button>`;
+  if(!I||!S)return `<div class="mgbar">${back}</div>`+(mgErrBox("info:"+id)||mgErrBox("slides:"+id)||mgWait("Opening…"));
+  const node=UI.mnode||"details", checks=Q?Q.rows.filter(r=>String(r.ItemID)===id):[];
+  const aOff=I.audioOff, warnOf=s=>(!s.imgId&&!String(s.heading||"").trim())?"No heading":(s.amode==="Off"||(s.amode!=="On"&&aOff))?"":(!s.audioId&&!String(s.narr||"").trim()?"No audio":"");
+  const tn=(v,label,icn,extra="")=>`<button type="button" class="mgtn" data-act="mgnode" data-v="${esc(v)}" aria-current="${node===v?"true":"false"}">${ic(icn,16)}<span>${label}</span>${extra}</button>`;
+  const tree=`<nav class="mgtree" aria-label="Parts of this ${esc((MG_TYPE[I.type]||"item").toLowerCase())}">
+    ${tn("details","Details and rules","info")}
+    ${I.type==="module"?`<div class="mgth">Slides <span class="muted num">${S.length}</span></div>${S.map(s=>{const w=warnOf(s);return tn("slide:"+s.id,`<span class="num muted">${s.no}</span> ${esc(s.title||s.heading||"Slide "+s.no)}`,s.imgId?"img":"page",w?`<i class="mgwarn" title="${w}">${ic("warn",14)}</i>`:"")}).join("")}
+      <button class="btn btn-g mgadd" data-act="mgslideadd" data-v="">${ic("plus",16)} Add slide</button>
+      <div class="mgth">Knowledge</div>${tn("checks","Practice checks","q",`<span class="muted num sp">${checks.length}</span>`)}`:""}
+    ${/test|check/.test(I.type)?`<div class="mgth">Knowledge</div>${tn("quiz","Questions","q",`<span class="muted num sp">${(I.questions||[]).length}</span>`)}`:""}
+    ${I.type==="reflection"?tn("refl","Questions","q"):""}${I.type==="task"?tn("task","Instructions","task"):""}</nav>`;
+  const more=`<details class="mgmore"><summary class="btn btn-g" aria-label="More actions">${ic("dots",18)}</summary><div class="mgmenu">
+    ${I.type==="module"&&I.deck?`<button data-act="mgdeck">Update slide images from Google Slides</button><button data-act="mgsearchone" data-v="${esc(id)}">Update search words from the deck</button>`:""}
+    ${I.type==="module"?`<button data-act="mgaudio" data-v="${aOff?"on":"off"}">${aOff?"Turn audio on (play recordings)":"Turn audio off (reading only)"}</button>`:""}
+    ${I.draft?`<button class="t-bad" data-act="mgsure" data-v="deldraft">Delete this draft</button>`:""}</div></details>`;
+  const chk=MG.res["check:"+id];
+  const bar=`<div class="mgbar">${back}<div class="mgbt"><span class="num muted">${esc(I.code)}</span> <b>${esc(I.title)}</b> ${I.draft?`<span class="mgchip">Draft</span>`:`<span class="mgchip ok">Published</span>`}</div>
+    <div class="row sp">${mgStateHtml()}${I.type==="module"?`<button class="btn btn-g" data-act="mgcheck">${ic("check",16)} Check</button>`:""}<button class="btn btn-g" data-act="mgpreview">${ic("eye",16)} Preview as participant</button>${I.draft?`<button class="btn btn-y" data-act="mgpublish">Publish</button>`:""}${more}</div></div>
+    ${UI.mgSure==="deldraft"?`<div class="rv wrong row">Delete the draft ${esc(I.code)} ${esc(I.title)} with its slides? Its audio files stay in Drive. <button class="btn btn-danger" data-act="mgdeldraft">Delete draft</button><button class="link" data-act="mgsureoff">Cancel</button></div>`:""}
+    ${chk?`<div class="mgnote">${chk.text?`<pre class="mgpre">${esc(chk.text)}</pre>`:""}${chk.plan?`<button class="btn btn-g" data-act="mgfix" data-v="relink">Link ${chk.plan} slide${chk.plan>1?"s":""} to their audio</button>`:chk.renames?`<button class="btn btn-g" data-act="mgfix" data-v="rename">Rename ${chk.renames} audio file${chk.renames>1?"s":""}</button>`:""}<button class="link" data-act="mgchkclose">Close</button></div>`:""}
+    ${MG.res.deck?`<div class="mgnote"><pre class="mgpre">${esc(MG.res.deck)}</pre><button class="link" data-act="mgresclose" data-v="deck">Close</button></div>`:""}`;
+  const panel=node.startsWith("slide:")?mgSlidePanel(I,S.find(s=>"slide:"+s.id===node)||S[0]):node==="checks"?mgChecksPanel(I,checks,S):node==="quiz"?mgQuizPanel(I):node==="refl"?mgReflPanel(I):node==="task"?mgTaskPanel(I):mgDetailsPanel(I,IT);
+  return bar+`<div class="mgb${UI.treeHide?" notree":""}">${tree}<div class="mgbp">${panel}</div></div>`;
+}
+function mgDetailsPanel(I,IT){
+  const r=IT&&IT.rows.find(x=>String(x.ItemID)===I.id)||{};
+  const quiz=/test|check/.test(I.type), rules=[["audio_complete","After every slide is heard (or read)"],["submitted","When the test is submitted"],["passed","When the test is passed"],["submitted_task","When the task is submitted"],["reflected","When the reflection is written"],["optional","Optional"],["self_confirmed","Participant confirms they joined"],["trainer_marked","Trainer marks attendance"],["attendance_record","Attendance is recorded (not required)"]];
+  const rule=String(r.CompletionRule||""), ruleOpts=(rules.some(x=>x[0]===rule)?rules:rules.concat([[rule,rule]])).filter(x=>x[0]);
+  const f=(k,label,html,help)=>`<label class="mgf"><span>${label}</span>${html}${help?`<small class="muted">${help}</small>`:""}<small class="mgerr" id="mgr-${k}-err" role="alert"></small></label>`;
+  const rf=(k,label,type,help,extra="")=>f(k,label,`<input class="inp" id="mgr-${k}" data-mgc="rule" data-k="${k}" type="${type}" value="${esc(r[k]??"")}" ${extra}>`,help);
+  const basics=mgCard("Basics","",`<div class="fgrid"><label>Title<input class="inp" id="mi-title" data-mgc="basics" value="${esc(I.title)}" maxlength="120"></label><label>Minutes<input class="inp" id="mi-min" data-mgc="basics" type="number" min="1" max="240" value="${esc(I.minutes)}"></label></div>
+    <label class="mglab">Description<textarea class="inp" id="mi-desc" data-mgc="basics" rows="3" maxlength="600">${esc(I.desc)}</textarea></label>`);
+  const rulesC=IT?mgCard("Rules","How the item opens and when it counts as done.",`<div class="fgrid">
+    ${f("CompletionRule","Done when",`<select class="inp" id="mgr-CompletionRule" data-mgc="rule" data-k="CompletionRule">${ruleOpts.map(([v,l])=>`<option value="${esc(v)}" ${v===rule?"selected":""}>${esc(l)}</option>`).join("")}</select>`)}
+    ${rf("Prerequisites","Opens after","text","Item IDs, separated by commas. Publishing sets this for you.")}
+    ${quiz?f("RetakeRule","Retakes",`<select class="inp" id="mgr-RetakeRule" data-mgc="rule" data-k="RetakeRule">${[["","Default"],["none","No retakes"],["until_pass","Until passed"],["any","Any time"]].map(([v,l])=>`<option value="${v}" ${v===String(r.RetakeRule||"")?"selected":""}>${l}</option>`).join("")}</select>`)+("MaxAttempts" in r?rf("MaxAttempts","Most attempts","number","Empty for no limit.",`min="1" max="20"`):""):""}
+    ${rf("MeetURL","Google Meet link","url","For live sessions and discussions.",`placeholder="https://meet.google.com/..."`)}
+    ${I.type==="module"?rf("SlidesURL","Google Slides deck","url","Slide images and search words are taken from this deck.",`placeholder="https://docs.google.com/presentation/..."`):""}</div>`):mgWait();
+  return mgHead("Details and rules","Saved when you leave a field.")+basics+rulesC;
+}
+function mgSlidePanel(I,s){
+  if(!s)return mgHead("Slides","")+`<div class="mgempty">No slides yet. <button class="link" data-act="mgslideadd" data-v="">Add the first slide</button></div>`;
+  const L=MG.slides[I.id], i=L.indexOf(s), text=!s.imgId, lay=s.lay||{};
+  const prev=s.imgId?`<img class="mgslideimg" ${mimg("drv:"+s.imgId)} alt="Slide ${s.no}">`:`<div class="mgslidetxt">${s.kicker?`<small>${esc(s.kicker)}</small>`:""}<b>${esc(s.heading||"Heading")}</b><ul>${String(s.bullets||"").split("\n").filter(Boolean).slice(0,6).map(b=>`<li>${esc(b)}</li>`).join("")}</ul></div>`;
+  const ta=(k,label,v,rows,help="")=>`<label class="mglab">${label}<textarea class="inp" id="ms-${k}" data-mgc="slide" rows="${rows}">${esc(v||"")}</textarea>${help?`<small class="muted">${help}</small>`:""}</label>`;
+  const audio=s.audioId?`<audio controls preload="none" data-maud="drv:${s.audioId}"></audio>`:`<span class="muted">No recording${s.narr?" (the narration is read instead)":""}</span>`;
+  const more=`<details class="mgmore"><summary class="btn btn-g" aria-label="Slide actions">${ic("dots",18)}</summary><div class="mgmenu">
+    <button data-act="mgslidemove" data-v="-1" ${i===0?"disabled":""}>Move up</button><button data-act="mgslidemove" data-v="1" ${i===L.length-1?"disabled":""}>Move down</button>
+    <button data-act="mgslideadd" data-v="${esc(s.id)}">Add a slide after this one</button><button class="t-bad" data-act="mgsure" data-v="delslide">Delete this slide</button></div></details>`;
+  return mgHead("Slide "+s.no+" of "+L.length,text?"Text slide":"Picture slide",more)+(UI.mgSure==="delslide"?`<div class="rv wrong row">Delete slide ${s.no}? Its image and audio files stay in Drive. <button class="btn btn-danger" data-act="mgslidedel">Delete slide</button><button class="link" data-act="mgsureoff">Cancel</button></div>`:"")+
+   `<div class="mgslide"><div class="mgprev">${prev}</div><div class="stack">
+     <div class="mgmedia"><span class="eyebrow">Picture</span><div class="row" style="gap:8px"><label class="btn btn-g mgfile">${ic("img",16)} ${s.imgId?"Replace":"Add"} picture<input type="file" accept="image/png,image/jpeg" data-mgc="img"></label>${I.deck?`<button class="btn btn-g" data-act="mgfromdeck">From the deck…</button>`:""}${s.imgId?`<button class="link" data-act="mgimgdel">Remove (make it a text slide)</button>`:""}</div>
+      ${UI.deckAsk?`<div class="row"><input class="inp" id="mg-deckno" type="number" min="1" placeholder="Deck slide number" style="max-width:180px"><button class="btn btn-g" data-act="mgfromdeckgo">Use it</button></div>`:""}</div>
+     <div class="mgmedia"><span class="eyebrow">Narration audio</span>${audio}<div class="row" style="gap:8px"><label class="btn btn-g mgfile">${ic("sound",16)} ${s.audioId?"Replace":"Upload"} MP3<input type="file" accept="audio/mpeg,.mp3" data-mgc="aud"></label>
+      <select class="inp" data-mgc="amode" aria-label="Audio for this slide" style="max-width:220px">${[["","Follow the module"+(I.audioOff?" (reading)":" (audio)")],["On","Always play audio"],["Off","Reading only"]].map(([v,l])=>`<option value="${v}" ${v===(s.amode||"")?"selected":""}>${l}</option>`).join("")}</select></div></div>
+   </div></div>`+mgCard("Text","Saved when you leave a field.",`<div class="fgrid"><label>Title in the list<input class="inp" id="ms-title" data-mgc="slide" value="${esc(s.title)}"></label>${text?`<label>Small line above<input class="inp" id="ms-kicker" data-mgc="slide" value="${esc(s.kicker||"")}"></label>`:""}</div>
+     ${text?`<label class="mglab">Heading<input class="inp" id="ms-heading" data-mgc="slide" value="${esc(s.heading||"")}"></label>${ta("bullets","Main points (one per line)",s.bullets,5)}<label class="mglab">Footer<input class="inp" id="ms-footer" data-mgc="slide" value="${esc(s.footer||"")}"></label>`:""}
+     ${ta("narr","Narration (what the recording says, also read on reading-only slides)",s.narr,5)}
+     ${text?`<details class="mglay" ${lay.cols||lay.tbl||lay.q||lay.links?"open":""}><summary>Layout extras: columns, table, quote, links</summary><div class="stack">
+       <label class="opt" style="padding:8px 10px"><input type="checkbox" id="ms-ol" data-mgc="slide" ${lay.ol?"checked":""}><span>Number the main points</span></label>
+       ${ta("cols","Columns: first line is the title, next lines the points; an empty line between columns",lay.cols,4)}${ta("tbl","Table: headings on the first line, then one row per line; cells separated by |",lay.tbl,4)}
+       <div class="fgrid"><label>Quote<input class="inp" id="ms-q" data-mgc="slide" value="${esc(lay.q||"")}"></label><label>Note under the quote<input class="inp" id="ms-qi" data-mgc="slide" value="${esc(lay.qi||"")}"></label></div>
+       ${ta("links","Links: one per line, Label | https://...",lay.links,3)}</div></details>`:""}`);
+}
+function mgChecksPanel(I,checks,S){
+  const one=q=>`<div class="mgq" data-row="${esc(q.CheckID)}"><div class="row"><b class="num">${esc(q.CheckID)}</b><label class="row" style="gap:6px;font-size:13px">After slide<select class="inp" data-mgc="chk" data-k="SlideNo" style="width:auto">${S.map(s=>`<option value="${s.no}" ${+q.SlideNo===s.no?"selected":""}>${s.no}</option>`).join("")}</select></label><span class="sp"></span>${mgConfirm("qc:"+q.CheckID,"Delete","mgchkdel",`data-v="${esc(q.CheckID)}"`,"link")}</div>
+    <label class="mglab">Question<input class="inp" data-mgc="chk" data-k="Question" value="${esc(q.Question)}"></label>
+    <div class="fgrid">${["A","B","C"].map(k=>`<label>Option ${k}<input class="inp" data-mgc="chk" data-k="Option${k}" value="${esc(q["Option"+k]||"")}"></label>`).join("")}<label>Answer<select class="inp" data-mgc="chk" data-k="Answer">${["A","B","C"].map(k=>`<option ${String(q.Answer).toUpperCase()===k?"selected":""}>${k}</option>`).join("")}</select></label></div>
+    <label class="mglab">Explanation<input class="inp" data-mgc="chk" data-k="Explanation" value="${esc(q.Explanation||"")}"></label></div>`;
+  return mgHead("Practice checks","Short questions between slides. They don't count towards the score.",`<button class="btn btn-g" data-act="mgchkadd">${ic("plus",16)} Add a check</button>`)+(checks.length?checks.map(one).join(""):`<div class="mgempty">No practice checks in this module.</div>`);
+}
+function mgQuizPanel(I){
+  const Q=UI.quiz&&UI.quiz.id===I.id?UI.quiz:(UI.quiz={id:I.id,qs:JSON.parse(JSON.stringify(I.questions||[])),pass:I.pass});
+  const one=(q,i)=>`<div class="mgq" data-qi="${i}"><div class="row"><b>Question ${i+1}</b><select class="inp" data-mgc="quiz" data-k="type" style="width:auto">${[["MC","Multiple choice"],["TF","True or false"],["SA","Short answer"]].map(([v,l])=>`<option value="${v}" ${q.type===v?"selected":""}>${l}</option>`).join("")}</select>
+     <span class="sp"></span><button class="link" data-act="mgqmove" data-v="${i}" data-d="-1" ${i?"":"disabled"} aria-label="Move up">${ic("up",16)}</button><button class="link" data-act="mgqmove" data-v="${i}" data-d="1" ${i<Q.qs.length-1?"":"disabled"} aria-label="Move down">${ic("down",16)}</button><button class="link" data-act="mgqdel" data-v="${i}" aria-label="Delete question ${i+1}">${ic("trash",16)}</button></div>
+    <label class="mglab">Question<textarea class="inp" rows="2" data-mgc="quiz" data-k="q">${esc(q.q)}</textarea></label>
+    ${q.type==="MC"?`<div class="fgrid">${["A","B","C","D"].map((k,j)=>`<label>Option ${k}<input class="inp" data-mgc="quiz" data-k="opt${j}" value="${esc((q.opts||[])[j]||"")}"></label>`).join("")}<label>Correct<select class="inp" data-mgc="quiz" data-k="ans">${["A","B","C","D"].map(k=>`<option ${q.ans===k?"selected":""}>${k}</option>`).join("")}</select></label></div>`
+     :q.type==="TF"?`<label class="mglab">Correct<select class="inp" data-mgc="quiz" data-k="ans" style="max-width:200px">${["True","False"].map(k=>`<option ${q.ans===k?"selected":""}>${k}</option>`).join("")}</select></label>`
+     :`<label class="mglab">Accepted answers (separate with |)<input class="inp" data-mgc="quiz" data-k="ans" value="${esc(q.ans||"")}"></label>`}
+    <div class="fgrid"><label>Explanation<input class="inp" data-mgc="quiz" data-k="exp" value="${esc(q.exp||"")}"></label><label>Topic<input class="inp" data-mgc="quiz" data-k="topic" value="${esc(q.topic||"")}"></label></div></div>`;
+  const more=`<details class="mgmore"><summary class="btn btn-g" aria-label="Import and export">${ic("dots",18)}</summary><div class="mgmenu"><label class="mgfile">Import questions from CSV…<input type="file" accept=".csv,text/csv" data-mgc="csv"></label><button data-act="mgcsvout">Export as CSV</button><button data-act="mgcsvtpl">Download the CSV template</button></div></details>`;
+  return mgHead("Questions",(I.taken?`${I.taken} participant${I.taken>1?"s have":" has"} taken this already: changes apply to new attempts. `:"")+"Saved when you leave a field.",`<button class="btn btn-g" data-act="mgqadd">${ic("plus",16)} Add a question</button>${more}`)+
+   (I.type!=="pre_test"?mgCard("","",`<label class="mglab" style="max-width:220px">Pass mark (%)<input class="inp" type="number" min="1" max="100" data-mgc="quizpass" value="${esc(Q.pass)}"></label>`):"")+
+   (Q.qs.length?Q.qs.map(one).join(""):`<div class="mgempty">No questions yet. Add one, or import a CSV file.</div>`);
+}
+function mgReflPanel(I){return mgHead("Reflection questions","One question per line. Saved when you leave the box.")+mgCard("","",`<textarea class="inp" id="mr-q" data-mgc="refl" rows="8">${esc(I.questions||"")}</textarea>`)}
+function mgTaskPanel(I){return mgHead("Task instructions","Saved when you leave a box.")+mgCard("","",`<label class="mglab">Steps (one per line)<textarea class="inp" id="mt-steps" data-mgc="task" rows="7">${esc(I.steps||"")}</textarea></label><label class="mglab">Resources (one per line: Label | https://...)<textarea class="inp" id="mt-res" data-mgc="task" rows="4">${esc(I.resources||"")}</textarea></label>`)}
+
+/* ---------- Sessions, onboarding tasks, checklist items: one row at a time ---------- */
+const MG_ROWS={
+  Sessions:{title:"Sessions",sub:"The parts of the course, in order. A session's modules are added in Modules.",of:(r,P)=>r.ProgramID===P,sort:"Order",label:r=>r.Title,
+    fields:[["Title","Title"],["Order","Order","number"],["DurationMin","Minutes","number"],["Goal","Goal","area"],["Steps","Steps (one per line)","area"],["Reflection","Reflection","text"],["ReflectFrom","Reflection counts from","text"]],newId:P=>P+"-S",fixed:{ProgramID:1}},
+  OnboardingTasks:{title:"Onboarding tasks",sub:"Tasks participants submit as a link, shown after a module.",of:(r,P)=>r.ProgramID===P,sort:"No",label:r=>r.Title,
+    fields:[["Title","Title"],["No","Number","number"],["Focus","Focus"],["ShownAfterItem","Shown after item (ID)"],["SubmissionType","Submission type"],["Instructions","Instructions","area"],["ResourceURL","Resource link","url"]],newId:P=>P+"-T",fixed:{ProgramID:1}},
+  ChecklistItems:{title:"New Hire Checklist",sub:"The tasks teachers and centers tick off in the first weeks. Set Status to Off to hide one that already has records.",of:()=>true,sort:"Order",label:r=>r.Task,
+    fields:[["Task","Task"],["Section","Section"],["Order","Order","number"],["Who","Who does it"],["Required","Required (Yes/No)"],["Approval","Approval"],["AutoFrom","Done automatically from"],["Status","Status"],["TeacherText","Text for teachers","area"],["CenterText","Text for centers","area"],["Links","Links (Label | https://..., one per line)","area"]],newId:()=>"CHK-"}
+};
+function mgRowsView(tab,c){
+  const T=MG_ROWS[tab], R=mgRows(tab), P=MG_P[c];
+  if(!R)return mgHead(T.title,"")+(mgErrBox("rows:"+tab)||mgWait());
+  if(tab==="ChecklistItems"&&c!=="onb")return mgHead(T.title,"")+`<div class="mgempty">The New Hire Checklist belongs to Academic Onboarding.</div>`;
+  const idc=R.head[0], L=R.rows.filter(r=>T.of(r,P)).sort((a,b)=>(+a[T.sort]||0)-(+b[T.sort]||0)), open=UI.mrow;
+  const has=k=>R.head.includes(k);
+  const form=r=>{const isNew=!r;r=r||{};return `<div class="mgdrawer stack"><div class="row"><h3>${isNew?"New":esc(T.label(r)||r[idc])}</h3><span class="num muted">${esc(r[idc]||"")}</span><button class="link sp" data-act="mgrowclose">Close</button></div>
+    ${isNew?`<label class="mglab">ID (${esc(idc)})<input class="inp" id="mrow-id" value="${esc(T.newId(P)+(L.length+1))}"></label>`:""}
+    <div class="fgrid">${T.fields.filter(([k])=>has(k)&&T.fields.find(f=>f[0]===k)[2]!=="area").map(([k,l,t])=>`<label>${esc(l)}<input class="inp" data-mgc="${isNew?"":"row"}" data-k="${k}" data-tab="${tab}" data-id="${esc(r[idc]||"")}" type="${t==="number"?"number":t==="url"?"url":"text"}" value="${esc(r[k]??"")}"></label>`).join("")}</div>
+    ${T.fields.filter(([k,,t])=>has(k)&&t==="area").map(([k,l])=>`<label class="mglab">${esc(l)}<textarea class="inp" rows="3" data-mgc="${isNew?"":"row"}" data-k="${k}" data-tab="${tab}" data-id="${esc(r[idc]||"")}">${esc(r[k]??"")}</textarea></label>`).join("")}
+    ${isNew?`<div class="row"><button class="btn btn-y" data-act="mgrowadd" data-v="${tab}">Add</button><button class="link" data-act="mgrowclose">Cancel</button></div>`:`<div class="row">${mgConfirm("row:"+r[idc],"Delete","mgrowdel",`data-v="${esc(r[idc])}" data-tab="${tab}"`,"link")}</div>`}</div>`};
+  const rows=L.map(r=>`<tr class="click" data-act="mgrowopen" data-v="${esc(r[idc])}" tabindex="0" aria-current="${open===String(r[idc])}"><td class="num" style="padding-left:16px">${esc(r[idc])}</td><td><b class="mgt">${esc(T.label(r)||"")}</b></td><td class="muted num">${esc(r[T.sort]??"")}</td></tr>`).join("");
+  return mgHead(T.title,T.sub,`<button class="btn btn-y" data-act="mgrowopen" data-v="__new">${ic("plus",16)} New</button>`)+`<div class="mgsplit${open?" open":""}">`+mgCard("","",L.length?`<div class="tbl"><table class="mgtable"><thead><tr><th style="padding-left:16px">ID</th><th>${tab==="ChecklistItems"?"Task":"Title"}</th><th>${esc(T.sort)}</th></tr></thead><tbody>${rows}</tbody></table></div>`:`<div class="mgempty">Nothing here yet.</div>`)+
+    (open?form(open==="__new"?null:L.find(r=>String(r[idc])===open)):"")+`</div>`;
+}
+/* ---------- Toolkits and discussions: a whole group of rows saved together ---------- */
+function mgGroup(tab,col){
+  const R=mgRows(tab); if(!R)return mgHead(tab==="Toolkits"?"Toolkits":"Discussions","")+(mgErrBox("rows:"+tab)||mgWait());
+  const keys=[...new Set(R.rows.map(r=>String(r[col])).filter(Boolean))], k=UI.mgroup&&UI.mgroup.tab===tab?UI.mgroup:null;
+  const head=R.head.filter(h=>h!==col), title=tab==="Toolkits"?"Toolkits":"Discussions", sub=tab==="Toolkits"?"Cards shown in each course's Toolkit tab. Edit the cards of one toolkit, then save them together.":"Cases and questions used in live discussions, per item. Edit one discussion's parts, then save them together.";
+  const list=mgCard("","",`<div class="mgchips">${keys.map(x=>`<button class="mgchip big" data-act="mggroup" data-v="${esc(x)}" aria-pressed="${k&&k.key===x}">${esc(x)} <span class="muted num">${R.rows.filter(r=>String(r[col])===x).length}</span></button>`).join("")}</div>`);
+  if(!k)return mgHead(title,sub)+list;
+  const rowHtml=(r,i)=>`<div class="mgq" data-gi="${i}"><div class="row"><b>${tab==="Toolkits"?"Card":"Part"} ${i+1}</b><span class="sp"></span><button class="link" data-act="mggmove" data-v="${i}" data-d="-1" ${i?"":"disabled"} aria-label="Move up">${ic("up",16)}</button><button class="link" data-act="mggmove" data-v="${i}" data-d="1" ${i<k.rows.length-1?"":"disabled"} aria-label="Move down">${ic("down",16)}</button><button class="link" data-act="mggdel" data-v="${i}" aria-label="Remove">${ic("trash",16)}</button></div>
+    <div class="fgrid">${head.filter(h=>!/JSON$|^Text$|^Questions$|^AnswerKey$/.test(h)).map(h=>`<label>${esc(h)}<input class="inp" data-mgc="grp" data-k="${esc(h)}" value="${esc(r[h]??"")}"></label>`).join("")}</div>
+    ${head.filter(h=>/JSON$|^Text$|^Questions$|^AnswerKey$/.test(h)).map(h=>`<label class="mglab">${esc(h)}<textarea class="inp ${/JSON$/.test(h)?"num":""}" rows="3" data-mgc="grp" data-k="${esc(h)}">${esc(r[h]??"")}</textarea></label>`).join("")}</div>`;
+  return mgHead(title+": "+k.key,sub,`<button class="btn btn-g" data-act="mggadd">${ic("plus",16)} Add</button><button class="btn btn-y" data-act="mggsave" ${k.dirty?"":"disabled"}>Save ${esc(k.key)}</button>`)+list+k.rows.map(rowHtml).join("");
+}
+/* ---------- Course pages (the course pages editor window) ---------- */
+function mgPages(c){
+  const D=MG.pages; if(!D){mgLoad("pages",{do:"ed",fn:"pgEditorData"},r=>{MG.pages=r});return mgHead("Course pages","")+(mgErrBox("pages")||mgWait())}
+  const P=MG_P[c], pages=D.pages.filter(p=>p.program===P), pg=pages.find(p=>p.id===UI.mpage), st={active:"Everyone",trainers:"Trainers only",hidden:"Hidden"};
+  const tabs=mgCard("","",`<div class="mgchips">${pages.map(p=>`<button class="mgchip big" data-act="mgpage" data-v="${p.id}" aria-pressed="${pg&&pg.id===p.id}">${esc(p.name)} <span class="muted">${st[p.status]}</span></button>`).join("")}<button class="mgchip big" data-act="mgpage" data-v="__new" aria-pressed="${UI.mpage==="__new"}">${ic("plus",14)} New tab</button></div>`);
+  const pf=p=>{p=p||{name:"",type:"guide",status:"trainers",intro:""};return mgCard(p.id?"Tab: "+p.name:"New tab","Shown as an extra tab in the course.",`<div class="fgrid"><label>Name<input class="inp" id="pg-name" value="${esc(p.name)}" maxlength="60"></label><label>Kind<select class="inp" id="pg-type">${[["guide","Guide"],["faq","FAQ"]].map(([v,l])=>`<option value="${v}" ${p.type===v?"selected":""}>${l}</option>`).join("")}</select></label><label>Who sees it<select class="inp" id="pg-status">${Object.entries(st).map(([v,l])=>`<option value="${v}" ${p.status===v?"selected":""}>${l}</option>`).join("")}</select></label></div>
+    <label class="mglab">Introduction<textarea class="inp" id="pg-intro" rows="2">${esc(p.intro)}</textarea></label><div class="row"><button class="btn btn-${p.id?"g":"y"}" data-act="mgpagesave">${p.id?"Save tab":"Add tab"}</button>${p.id?`<button class="link" data-act="mgpagemove" data-v="-1">Move left</button><button class="link" data-act="mgpagemove" data-v="1">Move right</button><span class="sp"></span>${mgConfirm("page:"+p.id,"Delete tab","mgpagedel","","link")}`:""}</div>`)};
+  if(!pg)return mgHead("Course pages","Extra tabs in a course, like a Guide or FAQ.")+tabs+(UI.mpage==="__new"?pf(null):"");
+  const items=D.items.filter(x=>x.page===pg.id), kinds=D.kinds||[], ed=UI.mpitem;
+  const kl={text:"Text",list:"List",key:"Key point",steps:"Steps",topic:"Topic",faq:"Question and answer",area:"Area",view:"View",tablehead:"Table heading",row:"Table row"};
+  const itemForm=x=>{const isNew=!x||!x.id;x=x||{kind:"text"};return `<div class="mgdrawer stack"><div class="row"><h3>${isNew?"New row":esc(kl[x.kind]||x.kind)}</h3><button class="link sp" data-act="mgpiclose">Close</button></div>
+    <div class="fgrid"><label>Kind<select class="inp" id="pi-kind">${kinds.map(k=>`<option value="${k}" ${x.kind===k?"selected":""}>${esc(kl[k]||k)}</option>`).join("")}</select></label><label>Title<input class="inp" id="pi-title" value="${esc(x.title||"")}"></label><label>In section (row ID)<input class="inp" id="pi-sec" value="${esc(x.sec||"")}"></label></div>
+    <label class="mglab">Text<textarea class="inp" id="pi-body" rows="5">${esc(x.body||"")}</textarea></label>
+    <div class="fgrid"><label>Extra<input class="inp" id="pi-extra" value="${esc(x.extra||"")}"></label><label>Note<input class="inp" id="pi-note" value="${esc(x.note||"")}"></label><label>Related<input class="inp" id="pi-rel" value="${esc(x.rel||"")}"></label></div>
+    <label class="opt" style="padding:8px 10px"><input type="checkbox" id="pi-hidden" ${x.hidden?"checked":""}><span>Hidden</span></label>
+    <div class="row"><button class="btn btn-y" data-act="mgpisave">${isNew?"Add row":"Save row"}</button>${isNew?"":`<button class="link" data-act="mgpimove" data-v="-1">Up</button><button class="link" data-act="mgpimove" data-v="1">Down</button><span class="sp"></span>${mgConfirm("pi:"+x.id,"Delete","mgpidel","","link")}`}</div></div>`};
+  return mgHead("Course pages","Extra tabs in a course, like a Guide or FAQ.")+tabs+pf(pg)+`<div class="mgsplit${ed?" open":""}">`+mgCard("Content",items.length+" rows",items.length?`<ul class="mgplist">${items.map(x=>`<li><button class="mgpi" data-act="mgpiopen" data-v="${x.id}" aria-current="${ed===x.id}"><span class="mgchip">${esc(kl[x.kind]||x.kind)}</span><span>${esc(x.title||String(x.body).slice(0,90))}</span>${x.hidden?`<span class="muted">hidden</span>`:""}</button></li>`).join("")}</ul>`:`<div class="mgempty">No content yet.</div>`,`<button class="btn btn-g" data-act="mgpiopen" data-v="__new">${ic("plus",16)} Add row</button>`)+
+    (ed?itemForm(ed==="__new"?null:items.find(x=>x.id===ed)):"")+`</div>`;
+}
+/* ---------- Search words ---------- */
+function mgSearchWords(c){
+  const M=mgMods(); if(!M)return mgHead("Search words","")+(mgErrBox("mods")||mgWait());
+  const L=M.filter(m=>m.program===MG_P[c]&&m.deck), R=MG.res.sw||{};
+  return mgHead("Search words","Words from each module's Google Slides deck, so search finds the right slide.",L.length?`<button class="btn btn-y" data-act="mgswall" ${MG.busy.swall?"disabled":""}>${MG.busy.swall?"Updating…":"Update all"}</button>`:"")+
+   mgCard("","",L.length?`<div class="mgrows">${L.map(m=>`<div class="mgrow"><div><b>${esc(m.label)}</b>${R[m.id]?`<p class="${R[m.id].err?"t-bad":"muted"}">${esc(R[m.id].err||R[m.id].text)}</p>`:""}</div><div class="row sp"><button class="btn btn-g" data-act="mgsearchone" data-v="${esc(m.id)}" ${MG.busy["sw:"+m.id]?"disabled":""}>${MG.busy["sw:"+m.id]?"Updating…":"Update"}</button></div></div>`).join("")}</div>`:`<div class="mgempty">No module in this course has a Google Slides deck.</div>`);
+}
+
+/* ==================== actions ==================== */
+const mgVal=id=>{const el=document.getElementById(id);return el?el.value:""};
+const mgB64=f=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(",")[1]||"");r.onerror=()=>no(new Error("The file could not be read."));r.readAsDataURL(f)});
+const mgSec=f=>new Promise(ok=>{try{const u=URL.createObjectURL(f),a=new Audio();a.preload="metadata";a.onloadedmetadata=()=>{ok(Math.round(a.duration)||0);URL.revokeObjectURL(u)};a.onerror=()=>ok(0);a.src=u}catch(e){ok(0)}});
+function mgDownload(name,text,type="text/csv"){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
+const csvCell=v=>{v=String(v??"");return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+function csvParse(t){const rows=[];let row=[],cur="",q=false;for(let i=0;i<t.length;i++){const ch=t[i];if(q){if(ch==='"'){if(t[i+1]==='"'){cur+='"';i++}else q=false}else cur+=ch}else if(ch==='"')q=true;else if(ch===","){row.push(cur);cur=""}else if(ch==="\n"||ch==="\r"){if(ch==="\r"&&t[i+1]==="\n")i++;row.push(cur);rows.push(row);row=[];cur=""}else cur+=ch}if(cur||row.length){row.push(cur);rows.push(row)}return rows.filter(r=>r.some(c=>c.trim()))}
+const QUIZ_TPL=[["Type","Question","A","B","C","D","Answer","Explanation","Topic"],["MC","When is a full-time teacher's salary normally paid?","The 10th of every month","The 15th of every month","The 20th of every month","The last day of the month","D","Salary is paid at the end of the month.","Salary"],["TF","Every class should start with an activity rather than a long explanation.","","","","","True","The Sparks Way of Teaching starts with an activity.","Teaching"],["SA","Which Sparks program is for the youngest learners?","","","","","Little Sparks|LS","Little Sparks is for the youngest learners.","Programs"]];
+/* the content changed on the server: lists and previews are loaded again when next shown */
+function mgChanged(id){MG.mods=null;MG.courses=null;MG.dirty=true;if(id){delete MG.info[id];delete MG.slides[id]}delete MG.rows.Items;delete MG.rows.QuickChecks}
+function mgEd(fn,args,after,opts){return mgDo({do:"ed",fn,args},r=>{after&&after(r)},opts)}
+function mgSlideData(){const id=UI.mod,s=MG.slides[id].find(x=>"slide:"+x.id===UI.mnode)||MG.slides[id][0];
+  const g=k=>{const el=document.getElementById("ms-"+k);return el?el.value:undefined};
+  const d={item:id,id:s.id,title:g("title"),narr:g("narr")};
+  if(!s.imgId){Object.assign(d,{kicker:g("kicker"),heading:g("heading"),bullets:g("bullets"),footer:g("footer")});const ol=document.getElementById("ms-ol");if(ol)d.lay={ol:ol.checked,cols:g("cols"),tbl:g("tbl"),q:g("q"),qi:g("qi"),links:g("links")}}
+  return {s,d}}
+function mgQuizSave(){const Q=UI.quiz,I=MG.info[Q.id];return mgCall({do:"ed",fn:"edSaveModule",args:[{item:Q.id,title:I.title,minutes:I.minutes,desc:I.desc,quiz:Q.qs,pass:Q.pass}]}).then(()=>{I.questions=JSON.parse(JSON.stringify(Q.qs));I.pass=Q.pass;MG.dirty=true},e=>toast(e.message||"Couldn't save the questions."))}
+function mgOpenMod(id){UI.mod=id;UI.mnode="details";UI.quiz=null;UI.mgSure=null;UI.deckAsk=false;UI.tTab="courses";UI.cx="content";UI.tc=null;UI.sel=null;render();scrollTo(0,0)}
+
+Object.assign(ACT,{
+  mgsx:d=>{UI.sx=d.v;UI.mgSure=null;if(d.v==="health"||d.v==="jobs")MG.health=null;render();scrollTo(0,0)},
+  mgcx:d=>{UI.cx=d.v;UI.mod=null;render()},
+  mgck:d=>{UI.ck=d.v;UI.mrow=null;UI.mgroup=null;UI.mpage=null;UI.mpitem=null;UI.newMod=null;render();scrollTo(0,0)},
+  mgretry:d=>{delete MG.res[d.v];if(d.v==="settings")MG.settings=null;else if(d.v==="health")MG.health=null;else if(d.v==="mods")MG.mods=null;else if(d.v==="courses")MG.courses=null;else if(d.v==="pages")MG.pages=null;
+    else if(d.v.startsWith("rows:"))delete MG.rows[d.v.slice(5)];else if(d.v.startsWith("info:"))delete MG.info[d.v.slice(5)];else if(d.v.startsWith("slides:"))delete MG.slides[d.v.slice(7)];else if(d.v.startsWith("logs:"))delete MG.logs[d.v.slice(5)];render()},
+  mgsure:d=>{UI.mgSure=d.v;render()}, mgsureoff:()=>{UI.mgSure=null;render()},
+  /* People and jobs */
+  mgsync:()=>{if(UI.syncing)return;UI.syncing=true;render();srvDo("sync",{},r=>{UI.syncing=false;for(const x of r.users||[])mergeUser(x);UI.syncRes=r;toast(r.added.length||r.updated.length?`Added ${r.added.length}, updated ${r.updated.length}.`:"Already up to date.");render()},e=>{UI.syncing=false;toast(e.message||"The sync didn't work. Try again.");render()})},
+  mgpw:()=>{const e=mgVal("mgpw").trim();if(!e){toast("Type their email first.");return}mgDo({do:"resetPw",email:e},r=>{MG.res.pw=r.defaultPw?`${r.name} can now sign in with the default password (${r.defaultPw}) and will choose a new one.`:`${r.name}'s password was cleared. They sign in with an emailed code next time, then create a new password.`})},
+  mgrepfind:()=>{MG.busy.repfind=true;render();mgDo({do:"job",fn:"repair",args:{dry:true}},r=>{MG.busy.repfind=false;MG.res.repair=r},{quiet:true}).finally(()=>{MG.busy.repfind=false})},
+  mgrepair:()=>{UI.mgSure=null;mgDo({do:"job",fn:"repair",args:{}},r=>{MG.res.repair=null;toast(`Repaired ${r.list.length}. Ask them to reload the app.`)})},
+  mgjob:d=>{const msg={rebuildTaskTabs:r=>`Task tabs rebuilt: ${r.rows} submissions across ${r.tabs} tabs.`,reminderPreview:r=>`Sent a preview of ${r.sent} reminder emails to ${r.to}.`,reminderSchedule:()=>"The daily reminder runs are scheduled.",linkAudio:r=>`Linked ${r.linked} audio files.`+(r.missing.length?` Not found: ${r.missing.join(", ")}${r.more?` and ${r.more} more`:""}.`:"")};
+    toast("Working on it…");mgDo({do:"job",fn:d.v},r=>{MG.res[d.v]=msg[d.v]?msg[d.v](r):"Done.";if(d.v==="reminderSchedule")MG.health=null;toast(MG.res[d.v])})},
+  mgarchcount:()=>{MG.busy.archcount=true;render();mgDo({do:"job",fn:"archive",args:{dry:true}},r=>{MG.busy.archcount=false;MG.res.archive={count:r.moved}},{quiet:true}).finally(()=>{MG.busy.archcount=false})},
+  mgarchive:()=>{UI.mgSure=null;mgDo({do:"job",fn:"archive",args:{}},r=>{MG.res.archive={done:`Moved ${r.moved} rows to the STAR Archive spreadsheet.`+(r.scheduled?" From now on this also runs every night.":"")};MG.health=null})},
+  mghealth:()=>{MG.health=null;MG.setup=null;render()},
+  mgsetup:()=>{MG.busy.setup=true;render();mgCall({do:"job",fn:"setupCheck"},{quiet:true}).then(r=>{MG.setup=r},e=>toast(e.message||"The check didn't run.")).finally(()=>{MG.busy.setup=false;render()})},
+  mgretrysave:d=>mgDo({do:"retry",seq:+d.v},r=>{MG.health.store=r.store;toast("Trying again.")}),
+  mglogkind:d=>{MG.logKind=d.v;render()},
+  /* Courses: modules */
+  mgopenmod:d=>mgOpenMod(d.v),
+  mgclosemod:()=>{UI.mod=null;UI.quiz=null;UI.mgSure=null;delete MG.res["check:"+UI.mod];render();scrollTo(0,0)},
+  mgnode:d=>{UI.mnode=d.v;UI.mgSure=null;UI.deckAsk=false;render()},
+  mgnewopen:()=>{UI.newMod={type:"module",session:""};MG.courses=null;render()},
+  mgnewclose:()=>{UI.newMod=null;render()},
+  mgnewsave:()=>{const P=MG_P[UI.cprog||"onb"],ses=mgVal("nm-ses")||"",d={program:P,type:mgVal("nm-type"),title:mgVal("nm-title"),minutes:+mgVal("nm-min"),desc:mgVal("nm-desc"),session:ses};
+    Object.assign(UI.newMod,{type:d.type,title:d.title,minutes:d.minutes,desc:d.desc,session:ses,sessionTitle:mgVal("nm-stitle")});   /* kept if the server says no */
+    if(ses==="new"){d.sessionTitle=mgVal("nm-stitle");d.afterSession=mgVal("nm-aftses")}else d.after=mgVal("nm-after");
+    if(d.type==="task")d.steps="Write the steps here";if(/test|check/.test(d.type)){d.quiz=[{type:"TF",q:"Replace this question",ans:"True"}];d.pass=80}
+    mgEd("edNewModule",[d],r=>{UI.newMod=null;mgChanged();toast("Draft "+r.code+" created.");mgOpenMod(r.id)},{keep:true})},
+  mgpublish:()=>{const id=UI.mod;mgEd("edPublish",[id],r=>{mgChanged(id);toast("Published"+(r.after?" after "+r.after:"")+".")})},
+  mgdeldraft:()=>{const id=UI.mod;UI.mgSure=null;mgEd("edDeleteDraft",[id],()=>{mgChanged(id);UI.mod=null;toast("Draft deleted.")})},
+  mgcheck:()=>{const id=UI.mod;toast("Checking images and audio…");mgDo({do:"job",fn:"checkModule",args:{item:id}},r=>{MG.res["check:"+id]=r})},
+  mgfix:d=>{const id=UI.mod;mgDo({do:"job",fn:"checkModule",args:{item:id,fix:d.v}},r=>{MG.res["check:"+id]={text:`Done: ${r.done} ${d.v==="relink"?"slides linked":"files renamed"}.`};mgChanged(id)})},
+  mgchkclose:()=>{delete MG.res["check:"+UI.mod];render()},
+  mgresclose:d=>{delete MG.res[d.v];render()},
+  mgdeck:()=>{const id=UI.mod;toast("Taking the slide images from the deck. This can take a few minutes.");mgDo({do:"job",fn:"deckImages",args:{item:id}},r=>{MG.res.deck=`${r.item||""}\nUpdated ${r.updated} slide images${r.created?", added "+r.created:""} (deck has ${r.deck} slides).${r.kept?"\n"+r.kept+" uploaded pictures were left as they are.":""}${r.stopped?"\nStopped before the time limit: run it again to continue.":""}`;mgChanged(id)})},
+  mgsearchone:d=>{const id=d.v;MG.busy["sw:"+id]=true;render();mgCall({do:"job",fn:"searchWords",args:{item:id}},{quiet:true}).then(r=>{(MG.res.sw??={})[id]={text:`${r.filled} of ${r.slides} slides have words${r.missing&&r.missing.length?" (not found in the deck: slide "+r.missing.join(", ")+")":""}.`}},e=>{(MG.res.sw??={})[id]={err:e.message||"Couldn't read the deck."}}).finally(()=>{MG.busy["sw:"+id]=false;render()})},
+  mgswall:async()=>{const L=(MG.mods||[]).filter(m=>m.program===MG_P[UI.cprog||"onb"]&&m.deck);MG.busy.swall=true;render();for(const m of L){await ACT.mgsearchone({v:m.id})}MG.busy.swall=false;render()},
+  mgaudio:d=>{const id=UI.mod;mgEd("edSetModuleAudio",[{item:id,on:d.v==="on"}],()=>{mgChanged(id)})},
+  mgpreview:()=>{const id=UI.mod;if(MG.dirty||!BY[id]){try{sessionStorage.setItem("starlms.preview",id)}catch(e){}toast("Loading the latest content…");location.reload();return}mgPreviewOpen(id)},
+  /* slides */
+  mgslideadd:d=>{const id=UI.mod;mgEd("edAdd",[{item:id,after:d.v||""}],r=>{mgChanged(id);UI.mnode="slide:"+r.id})},
+  mgslidemove:d=>{const id=UI.mod,{s}=mgSlideData();mgEd("edMove",[{item:id,id:s.id,dir:+d.v}],()=>{delete MG.slides[id]})},
+  mgslidedel:()=>{const id=UI.mod,{s}=mgSlideData();UI.mgSure=null;mgEd("edDelete",[{item:id,id:s.id}],()=>{mgChanged(id);UI.mnode="details"})},
+  mgimgdel:()=>{const id=UI.mod,{s}=mgSlideData();mgEd("edImageRemove",[{item:id,id:s.id}],()=>{delete MG.slides[id]})},
+  mgfromdeck:()=>{UI.deckAsk=!UI.deckAsk;render()},
+  mgfromdeckgo:()=>{const id=UI.mod,{s}=mgSlideData(),n=+mgVal("mg-deckno");if(!(n>=1)){toast("Type the deck slide number.");return}UI.deckAsk=false;mgEd("edImageFromDeck",[{item:id,id:s.id,deckNo:n}],()=>{delete MG.slides[id];MG.dirty=true})},
+  /* practice checks */
+  mgchkadd:()=>{const id=UI.mod,S=MG.slides[id]||[],Q=MG.rows.QuickChecks.rows,n=Q.filter(r=>String(r.CheckID).startsWith(id+"-QC")).length;let k=n+1;while(Q.some(r=>r.CheckID===id+"-QC"+k))k++;
+    mgDo({do:"rowSave",tab:"QuickChecks",create:true,set:{CheckID:id+"-QC"+k,ItemID:id,SlideNo:(S[S.length-1]||{no:1}).no,Question:"New question",OptionA:"",OptionB:"",OptionC:"",Answer:"A"}},()=>{delete MG.rows.QuickChecks;MG.dirty=true})},
+  mgchkdel:d=>{UI.mgSure=null;mgDo({do:"rowDelete",tab:"QuickChecks",id:d.v},()=>{delete MG.rows.QuickChecks;MG.dirty=true})},
+  /* quiz */
+  mgqadd:()=>{UI.quiz.qs.push({type:"MC",q:"",opts:["","","",""],ans:"A",exp:"",topic:""});render();const L=document.querySelectorAll(".mgq");L[L.length-1]?.scrollIntoView({block:"center"})},
+  mgqdel:d=>{UI.quiz.qs.splice(+d.v,1);mgQuizSave();render()},
+  mgqmove:d=>{const a=UI.quiz.qs,i=+d.v,j=i+(+d.d);if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];mgQuizSave();render()},
+  mgcsvout:()=>{const I=MG.info[UI.mod],rows=[QUIZ_TPL[0]].concat(UI.quiz.qs.map(q=>[q.type,q.q,...(q.type==="MC"?q.opts||[]:["","","",""]).slice(0,4).concat(["","","",""]).slice(0,4),q.ans,q.exp||"",q.topic||""]));mgDownload((I.code||UI.mod)+" questions.csv",rows.map(r=>r.map(csvCell).join(",")).join("\n"))},
+  mgcsvtpl:()=>mgDownload("Quiz template.csv",QUIZ_TPL.map(r=>r.map(csvCell).join(",")).join("\n")),
+  /* rows */
+  mgrowopen:d=>{UI.mrow=d.v;UI.mgSure=null;render()}, mgrowclose:()=>{UI.mrow=null;render()},
+  mgrowadd:d=>{const tab=d.v,set={},P=MG_P[UI.cprog||"onb"];document.querySelectorAll(".mgdrawer [data-k]").forEach(el=>{if(el.value!=="")set[el.dataset.k]=el.type==="number"?+el.value:el.value});
+    set[MG.rows[tab].head[0]]=mgVal("mrow-id").trim();if(MG_ROWS[tab].fixed&&MG_ROWS[tab].fixed.ProgramID)set.ProgramID=P;
+    mgDo({do:"rowSave",tab,create:true,set},r=>{delete MG.rows[tab];UI.mrow=r.id;MG.dirty=true;toast("Added.")})},
+  mgrowdel:d=>{UI.mgSure=null;mgDo({do:"rowDelete",tab:d.tab,id:d.v},()=>{delete MG.rows[d.tab];UI.mrow=null;MG.dirty=true;toast("Deleted.")})},
+  /* groups */
+  mggroup:d=>{const tab=UI.ck==="toolkits"?"Toolkits":"DiscussionContent",col=tab==="Toolkits"?"Toolkit":"ItemID",R=MG.rows[tab];UI.mgroup={tab,col,key:d.v,rows:R.rows.filter(r=>String(r[col])===d.v).map(r=>({...r})),dirty:false};render()},
+  mggadd:()=>{const k=UI.mgroup,last=k.rows[k.rows.length-1]||{};const r={};MG.rows[k.tab].head.forEach(h=>r[h]="");if("Part" in last)r.Part=last.Part;if("Order" in last)r.Order=(+last.Order||0)+1;if("BlockNo" in last)r.BlockNo=(+last.BlockNo||0)+1;k.rows.push(r);k.dirty=true;render()},
+  mggdel:d=>{UI.mgroup.rows.splice(+d.v,1);UI.mgroup.dirty=true;render()},
+  mggmove:d=>{const a=UI.mgroup.rows,i=+d.v,j=i+(+d.d);[a[i],a[j]]=[a[j],a[i]];UI.mgroup.dirty=true;render()},
+  mggsave:()=>{const k=UI.mgroup;mgDo({do:"job",fn:"replaceGroup",args:{tab:k.tab,col:k.col,key:k.key,rows:k.rows}},()=>{delete MG.rows[k.tab];k.dirty=false;MG.dirty=true;toast("Saved "+k.key+".")})},
+  /* course pages */
+  mgpage:d=>{UI.mpage=d.v;UI.mpitem=null;UI.mgSure=null;render()},
+  mgpagesave:()=>{const pg=UI.mpage==="__new"?null:UI.mpage;mgEd("pgSavePage",[{id:pg||"",program:MG_P[UI.cprog||"onb"],name:mgVal("pg-name"),type:mgVal("pg-type"),status:mgVal("pg-status"),intro:mgVal("pg-intro")}],r=>{MG.pages=null;UI.mpage=r.id;MG.dirty=true;toast("Saved.")})},
+  mgpagemove:d=>mgEd("pgMovePage",[UI.mpage,+d.v],()=>{MG.pages=null;MG.dirty=true}),
+  mgpagedel:()=>{UI.mgSure=null;mgEd("pgDeletePage",[UI.mpage],()=>{MG.pages=null;UI.mpage=null;MG.dirty=true;toast("Tab deleted.")})},
+  mgpiopen:d=>{UI.mpitem=d.v;UI.mgSure=null;render()}, mgpiclose:()=>{UI.mpitem=null;render()},
+  mgpisave:()=>{const id=UI.mpitem==="__new"?"":UI.mpitem;mgEd("pgSaveItem",[{id,page:UI.mpage,kind:mgVal("pi-kind"),title:mgVal("pi-title"),sec:mgVal("pi-sec"),body:mgVal("pi-body"),extra:mgVal("pi-extra"),note:mgVal("pi-note"),rel:mgVal("pi-rel"),hidden:document.getElementById("pi-hidden").checked}],r=>{MG.pages=null;UI.mpitem=r.id;MG.dirty=true;toast("Saved.")})},
+  mgpimove:d=>mgEd("pgMoveItem",[UI.mpitem,+d.v],()=>{MG.pages=null;MG.dirty=true}),
+  mgpidel:()=>{UI.mgSure=null;mgEd("pgDeleteItem",[UI.mpitem],()=>{MG.pages=null;UI.mpitem=null;MG.dirty=true;toast("Row deleted.")})}
+});
+function mgPreviewOpen(id){const it=BY[id];if(!it){toast("This item isn't in the course yet. Publish it first.");return}UI.cx="teach";UI.mod=null;UI.tTab="courses";UI.tc=cOf(it);UI.cc=UI.tc;UI.ctab="content";UI.open=id;UI.sel=null;render();scrollTo(0,0)}
+
+/* ---------- changes (fields save when you leave them) ---------- */
+const MGC={
+  sx:el=>ACT.mgsx({v:el.value}), ck:el=>ACT.mgck({v:el.value}),
+  prog:el=>{UI.cprog=el.value;UI.mrow=null;UI.mpage=null;UI.mpitem=null;UI.newMod=null;render()},
+  nmses:el=>{UI.newMod.session=el.value;UI.newMod.type=mgVal("nm-type");UI.newMod.title=mgVal("nm-title");UI.newMod.minutes=mgVal("nm-min");UI.newMod.desc=mgVal("nm-desc");render()},
+  key:el=>{const k=el.dataset.k,v=el.type==="checkbox"?el.checked:el.value,err=document.getElementById(el.id+"-err");if(err)err.textContent="";
+    mgCall({do:"setKey",key:k,value:v}).then(r=>{MG.settings=r.settings;if(r.saved&&/^Remind/.test(k)){DB.settings.remind=Object.fromEntries(Object.entries({digest:"RemindDailyDigest",sat:"RemindSaturdayTasks",inactive:"RemindInactive",psr:"RemindPresaleOverdue"}).map(([a,b])=>[a,!!r.settings.groups.find(g=>g.id==="reminders").keys.find(x=>x.k===b).v]))}},
+      e=>{if(err)err.textContent=e.message||"Not saved.";if(el.type==="checkbox")el.checked=!el.checked})},
+  chkstatus:el=>{const on=el.checked;mgDo({do:"job",fn:"checklistStatus",args:{on}},r=>{MG.res.chkstatus=on?`Made for ${r.teachers} teachers. It is rebuilt every 10 minutes.`:"Off: the sheet stays but is no longer updated.";if(MG.health&&MG.health.runs)MG.health.runs.checklistStatus=on})},
+  basics:()=>{const id=UI.mod,I=MG.info[id],d={item:id,title:mgVal("mi-title"),minutes:+mgVal("mi-min"),desc:mgVal("mi-desc")};
+    if(I.type==="reflection")d.questions=I.questions;if(I.type==="task"){d.steps=I.steps;d.resources=I.resources}if(/test|check/.test(I.type)){d.quiz=I.questions;d.pass=I.pass}
+    mgCall({do:"ed",fn:"edSaveModule",args:[d]}).then(()=>{Object.assign(I,{title:d.title,minutes:d.minutes,desc:d.desc});MG.mods=null;MG.dirty=true;const t=document.querySelector(".mgbt b");if(t)t.textContent=d.title},e=>toast(e.message||"Not saved."))},
+  rule:el=>{const k=el.dataset.k,err=document.getElementById("mgr-"+k+"-err");if(err)err.textContent="";
+    mgCall({do:"rowSave",tab:"Items",id:UI.mod,set:{[k]:el.type==="number"&&el.value!==""?+el.value:el.value}}).then(r=>{const R=MG.rows.Items;if(R&&r.row){const i=R.rows.findIndex(x=>String(x.ItemID)===UI.mod);if(i>=0)R.rows[i]=Object.assign({},R.rows[i],r.row)}MG.dirty=true},e=>{if(err)err.textContent=e.message||"Not saved."})},
+  slide:()=>{const {s,d}=mgSlideData();mgCall({do:"ed",fn:"edSaveText",args:[d]}).then(()=>{Object.assign(s,{title:d.title,narr:d.narr},d.heading!=null?{kicker:d.kicker,heading:d.heading,bullets:d.bullets,footer:d.footer}:{});if(d.lay)s.lay=Object.assign({},s.lay,d.lay);MG.dirty=true;
+    const b=document.querySelector(`.mgtn[data-v="slide:${CSS.escape(s.id)}"] span:not(.num)`);},e=>toast(e.message||"Not saved."))},
+  amode:el=>{const id=UI.mod,{s}=mgSlideData();mgCall({do:"ed",fn:"edSetSlideAudio",args:[{item:id,id:s.id,mode:el.value}]}).then(()=>{s.amode=el.value;MG.dirty=true;render()},e=>toast(e.message||"Not saved."))},
+  img:async el=>{const f=el.files[0];if(!f)return;if(f.size>10e6){toast("Use an image under 10 MB.");return}const id=UI.mod,{s}=mgSlideData();toast("Uploading the picture…");
+    const b64=await mgB64(f);mgEd("edImageUpload",[{item:id,id:s.id,name:f.name,b64}],()=>{delete MG.slides[id];MG.dirty=true})},
+  aud:async el=>{const f=el.files[0];if(!f)return;if(f.size>25e6){toast("Use an MP3 under 25 MB.");return}const id=UI.mod,{s}=mgSlideData();toast("Uploading the recording…");
+    const [b64,sec]=await Promise.all([mgB64(f),mgSec(f)]);mgEd("edAudioUpload",[{item:id,id:s.id,name:f.name,b64,sec}],()=>{delete MG.slides[id];MG.dirty=true})},
+  chk:el=>{const id=el.closest("[data-row]").dataset.row,k=el.dataset.k;mgCall({do:"rowSave",tab:"QuickChecks",id,set:{[k]:k==="SlideNo"?+el.value:el.value}}).then(r=>{const R=MG.rows.QuickChecks,i=R.rows.findIndex(x=>x.CheckID===id);if(i>=0&&r.row)R.rows[i]=Object.assign({},R.rows[i],r.row);MG.dirty=true},e=>toast(e.message||"Not saved."))},
+  quiz:el=>{const i=+el.closest("[data-qi]").dataset.qi,q=UI.quiz.qs[i],k=el.dataset.k;
+    if(k.startsWith("opt")){(q.opts??=["","","",""])[+k.slice(3)]=el.value}else q[k]=el.value;
+    if(k==="type"){q.ans=q.type==="TF"?"True":q.type==="MC"?"A":"";q.opts=q.opts||["","","",""];render()}
+    const Q=UI.quiz,ready=Q.qs.every(x=>String(x.q||"").trim()&&(x.type!=="MC"||((x.opts||[])[0]&&(x.opts||[])[1]))&&(x.type!=="SA"||String(x.ans||"").trim()));
+    if(ready)mgQuizSave()},
+  quizpass:el=>{UI.quiz.pass=+el.value;mgQuizSave()},
+  csv:async el=>{const f=el.files[0];if(!f)return;const R=csvParse(await f.text()),h=(R.shift()||[]).map(x=>x.trim().toLowerCase());const at=k=>h.indexOf(k);
+    if(at("question")<0){toast("The CSV needs the template's columns: Type, Question, A, B, C, D, Answer, Explanation, Topic.");return}
+    const qs=R.map(r=>{const g=k=>at(k)>=0?String(r[at(k)]||"").trim():"",t=(g("type")||"MC").toUpperCase();return {type:t,q:g("question"),opts:["a","b","c","d"].map(g),ans:g("answer"),exp:g("explanation"),topic:g("topic")}});
+    if(!qs.length){toast("No questions found in that file.");return}UI.quiz.qs=qs;mgQuizSave().then(()=>{toast(qs.length+" questions imported.");render()})},
+  refl:()=>{const id=UI.mod,I=MG.info[id],q=mgVal("mr-q");mgCall({do:"ed",fn:"edSaveModule",args:[{item:id,title:I.title,minutes:I.minutes,desc:I.desc,questions:q}]}).then(()=>{I.questions=q;MG.dirty=true},e=>toast(e.message||"Not saved."))},
+  task:()=>{const id=UI.mod,I=MG.info[id],steps=mgVal("mt-steps"),res=mgVal("mt-res");mgCall({do:"ed",fn:"edSaveModule",args:[{item:id,title:I.title,minutes:I.minutes,desc:I.desc,steps,resources:res}]}).then(()=>{I.steps=steps;I.resources=res;MG.dirty=true},e=>toast(e.message||"Not saved."))},
+  row:el=>{const tab=el.dataset.tab,id=el.dataset.id,k=el.dataset.k;mgCall({do:"rowSave",tab,id,set:{[k]:el.type==="number"&&el.value!==""?+el.value:el.value}}).then(r=>{const R=MG.rows[tab],i=R.rows.findIndex(x=>String(x[R.head[0]])===id);if(i>=0&&r.row)R.rows[i]=Object.assign({},R.rows[i],r.row);MG.dirty=true},e=>toast(e.message||"Not saved."))},
+  grp:el=>{const i=+el.closest("[data-gi]").dataset.gi;UI.mgroup.rows[i][el.dataset.k]=el.value;if(!UI.mgroup.dirty){UI.mgroup.dirty=true;const b=document.querySelector('[data-act="mggsave"]');if(b)b.disabled=false}}
+};
+document.addEventListener("change",e=>{const el=e.target.closest("[data-mgc]");if(!el||!el.dataset.mgc)return;MGC[el.dataset.mgc]?.(el,e)});
+document.addEventListener("submit",e=>{const f=e.target.closest("[data-mgform]");if(!f)return;e.preventDefault();if(f.dataset.mgform==="logq"){MG.logQ=mgVal("mglogq").trim();MG.logs={};render()}});
+/* after each render: recordings in the slide panel */
+function mgAfter(){document.querySelectorAll("audio[data-maud]").forEach(el=>{const ref=el.getAttribute("data-maud");el.removeAttribute("data-maud");mediaGet(ref).then(u=>{el.src=u}).catch(()=>{})})}
+/* "Preview as participant" after a change reloads the app for the latest content, then opens the item */
+setTimeout(()=>{let id=null;try{id=sessionStorage.getItem("starlms.preview");sessionStorage.removeItem("starlms.preview")}catch(e){}if(id&&UI.auth&&isMaster())mgPreviewOpen(id)},0);
+/* end of AppManage */

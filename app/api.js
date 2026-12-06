@@ -10,7 +10,7 @@
  */
 (function (g) {
   "use strict";
-  const LONG = new Set(["code", "media", "resume", "sync", "importUsers", "reportDoc"]);
+  const LONG = new Set(["code", "media", "resume", "sync", "importUsers", "reportDoc", "manage"]);
   const QUIET = new Set(["progress", "log"]);
   const MSG = {
     codeRequest: "Check your email (and spam folder) for the code. If nothing arrives within a minute, try again.",

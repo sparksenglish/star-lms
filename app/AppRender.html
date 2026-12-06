@@ -110,7 +110,7 @@ function navMount(){let n=document.getElementById("tnav");const show=!!UI.auth&&
   const lab=(L.find(x=>x[0]===cur)||L[0])[1];
   n.innerHTML=`<button class="tnbtn" type="button" data-act="tnav" aria-expanded="${!!UI.navOpen}" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>${lab}</span></button>
    <div class="tnlist${UI.navOpen?" open":""}">${L.map(([k,l])=>`<button type="button" class="tnl" aria-current="${cur===k?"page":"false"}" ${tr?`data-act="ttab" data-v="${k}"`:`data-act="${k==="home"?"home":"settings"}"`}>${l}</button>`).join("")}</div>`}
-function render(){UI.navOpen=false;render0();fillMedia();navMount();srchMount();try{hlApply()}catch(e){}}
+function render(){UI.navOpen=false;render0();fillMedia();navMount();srchMount();try{hlApply()}catch(e){}try{mgAfter()}catch(e){}}
 function render0(){
   if(document.body)document.body.dataset.course=courseCtx();
   document.getElementById("who").innerHTML=whoChip();
@@ -120,6 +120,6 @@ function render0(){
   if(UI.role==="teacher"){const su=UI.uid,sp=!UI.acct&&!UI.slsaLater&&UI.open!==SLSA_AFTER&&slsaDue(su)&&!UBY[su].slsaSeen&&!UBY[su].slsa;
     if(sp)stopAudio();document.getElementById("app").innerHTML=UI.acct?acctView():sp?slsaPage(su):teacherView();return}
   if(UI.center){document.getElementById("app").innerHTML=UI.sel&&UBY[UI.sel]?centerDetail(UI.sel):centerView();return}
-  document.getElementById("app").innerHTML=(UI.sel||UI.tTab==="courses"||UI.tTab==="users"?trainerView():UI.tTab==="settings"?settingsView():trainerHome());
+  document.getElementById("app").innerHTML=(UI.sel||UI.tTab==="users"?trainerView():UI.tTab==="courses"?coursesHub():UI.tTab==="settings"?settingsHub():trainerHome());   /* coursesHub, settingsHub: AppManage (master trainers get the Manage tools) */
 }
 /* end of AppRender */
