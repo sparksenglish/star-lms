@@ -1,0 +1,21 @@
+/* STAR app file AppSLSA */
+/* ---------- SLSA Teacher LMS hand-off (Public Speaking Teachers) ---------- */
+const SLSA_AFTER="ONB-4.3";
+const slsaDue=u=>{const x=UBY[u];return !!(x&&x.type==="ps"&&BY[SLSA_AFTER]&&(aoP(u)||isDone(u,BY[SLSA_AFTER])))};
+const slsaUrl=u=>String((UBY[u]&&UBY[u].slsaLink)||"");
+const slsaChip=u=>{const x=UBY[u];return x&&x.slsa?`<span class="chip c-done" title="Opened the SLSA Teacher LMS">Sent to SLSA · ${esc(fmtDay(x.slsa))}</span>`:""};
+const slsaBtn=(u,lab)=>slsaUrl(u)?`<a class="btn btn-y" href="${esc(slsaUrl(u))}" target="_blank" rel="noopener" data-slsa="1">${lab} ↗</a>`:`<span class="muted">The SLSA link isn't set yet. Ask your trainer.</span>`;
+function slsaLeft(u){
+  const its=lmsItems("onb").filter(i=>!isDone(u,i)&&i.rule!=="optional").map(i=>i.title),tk=TASKS.filter(t=>!taskSub(u,t.id)).map(t=>"Onboarding task: "+t.title);
+  return its.concat(tk).concat(myCourses(u).includes("psr")&&!psrDone(u)?["Presale Readiness (opens after Academic Onboarding)"]:[])}
+function slsaPage(u){const left=aoP(u)?[]:slsaLeft(u);
+  return `<section class="card stack slsa" style="gap:14px;max-width:720px;margin:24px auto"><div class="eyebrow">NH 04 Post-Test passed</div>
+  <h1 style="font-size:clamp(22px,4vw,28px);font-weight:800">Well done, ${esc(UBY[u].name.split(" ")[0])}! Your next step is the SLSA Teacher LMS</h1>
+  <p style="margin:0">As a <b>Public Speaking Teacher</b>, you continue your training in the <b>SLSA Teacher LMS</b>. Press the button to open it in a new tab.</p>
+  <div class="row" style="gap:10px">${slsaBtn(u,"Go to SLSA Teacher LMS")}<button class="btn btn-n" data-act="slsalater">Back to STAR LMS</button></div>
+  ${left.length?`<div class="note"><b>Still to finish in STAR LMS</b><ul style="margin:6px 0 0 18px">${left.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`:""}
+  <p class="muted" style="margin:0;font-size:13px">The link stays on your STAR LMS Home page.</p></section>`}
+const slsaCard=u=>slsaDue(u)?`<section class="card row slsa" style="gap:12px"><div style="flex:1;min-width:220px"><div class="eyebrow">Your next step</div><b>Continue in the SLSA Teacher LMS</b><div class="muted" style="font-size:13px">For Public Speaking Teachers, after the NH 04 Post-Test.</div></div>${slsaBtn(u,"Continue in SLSA Teacher LMS")}</section>`:"";
+function slsaMark(what){const u=UI.uid;srvDo("slsa",{what},r=>{UBY[u].slsa=r.slsa||UBY[u].slsa;UBY[u].slsaSeen=r.slsaSeen||UBY[u].slsaSeen||Date.now();render()},()=>{})}
+document.addEventListener("click",e=>{const a=e.target.closest("a[data-slsa]");if(!a||UI.role!=="teacher")return;UI.slsaLater=true;if(!UBY[UI.uid].slsa)slsaMark("open");else render()});
+/* end of AppSLSA */

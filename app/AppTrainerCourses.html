@@ -1,0 +1,317 @@
+/* STAR app file AppTrainerCourses */
+/* ---------- Trainer view ---------- */
+/* ---------- Trainer: Courses \u2192 course \u2192 batch, plus an All teachers summary ---------- */
+function trainerView(){
+  if(UI.sel) return trainerDetail(UI.sel);
+  const me=TRAINERS.find(t=>t.id===UI.auth.id), mine=mineFor(me);
+  const batches=[...new Set(mine.map(u=>u.batch))].sort((a,b)=>b-a);
+  if(UI.tTab==="users") return teachersView(me,mine,batches);
+  if(UI.tc) return UI.tb!=null?(UI.trep&&UI.tb!=="all"?reportView(me,mine,UI.tc,UI.tb):batchView(me,mine,UI.tc,UI.tb)):courseView(me,mine,UI.tc);
+  return coursesHome(me,mine,batches);
+}
+const enrolled=(mine,c)=>{const me=meT();return mine.filter(u=>myCourses(u.id).includes(c)&&canSee(me,u,c))};
+/* ---------- Batch report (one per course per batch): cover + participation + results per module.
+   View/edit in STAR, print to PDF, or download as Word (.docx) to open and edit in Google Docs. ---------- */
+const REP_PAIRS={onb:[["NH 01 Sparks Ecosystem","ONB-1.4","ONB-1.6"],["NH 02 Persona & Culture Awareness","ONB-2.1","ONB-2.3"],["NH 03 Sparks Conduct & Safeguarding","ONB-3.1","ONB-3.3"],["NH 04 Sparks Way of Teaching","ONB-4.1","ONB-4.3"]],psr:[["Presale Readiness","PSR-1.1","PSR-5.1"]],stm:[]};
+const REP_TITLE={onb:["Onboarding Training Report","Onboarding Program"],psr:["Presale Readiness Training Report","Presale Readiness Program"],stm:["Senior Teacher Mastery Report","Senior Teacher Mastery Program"]};
+const pts=r=>r?{s:r.score*10,m:r.max*10,p:r.score/r.max*100}:null;
+const preRec=(u,id)=>{const a=ATT(u,id);return a.length?a[0]:null};
+const bestRec=(u,id)=>{const a=ATT(u,id);return a.length?a.reduce((x,y)=>y.pct>x.pct?y:x):null};
+const f1=x=>(Math.round(x*10)/10).toFixed(1);
+const longDay=t=>new Date(t).toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric"});
+const repNote=(k,def)=>(DB.repNotes||{})[k]??def;
+function repData(me,mine,c,b){
+  const list=enrolled(mine,c).filter(u=>String(u.batch)===String(b)).sort((x,y)=>x.name.localeCompare(y.name)), n=list.length, pc=x=>n?Math.round(x/n*100):0, key=c+":"+b;
+  const wk=isoWeek(+b), [title,prog]=REP_TITLE[c];
+  const sessions=cSess(c).map(S=>{const d=c==="onb"?dayTxt(+b+(S.n>=3?DAY:0)):"";return repNote(`rep:${key}:sess${S.n}`,`Session ${sNo(S.n)} \u2014 ${S.title}${d?" \u2022 "+d:""}`)});
+  const meets=cItems(c).filter(i=>(i.rule==="trainer_marked"||i.rule==="self_confirmed")&&i.type!=="sim");
+  const pres=REP_PAIRS[c].map(p=>p[1]), posts=REP_PAIRS[c].map(p=>p[2]);
+  const preDone=list.filter(u=>pres.every(id=>ATT(u.id,id).length)).length, postDone=list.filter(u=>posts.every(id=>ATT(u.id,id).some(x=>x.passed))).length;
+  const done=list.filter(u=>c==="onb"?onbDone(u.id):!nextItem(u.id,c)).length, tk=list.filter(u=>tasksDone(u.id)).length;
+  const tiles=c==="onb"?[[`${done}/${n}`,`Completed onboarding (${pc(done)}%)`],[`${preDone}/${n}`,`All pre-tests done (${pc(preDone)}%)`],[`${postDone}/${n}`,`All post-tests passed (${pc(postDone)}%)`],[`${tk}/${n}`,`All onboarding tasks submitted (${pc(tk)}%)`]]
+    :c==="psr"?[[`${done}/${n}`,`Cleared for presale (${pc(done)}%)`],[`${preDone}/${n}`,`Pre-test done (${pc(preDone)}%)`],[`${postDone}/${n}`,`Post-test passed (${pc(postDone)}%)`]]
+    :[[`${done}/${n}`,`Completed (${pc(done)}%)`],[`${list.filter(u=>doneCount(u.id,c)>0).length}/${n}`,"Started"]];
+  const meetRows=meets.map(it=>{const att=list.filter(u=>isDone(u.id,it)).length, act=list.filter(u=>TR(u.id,it.id)?.part==="Active").length, ab=list.filter(u=>(DB.absent[u.id]||{})[it.id]).length;
+    return [it.code+" "+it.title,`${att}/${n} (${pc(att)}%)`,it.rule==="self_confirmed"&&!act?"\u2014":`${act}/${n} (${pc(act)}%)`,String(ab)]});
+  const modules=REP_PAIRS[c].map(([name,pre,post],i)=>{
+    const rows=list.map(u=>({u,a:pts(preRec(u.id,pre)),b:pts(bestRec(u.id,post))}));
+    const A=rows.filter(r=>r.a),B=rows.filter(r=>r.b),P=rows.filter(r=>r.a&&r.b), f0=A[0]?A[0].a:B[0]?B[0].b:null, max=f0?f0.m:questions(pre).length*10;
+    const avg=(xs,f)=>xs.length?xs.reduce((s,x)=>s+f(x),0)/xs.length:null, st=(xs,f)=>xs.length?{avg:avg(xs,f),hi:Math.max(...xs.map(f)),lo:Math.min(...xs.map(f))}:null;
+    const sa=st(A,r=>r.a.s), sb=st(B,r=>r.b.s), gain=avg(P,r=>r.b.s-r.a.s), gp=avg(P,r=>r.b.p-r.a.p);
+    const auto=sa&&sb?`Participants began ${name} with an average pre-test score of ${f1(sa.avg)}/${max} (${f1(sa.avg/max*100)}%) across the ${A.length} participant${A.length===1?"":"s"} with pre-test records. After the module, the average post-test score reached ${f1(sb.avg)}/${max} (${f1(sb.avg/max*100)}%), an average gain of ${f1(gain)} points (${f1(gp)} percentage points) across ${P.length} paired record${P.length===1?"":"s"}.`
+      :sa?`${A.length} participant${A.length===1?"":"s"} completed the ${name} pre-test (average ${f1(sa.avg)}/${max}, ${f1(sa.avg/max*100)}%). Post-test results are not in yet.`:`No ${name} test results yet for this batch.`;
+    const sum=(lab,x)=>[lab,x?`${f1(x.avg)} / ${max} (${f1(x.avg/max*100)}%)`:"\u2014",x?String(x.hi):"\u2014",x?String(x.lo):"\u2014"];
+    return {name,max,nk:`rep:${key}:${i}`,text:repNote(`rep:${key}:${i}`,auto),summary:[sum("Pre-test",sa),sum("Post-test",sb)],
+      improve:P.length?`Average improvement: ${gain>=0?"+":""}${f1(gain)} points (${gp>=0?"+":""}${f1(gp)} percentage points)`:"",
+      rows:rows.map((r,k)=>[String(k+1),r.u.name,r.u.path+(r.u.emp?" \u2014 "+r.u.emp:""),r.u.center,r.a?String(r.a.s):"\u2014",r.b?String(r.b.s):"\u2014",r.a&&r.b?(r.b.s-r.a.s>=0?"+":"")+(r.b.s-r.a.s):"\u2014"])}});
+  const checks=cItems(c).filter(i=>i.type==="check").map(it=>{const sc=list.map(u=>best(u.id,it.id)).filter(x=>x!=null);return [it.title,`${sc.length}/${n}`,sc.length?f1(sc.reduce((a,b)=>a+b,0)/sc.length)+"%":"\u2014",sc.length?Math.max(...sc)+"%":"\u2014",sc.length?Math.min(...sc)+"%":"\u2014"]});
+  const tasks=c==="onb"?list.map((u,i)=>[String(i+1),u.name,...TASKS.map(t=>{const x=taskSub(u.id,t.id);return x?`\u2713 ${fmtDay(x.at)}${x.at>taskDue(u.id)?" (late)":""}`:Date.now()>taskDue(u.id)?"Overdue":"Not yet"})]):[];
+  const ready=c==="onb"?list.map(u=>{const r=DB.readiness[u.id];return [u.name,r?r.decision:"Not decided",r&&r.reason?r.reason:"\u2014"]}):[];
+  return {c,b,key,n,me,title,prog,wk,date:longDay(+b),sessions,tiles,meetRows,modules,checks,tasks,ready,due:n?fmtDay(taskDue(list[0].id)):"\u2014",
+    header:`Sparks English \u00b7 ${title.replace(" Training Report","").replace(" Report","")} Report \u00b7 Batch ${wk}`,notesKey:`rep:${key}:notes`,notes:repNote(`rep:${key}:notes`,"Add observations, follow-ups and recommendations for this batch.")};
+}
+const rtab=(head,rows,cls)=>`<div class="tbl"><table class="rtbl ${cls||""}"><thead><tr>${head.map(h=>`<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+function reportView(me,mine,c,b){
+  const R=repData(me,mine,c,b);
+  return `<nav class="crumb noprint"><button class="backpill" data-act="trepclose"><span aria-hidden="true">\u2190</span> Back to ${esc(batchLab(b))}</button></nav>
+  <div class="rephead">${esc(R.header)}</div>
+  <section class="card stack noprint"><div class="row" style="align-items:flex-start"><div><div class="eyebrow">Batch report</div><h2 style="margin-top:4px">${esc(COURSE[c])} \u00b7 ${esc(batchLab(b))}</h2><p class="muted" style="margin:4px 0 0;font-size:13px">Numbers fill in from the batch's records. Click the session lines, any summary paragraph or the notes box to edit them. <b>Create Google Doc</b> saves the report straight into the Batch Reports folder in the onboarding Drive, ready to edit.</p></div>
+   <div class="row sp"><button class="btn btn-y" data-act="repgdoc" data-c="${c}" data-b="${b}" ${UI.repBusy?"disabled":""}>${UI.repBusy?"Creating Google Doc\u2026":(DB.repDocs||{})[R.key]?"Create a new Google Doc":"Create Google Doc"}</button><button class="btn btn-g" data-act="repdocx" data-c="${c}" data-b="${b}">Download Word (.docx)</button><button class="btn btn-g" data-act="print">Print / Save as PDF</button></div></div>${repDocStatus(R.key)}</section>
+  <section class="card rep repcover"><div class="rc-brand">SPARKS ENGLISH</div><div class="rc-sub">Learning &amp; Development Division</div><div class="rc-title">${esc(R.title)}</div><div class="rc-sub">Batch ${R.wk} ${esc(R.prog)}</div><div class="rc-sub">${esc(R.date)}</div>
+   <div class="rc-h">Sessions Covered</div>${R.sessions.map((x,i)=>`<div class="rc-sess" contenteditable="true" data-repnote="rep:${R.key}:sess${cSess(c)[i].n}" title="Click to edit (add the time)">${esc(x)}</div>`).join("")}
+   <div class="rc-foot">Prepared by ${esc(me.prepBy||me.name)} \u00b7 ${R.n} participant${R.n===1?"":"s"}</div></section>
+  <section class="card stack rep"><h2>Participation Overview</h2><div class="rtiles">${R.tiles.map(([v,l])=>`<div class="rtile"><b class="num">${v}</b><span>${esc(l)}</span></div>`).join("")}</div>
+   ${R.meetRows.length?rtab(["Google Meet session","Attended / registered","Active participation","Marked absent"],R.meetRows):""}</section>
+  ${R.modules.map(m=>`<section class="card stack rep"><h2>Learning Outcome \u00b7 ${esc(m.name)}</h2>
+   <div><div class="rsub">Assessment Summary</div>${rtab(["Assessment","Average score","Highest","Lowest"],m.summary)}${m.improve?`<p style="margin:8px 0 0"><b><i>${esc(m.improve)}</i></b></p>`:""}</div>
+   <div class="repnote" contenteditable="true" data-repnote="${m.nk}" title="Click to edit">${esc(m.text)}</div>
+   <div><div class="rsub">Individual Assessment Results</div>${rtab(["No.","Participant","Position","Center",`Pre-test (/${m.max})`,`Post-test (/${m.max})`,"Improvement"],m.rows)}</div></section>`).join("")}
+  ${R.checks.length?`<section class="card stack rep"><h2>${c==="stm"?"Session Checks":"Quizzes"}</h2>${rtab(["Check","Done","Average (best)","Highest","Lowest"],R.checks)}</section>`:""}
+  ${c==="onb"?`<section class="card stack rep"><h2>Onboarding Tasks</h2>${rtab(["No.","Participant",...TASKS.map(t=>t.title)],R.tasks)}<p class="muted" style="margin:0;font-size:12.5px">Due ${esc(R.due)} (Sunday of the batch week).</p></section>
+  <section class="card stack rep"><h2>Readiness Decisions</h2>${rtab(["Participant","Decision","Reason / next steps"],R.ready)}</section>`:""}
+  <section class="card stack rep"><h2>Trainer Notes and Recommendations</h2><div class="repnote" contenteditable="true" data-repnote="${R.notesKey}" title="Click to edit">${esc(R.notes)}</div></section>`;
+}
+/* Word export, built in the browser with the docx library (loaded only when needed). */
+const REP_FOLDER=(B.state&&B.state.settings&&B.state.settings.reportFolder)||"",REP_FOLDER_URL="https://drive.google.com/drive/folders/"+REP_FOLDER;
+function repDocStatus(key){const d=(DB.repDocs||{})[key],e=(UI.repErr||{})[key];
+  if(e)return `<div class="repdoc err" role="alert"><b>${esc(e.t)}</b> ${esc(e.m)}${e.folder?` <a href="${REP_FOLDER_URL}" target="_blank" rel="noopener">Open the Batch Reports folder \u2197</a>`:""}</div>`;
+  if(d)return `<div class="repdoc ok"><b>Google Doc created</b> ${esc(d.at)} by ${esc(d.by)}. <a href="${esc(d.url)}" target="_blank" rel="noopener">Open in Google Docs \u2197</a> \u00b7 <a href="${REP_FOLDER_URL}" target="_blank" rel="noopener">Batch Reports folder \u2197</a></div>`;
+  return "";}
+function b64(buf){const u=new Uint8Array(buf);let s="";for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)}
+function gdocErr(e){const c=e&&e.code;
+  if(c==="server_not_connected"||c==="selection_required")return{t:"Google Drive isn't connected.",m:"Add Google Drive in claude.ai Settings \u2192 Connectors, then try again. You can still download the Word file."};
+  if(c==="needs_reauth")return{t:"Google Drive needs reconnecting.",m:"Reconnect Google Drive in claude.ai Settings \u2192 Connectors, then try again."};
+  if(c==="not_in_manifest"||c==="consent_required")return{t:"Google Drive isn't allowed for this page.",m:"Allow Google Drive in this page's Permissions, then try again."};
+  if(c==="blocked_by_policy"||c==="approval_required")return{t:"Your organization blocks this.",m:"Creating Drive files from this page isn't allowed for your account. Download the Word file instead."};
+  if(c==="tool_error")return{t:"Drive refused the file.",m:"Check that you have edit access to the Batch Reports folder. ("+String(e.message||"").slice(0,140)+")",folder:true};
+  if(c==="server_unavailable"||c==="upstream_error"||c==="cancelled")return{t:"Drive didn't answer.",m:"The doc may or may not have been created. Check the folder before trying again.",folder:true};
+  if(c==="load")return{t:"Couldn't build the report.",m:"Check your connection and try again."};
+  return{t:"Couldn't create the Google Doc.",m:"Try again, or download the Word file instead."};}
+function loadDocx(){return window.docx?Promise.resolve(window.docx):new Promise((ok,no)=>{const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/docx@9.8.1/dist/index.iife.js";s.onload=()=>ok(window.docx);s.onerror=()=>no(new Error("load"));document.head.appendChild(s)})}
+async function buildDocx(D,R){
+  const {Document,Paragraph,TextRun,Table,TableRow,TableCell,WidthType,AlignmentType,HeadingLevel,Header,PageBreak,BorderStyle,ShadingType}=D;
+  const P=(t,o={})=>new Paragraph({alignment:o.al,spacing:{before:o.before??0,after:o.after??120},children:[new TextRun({text:t,bold:o.b,italics:o.i,size:o.sz,color:o.color})]});
+  const H=(t)=>new Paragraph({spacing:{before:280,after:120},children:[new TextRun({text:t,bold:true,size:30})]});
+  const SH=(t)=>new Paragraph({spacing:{before:160,after:80},children:[new TextRun({text:t,bold:true,italics:true,size:22})]});
+  const cell=(t,o={})=>new TableCell({width:o.w?{size:o.w,type:WidthType.PERCENTAGE}:undefined,shading:o.head?{type:ShadingType.CLEAR,color:"auto",fill:"E8EFEA"}:undefined,margins:{top:60,bottom:60,left:80,right:80},children:[new Paragraph({alignment:o.left?AlignmentType.LEFT:AlignmentType.CENTER,children:[new TextRun({text:String(t),bold:o.head||o.b,size:o.sz||18})]})]});
+  const T=(head,rows,left=[1],w)=>new Table({width:{size:100,type:WidthType.PERCENTAGE},rows:[new TableRow({tableHeader:true,cantSplit:true,children:head.map((h,j)=>cell(h,{head:true,w:w&&w[j]}))}),...rows.map(r=>new TableRow({cantSplit:true,children:r.map((x,j)=>cell(x,{left:left.includes(j),w:w&&w[j]}))}))]});
+  const kids=[
+    P("",{after:1600}),P("SPARKS ENGLISH",{b:true,sz:44,al:AlignmentType.CENTER,after:80}),P("Learning & Development Division",{al:AlignmentType.CENTER,sz:22,after:600}),
+    P(R.title,{b:true,sz:38,al:AlignmentType.CENTER,after:120}),P(`Batch ${R.wk} ${R.prog}`,{al:AlignmentType.CENTER,sz:22,after:60}),P(R.date,{al:AlignmentType.CENTER,sz:22,after:600}),
+    P("Sessions Covered",{b:true,sz:26,al:AlignmentType.CENTER,after:160}),...R.sessions.map(x=>P(x,{al:AlignmentType.CENTER,sz:22,after:80})),
+    P(`Prepared by ${R.me.prepBy||R.me.name} \u00b7 ${R.n} participant${R.n===1?"":"s"}`,{al:AlignmentType.CENTER,sz:18,color:"5A6E62",before:600}),
+    new Paragraph({children:[new PageBreak()]}),
+    H("Participation Overview"),
+    new Table({width:{size:100,type:WidthType.PERCENTAGE},rows:[new TableRow({children:R.tiles.map(([v,l])=>new TableCell({margins:{top:120,bottom:120,left:80,right:80},children:[new Paragraph({alignment:AlignmentType.CENTER,children:[new TextRun({text:v,bold:true,size:36})]}),new Paragraph({alignment:AlignmentType.CENTER,children:[new TextRun({text:l,size:18})]})]}))})]}),
+    P("",{after:120})];
+  if(R.meetRows.length) kids.push(T(["Google Meet session","Attended / registered","Active participation","Marked absent"],R.meetRows,[0]));
+  for(const m of R.modules){
+    kids.push(H(`Learning Outcome \u00b7 ${m.name}`),SH("Assessment Summary"),T(["Assessment","Average score","Highest","Lowest"],m.summary,[]));
+    if(m.improve) kids.push(P(m.improve,{b:true,i:true,before:120}));
+    kids.push(P(m.text,{before:120,after:160}),SH("Individual Assessment Results"),T(["No.","Participant","Position","Center",`Pre-test (/${m.max})`,`Post-test (/${m.max})`,"Improvement"],m.rows,[1],[6,24,20,17,11,11,11]));
+  }
+  if(R.checks.length) kids.push(H(R.c==="stm"?"Session Checks":"Quizzes"),T(["Check","Done","Average (best)","Highest","Lowest"],R.checks,[0]));
+  if(R.c==="onb"){kids.push(H("Onboarding Tasks"),T(["No.","Participant",...TASKS.map(t=>t.title)],R.tasks),P(`Due ${R.due} (Sunday of the batch week).`,{sz:18,color:"5A6E62",before:80}));
+    kids.push(H("Readiness Decisions"),T(["Participant","Decision","Reason / next steps"],R.ready,[0,2]));}
+  kids.push(H("Trainer Notes and Recommendations"),P(R.notes));
+  const doc=new Document({creator:"STAR LMS",title:`${R.title} \u00b7 Batch ${R.wk}`,styles:{default:{document:{run:{font:"Poppins",size:20}}}},
+    sections:[{headers:{default:new Header({children:[new Paragraph({alignment:AlignmentType.RIGHT,children:[new TextRun({text:R.header,italics:true,size:16})]})]})},children:kids}]});
+  return D.Packer.toBlob(doc);
+}
+document.addEventListener("input",e=>{const k=e.target&&e.target.dataset&&e.target.dataset.repnote;if(k){(DB.repNotes??={})[k]=e.target.innerText;REPQ.add(k)}});
+function cStatus(u,c){
+  if(!cOpen(u,c)) return ["",c==="onb"?"Batch starts "+fmtDay(UBY[u].batch):"Opens after onboarding","locked"];
+  const n=nextItem(u,c);
+  if(!n&&c==="onb"&&!tasksDone(u)) return flags(u).length?["c-bad","Needs attention","attention"]:["c-progress","Tasks to submit","progress"];
+  if(!n) return c==="psr"?["c-done",TR(u,"PSR-5.2")?.o==="support"?"Cleared with support":"Cleared for presale","done"]:["c-done","Completed","done"];
+  if(n.rule==="trainer_marked"&&!blockers(u,n).length){
+    if(n.type==="sim"&&CPMODE&&cOf(n)==="psr"&&typeof demoDue==="function"&&!demoDue(u)) return ["c-progress","Demo day booked","progress"];   /* Presale checkpoints: waits for L&D only once the demo has happened */
+    return ["c-wait",n.type==="sim"?(CPMODE&&cOf(n)==="psr"?"Demo to score":"Simulation to record"):"Waiting for you","wait"]}
+  if(cOf(nextItem(u)||n)===c&&flags(u).length) return ["c-bad","Needs attention","attention"];
+  if(!doneCount(u,c)) return ["","Not started","new"];
+  return ["c-progress","In progress","progress"];
+}
+const cStats=(list,c)=>{const s={n:list.length,done:0,wait:0,attention:0,progress:0,new:0,locked:0};list.forEach(u=>s[cStatus(u.id,c)[2]]++);
+  const open=list.filter(u=>cOpen(u.id,c));s.avg=open.length?Math.round(open.reduce((a,u)=>a+coursePct(u.id,c),0)/open.length):0;
+  s.q=list.flatMap(u=>(DB.questions[u.id]||[]).filter(q=>q.status!=="discussed"&&cOf(BY[q.item])===c)).length;return s};
+const statLine=(k,v,cls)=>`<div class="srow"><span>${k}</span><b class="num ${cls||""}">${v}</b></div>`;
+function trainerActions(){return `<div class="row sp">${UI.att?"":`<button class="btn btn-n" data-act="attopen">Mark attendance</button>`}${(meT()?.master||trC(meT()).includes("onb"))?`<button class="btn btn-y" data-act="sync" ${UI.syncing?"disabled":""}>${UI.syncing?"Syncing\u2026":"Sync from tracker"}</button>`:""}</div>`}
+function coursesHome(me,mine,batches){
+  const card=c=>{const I=COURSE_INFO[c], list=enrolled(mine,c), s=cStats(list,c), bs=new Set(list.map(u=>u.batch)).size;
+    return `<article class="ccard"><button class="cbanner ${I.cls}" data-act="tcourse" data-v="${c}" aria-label="Open ${COURSE[c]}"><span class="ctag">${I.tag}</span><span class="ctitle">${COURSE[c]}</span><span class="csub num">${s.n} teacher${s.n===1?"":"s"} \u00b7 ${bs} batch${bs===1?"":"es"}</span><span class="cwho">${cSess(c).length} sessions \u00b7 ${lmsItems(c).length} items</span></button>
+     <div class="cbody"><div class="row" style="gap:10px"><div class="bar lightbar" style="flex:1;height:6px"><i style="width:${s.avg}%"></i></div><small class="num muted">${s.avg}% avg</small></div>
+      <div class="stack" style="gap:2px">${statLine("Completed",s.done)}${statLine("In progress",s.progress)}${statLine("Not started",s.new)}${s.locked?statLine("Not open yet (in onboarding)",s.locked,"muted"):""}${statLine("Waiting for you",s.wait,s.wait?"t-wait":"")}${statLine("Needs attention",s.attention,s.attention?"t-bad":"")}${statLine("Open questions",s.q)}</div></div>
+     <div class="cfoot"><span class="muted" style="font-size:12.5px">${s.wait||s.attention?`${s.wait+s.attention} to follow up`:"All on track"}</span><button class="btn btn-n sp" data-act="tcourse" data-v="${c}">Open course \u2192</button></div></article>`};
+  return `<section class="row" style="align-items:flex-end"><div class="stack" style="gap:6px"><div class="eyebrow">Trainer \u00b7 ${esc(me.name)}</div><h1 style="font-size:26px;font-weight:800">Courses</h1><p class="muted" style="margin:0">${mine.length} teachers across ${batches.length} batch${batches.length===1?"":"es"}. Open a course to see its batches, content and toolkit.</p></div></section>
+  <div class="cgrid">${Object.keys(COURSE).filter(c=>trC(me).includes(c)).map(card).join("")}</div>`;
+}
+function courseView(me,mine,c){
+  const ct=UI.ctab||"batches";
+  if(ct!=="batches"){const head=`<nav class="crumb"><button class="backpill" data-act="thome"><span aria-hidden="true">\u2190</span> Courses</button><span class="muted">/</span><b>${COURSE[c]}</b></nav><section class="stack" style="gap:6px"><div class="eyebrow">${COURSE_INFO[c].tag}</div><h1 style="font-size:26px;font-weight:800">${COURSE[c]}</h1></section>${courseTabs(c)}`;
+    if(ct==="content"){UI.cc=c;return head+contentView(true)}
+    if(ct==="review")return head+reviewView(me,mine,c);
+    if(ct==="chk")return head+chkTable(mine);
+    if(String(ct).startsWith("pg:"))return head+(pagesOf(c).some(p=>"pg:"+p.id===ct)?pageView(ct.slice(3)):`<p class="muted">This tab was removed.</p>`);
+    return head+`<div class="cols"><div class="stack">${c==="psr"?toolkitView():toolkitView(TOOLKIT_ST,STK_LAB)}</div></div>`}
+  const list=enrolled(mine,c), s=cStats(list,c), bs=[...new Set(list.map(u=>u.batch))].sort((a,b)=>b-a);
+  const where=cSess(c).map(S=>[S,list.filter(u=>cOpen(u.id,c)&&nextItem(u.id,c)?.s===S.n).length]);
+  const brow=b=>{const bl=list.filter(u=>String(u.batch)===String(b)), t=cStats(bl,c);
+    return `<tr class="click" data-act="tbatch" data-v="${b}" tabindex="0"><td style="padding-left:16px"><b style="font-weight:600">${esc(batchLab(b))}</b></td><td class="num">${t.n}</td>
+      <td style="min-width:150px"><div class="row" style="gap:8px;flex-wrap:nowrap"><div class="bar lightbar" style="flex:1;height:6px;min-width:70px"><i style="width:${t.avg}%"></i></div><small class="num muted">${t.avg}%</small></div></td>
+      <td><div class="row" style="gap:6px">${t.done?`<span class="chip c-done">${t.done} completed</span>`:""}${t.wait?`<span class="chip c-wait">${t.wait} waiting for you</span>`:""}${t.attention?`<span class="chip c-bad">${t.attention} need attention</span>`:""}${t.locked?`<span class="chip">${t.locked} not open yet</span>`:""}${t.progress?`<span class="chip c-progress">${t.progress} in progress</span>`:""}${t.new?`<span class="chip">${t.new} not started</span>`:""}</div></td>
+      <td style="padding-right:16px;text-align:right"><span class="muted" aria-hidden="true">\u2192</span></td></tr>`};
+  return `<nav class="crumb"><button class="backpill" data-act="thome"><span aria-hidden="true">\u2190</span> Courses</button><span class="muted">/</span><b>${COURSE[c]}</b></nav>
+  <section class="row" style="align-items:flex-end"><div class="stack" style="gap:6px"><div class="eyebrow">${COURSE_INFO[c].tag}</div><h1 style="font-size:26px;font-weight:800">${COURSE[c]}</h1></div></section>${courseTabs(c)}
+  <div class="kpis">${[["Teachers",s.n],["Average progress",s.avg+"%"],["Completed",s.done],["Waiting for you",s.wait],["Needs attention",s.attention],["Open questions",s.q]].map(([k,v])=>`<div class="kpi"><span class="eyebrow">${k}</span><b class="num">${v}</b></div>`).join("")}</div>
+  <section class="card stack"><h2>Where teachers are now</h2><div class="where">${where.map(([S,n])=>`<div class="wcol"><b class="num">${n}</b><span>${esc(sLab(S.n))}</span><small class="muted">${esc(S.title)}</small></div>`).join("")}</div></section>
+  <section class="stack" style="gap:10px"><div class="row"><h2 style="font-size:18px;font-weight:700">Batches</h2><button class="link sp" data-act="tbatch" data-v="all">View all ${s.n} teachers \u2192</button></div>
+   ${bs.length?`<div class="card" style="padding:0"><div class="tbl"><table><thead><tr><th style="padding-left:16px">Batch</th><th>Teachers</th><th>Progress</th><th>Status</th><th></th></tr></thead><tbody>${bs.map(brow).join("")}</tbody></table></div></div>`:`<p class="muted">No teachers in this course yet.</p>`}</section>`;
+}
+/* Batch table cells: the course's tasks (submitted / reviewed) and the New Hire Checklist (same counts as chkSum and the Checklist chip). */
+const bvTask=(u,c)=>{const T=REVTASKS(c);if(!T.length)return '<span class="muted">\u2014</span>';const xs=T.map(t=>taskSub(u,t.id)).filter(Boolean),ok=xs.filter(x=>x.status==="Approved").length,rv=xs.filter(x=>x.status==="Needs revision").length,wt=xs.filter(revWaiting).length;
+  return `<span class="num">${xs.length} of ${T.length}</span> <span class="muted">submitted</span>${xs.length?`<div class="muted num" style="font-size:12px">${[ok?ok+" approved":"",wt?wt+" to review":"",rv?rv+" to revise":""].filter(Boolean).join(" \u00b7 ")}</div>`:""}`};
+const bvChk=u=>{const s=chkSum(u);if(!s)return `<span class="muted" title="No New Hire Checklist for this teacher (position, Onboarding already passed, or batch before ChecklistFrom)">Not required</span>`;
+  if(s.complete)return `<span class="chip c-done">${s.aud==="pst"?"Done (self-tracked)":"Complete"}</span>`;
+  const ex=[s.wait?`<span class="chip c-wait">${s.wait} waiting for center</span>`:"",s.ret?`<span class="chip c-bad">${s.ret} returned</span>`:"",s.overdue?`<span class="chip c-bad">Overdue</span>`:""].join("");
+  return `<div class="row" style="gap:8px;flex-wrap:nowrap"><div class="bar lightbar mini"><i style="width:${s.pct}%"></i></div><span class="num">${s.done}/${s.req}</span></div>${s.aud==="pst"?'<div class="muted" style="font-size:12px">Self-tracked</div>':""}${ex?`<div style="margin-top:3px">${ex}</div>`:""}`};
+const qPassed=(u,c)=>{const q=cItems(c).filter(i=>i.type==="check"||i.type==="post_test");return q.filter(i=>isDone(u,i)).length+" of "+q.length};
+function batchView(me,mine,c,b){
+  const list=enrolled(mine,c).filter(u=>b==="all"||String(u.batch)===String(b)), s=cStats(list,c), N=lmsItems(c).length;
+  const lab=b==="all"?"All batches":batchLab(+b);
+  const order={attention:0,wait:1,progress:2,new:3,locked:4,done:5};
+  const rows=list.slice().sort((x,y)=>order[cStatus(x.id,c)[2]]-order[cStatus(y.id,c)[2]]||x.name.localeCompare(y.name));
+  const qpool=list, qs=qpool.flatMap(u=>(DB.questions[u.id]||[]).filter(q=>cOf(BY[q.item])===c).map(q=>({...q,u:u.id}))), open=qs.filter(q=>q.status!=="discussed");
+  return `<nav class="crumb"><button class="backpill" data-act="thome"><span aria-hidden="true">\u2190</span> Courses</button><span class="muted">/</span><button class="link" data-act="tcourse" data-v="${c}">${COURSE[c]}</button><span class="muted">/</span><b>${esc(lab)}</b></nav>
+  <section class="row" style="align-items:flex-end"><div class="stack" style="gap:6px"><div class="eyebrow">${COURSE[c]}</div><h1 style="font-size:26px;font-weight:800">${esc(lab)}</h1><p class="muted" style="margin:0">${s.n} teacher${s.n===1?"":"s"} \u00b7 ${s.avg}% average progress${s.wait?` \u00b7 ${s.wait} waiting for you`:""}${s.attention?` \u00b7 ${s.attention} need attention`:""}</p></div>${b!=="all"&&!UI.att?`<div class="row sp"><button class="btn btn-n" data-act="attopen">Mark attendance</button></div>`:""}</section>
+  ${UI.att&&b!=="all"?attendanceCard(me,mine,[+b],c):""}
+  ${b!=="all"?`<section class="card row noprint" style="padding:14px 18px"><div><b>Batch report</b><div class="muted" style="font-size:13px">Participation, assessment results per module${c==="onb"?", onboarding tasks and readiness decisions":""}. Ready to print or save as PDF.</div></div><button class="btn btn-y sp" data-act="treport">Open batch report \u2192</button></section>`:""}
+  <section class="card" style="padding:6px 0"><div class="tbl"><table><thead><tr><th style="padding-left:20px">Teacher</th><th>Progress</th><th>Current stage</th><th>Quizzes passed<span class="thn">Quizzes and post-tests passed</span></th><th>Onboarding task<span class="thn">Submitted and reviewed</span></th><th>NH Checklist<span class="thn">New Hire Checklist items done</span></th><th>Last active</th><th style="padding-right:20px">Status</th></tr></thead><tbody>
+  ${rows.map(user=>{const u=user.id,[cc,l,k]=cStatus(u,c),d=doneCount(u,c),n=nextItem(u,c),f=k==="attention"?flags(u):[];
+   return `<tr class="click" data-act="sel" data-v="${u}" tabindex="0"><td style="padding-left:20px"><b style="font-weight:600">${esc(user.name)}</b><div class="muted" style="font-size:12px">${esc(user.path)} \u00b7 ${esc(user.center)}</div></td>
+   <td><div class="row" style="gap:8px;flex-wrap:nowrap"><div class="bar lightbar mini"><i style="width:${coursePct(u,c)}%"></i></div><span class="num">${coursePct(u,c)}%</span></div></td>
+   <td style="min-width:170px">${k==="locked"?`<span class="muted">After onboarding</span>`:n?`${sLab(n.s)}<div class="muted" style="font-size:12px">${esc(n.code+" "+short(n))}</div>`:"Done"}</td><td class="num">${qPassed(u,c)}</td><td style="min-width:130px">${bvTask(u,c)}</td><td style="min-width:140px">${bvChk(u)}</td><td class="num">${ago(lastAct(u))}</td>
+   <td style="padding-right:20px;min-width:170px"><span class="chip ${cc}">${esc(l)}</span>${f.map(x=>`<span class="flag">${esc(x)}</span>`).join("")}</td></tr>`}).join("")||`<tr><td colspan="8" style="padding-left:20px" class="muted">No teachers in this batch.</td></tr>`}
+  </tbody></table></div></section>
+  <section class="card stack"><div class="row"><div><h2>Questions from this batch</h2><p class="muted" style="margin:4px 0 0">Asked on ${COURSE[c]} slides. Go over them in the ${c==="onb"?"Readiness Discussion":c==="psr"?"presale simulation":"Teacher Leader check-in"}.</p></div>
+   <div class="row sp" style="gap:8px">${(UI.qopen=open.map(q=>({u:q.u,id:q.id}))).length?`<button class="btn btn-g" data-act="qdoneall" style="padding:6px 12px">Mark all discussed (${open.length})</button>`:""}<div class="filters"><button aria-pressed="${(UI.qfilter||"open")==="open"}" data-act="qfilter" data-v="open">Open<span>${open.length}</span></button><button aria-pressed="${UI.qfilter==="all"}" data-act="qfilter" data-v="all">All<span>${qs.length}</span></button></div></div></div>
+   ${(UI.qfilter==="all"?qs:open).length?qList(UI.qfilter==="all"?qs:open,true):`<p class="muted" style="margin:0">No ${UI.qfilter==="all"?"":"open "}questions.</p>`}</section>`;
+}
+function teachersView(me,mine,batches){
+  const ut=me.master?(UI.uTab||"people"):"people";
+  const utabs=me.master?`<div class="filters" role="tablist" aria-label="Users">${[["people","Participants",USERS.length],["trainers","Trainers",TRAINERS.length]].map(([k,l,n])=>`<button role="tab" aria-pressed="${ut===k}" data-act="utab" data-v="${k}">${l}<span>${n}</span></button>`).join("")}</div>`:"";
+  if(ut==="trainers")return `<section class="row" style="align-items:flex-end"><div class="stack" style="gap:6px"><div class="eyebrow">Master trainer \u00b7 ${esc(me.name)}</div><h1 style="font-size:26px;font-weight:800">Users</h1><p class="muted" style="margin:0">Add trainers and choose which courses each one is responsible for.</p></div><div class="row sp">${UI.tform?"":`<button class="btn btn-n" data-act="tformopen">Add trainer</button>`}</div></section>${utabs}${trainersPanel(me)}`;
+  const fc=UI.fCenter||"all", fr=UI.fRole||"all", ft=me.master?(UI.fTrainer||"all"):"all";
+  const pool=mine.filter(u=>(UI.batch==="all"||String(u.batch)===UI.batch)&&(fc==="all"||u.center===fc)&&(fr==="all"||u.type===fr)&&(ft==="all"||u.trainer===ft));
+  const centers=[...new Set(mine.map(u=>u.center))].sort(), anyF=UI.batch!=="all"||fc!=="all"||fr!=="all"||ft!=="all";
+  const groups={all:pool,attention:pool.filter(u=>status(u.id)[1]==="Needs attention"),notstarted:pool.filter(u=>doneCount(u.id)===0),onb:pool.filter(u=>doneCount(u.id)>0&&!onbDone(u.id)),st:pool.filter(u=>isST(u.id)),psr:pool.filter(u=>psrOpen(u.id)&&!psrDone(u.id)),cleared:pool.filter(u=>isPresale(u.id)&&psrDone(u.id))};
+  const showOnb=tcSee("onb"), mainC=u=>showOnb?(isST(u)&&onbDone(u)?"stm":"onb"):(myCourses(u).find(c=>c!=="onb")||"onb");   /* 11 Nov: own courses only */
+  const labels=[["all","All"],["attention","Needs attention"],["notstarted","Not started"],...(showOnb?[["onb","In onboarding"]]:[]),...(tcSee("psr")?[["psr","In presale"],["cleared","Cleared for presale"]]:[]),...(tcSee("stm")?[["st","Senior Teachers"]]:[])];
+  const list=groups[UI.filter]||groups.all, onbN=lmsItems("onb").length, psrN=lmsItems("psr").length;
+  const presale=u=>!isPresale(u)?`<span class="muted">Not assigned</span>`:!psrOpen(u)?`<span class="muted">After onboarding</span>`:psrDone(u)?`<span class="chip c-done">${TR(u,"PSR-5.2")?.o==="support"?"Cleared with support":"Cleared"}</span>`:`<div class="row" style="gap:8px;flex-wrap:nowrap"><div class="bar lightbar mini"><i style="width:${Math.round(doneCount(u,"psr")/psrN*100)}%"></i></div><span class="num">${doneCount(u,"psr")}/${psrN}</span></div>`;
+  return `<section class="row" style="align-items:flex-end"><div class="stack" style="gap:6px"><div class="eyebrow">Trainer \u00b7 ${esc(me.name)}</div><h1 style="font-size:26px;font-weight:800">Users</h1><p class="muted" style="margin:0">${me.master?"Every participant, across all trainers.":"Participants assigned to you."} New participants come from the Teacher Onboarding Tracker: press Sync from tracker. You can also add one person by hand, or open someone to update their details.</p></div><div class="row sp">${UI.uform&&!UI.uform.id?"":`<button class="btn btn-n" data-act="useradd">Add user</button>`}${(meT()?.master||trC(meT()).includes("onb"))?`<button class="btn btn-y" data-act="sync" ${UI.syncing?"disabled":""}>${UI.syncing?"Syncing\u2026":"Sync from tracker"}</button>`:""}</div></section>
+  ${utabs}
+  ${UI.uform?userForm(me):""}
+  ${UI.upload?uploadCard():""}${UI.syncRes?syncCard():""}
+  ${teacherSummary(mine)}
+  <div class="row" style="gap:10px 16px"><span class="row" style="gap:8px"><label class="eyebrow" for="bsel">Batch</label><select id="bsel" class="inp" style="width:auto;max-width:100%;padding:6px 10px"><option value="all">All batches</option>${batches.map(b=>`<option value="${b}" ${String(b)===UI.batch?"selected":""}>${batchLab(b)}</option>`).join("")}</select></span>
+   <span class="row" style="gap:8px"><label class="eyebrow" for="csel">Center</label><select id="csel" class="inp" style="width:auto;max-width:100%;padding:6px 10px"><option value="all">All centers</option>${centers.map(c=>`<option value="${esc(c)}" ${c===fc?"selected":""}>${esc(c)}</option>`).join("")}</select></span>
+   <span class="row" style="gap:8px"><label class="eyebrow" for="rsel">Role</label><select id="rsel" class="inp" style="width:auto;max-width:100%;padding:6px 10px"><option value="all">All roles</option>${Object.entries(TYPE_LAB).map(([k,l])=>`<option value="${k}" ${k===fr?"selected":""}>${esc(l)}</option>`).join("")}</select></span>
+   ${me.master?`<span class="row" style="gap:8px"><label class="eyebrow" for="tsel">Trainer</label><select id="tsel" class="inp" style="width:auto;max-width:100%;padding:6px 10px"><option value="all">All trainers</option>${TRAINERS.map(t=>`<option value="${t.id}" ${t.id===ft?"selected":""}>${esc(t.name)}</option>`).join("")}</select></span>`:""}
+   ${anyF?`<span class="muted num" style="font-size:12.5px">${pool.length} of ${mine.length} teachers</span><button class="link" data-act="fclear">Clear filters</button>`:""}</div>
+  <div class="filters">${labels.map(([k,l])=>`<button aria-pressed="${(groups[UI.filter]?UI.filter:"all")===k}" data-act="filter" data-v="${k}">${l}<span>${groups[k].length}</span></button>`).join("")}</div>
+  <section class="card" style="padding:6px 0"><div class="tbl"><table><thead><tr><th style="padding-left:20px">Teacher</th><th>Main course</th><th>Current</th>${showOnb?`<th>Module 0 quiz<span class="thn">Best score on the quiz after NH 0.1 and NH 0.2</span></th>`:""}<th>Quizzes passed<span class="thn">In their main course</span></th>${showOnb?"<th>Presale</th>":""}<th>Last activity</th><th style="padding-right:20px">Status</th></tr></thead><tbody>
+  ${list.map(user=>{const u=user.id,mc=mainC(u),st=mc==="stm",pct=coursePct(u,mc),n=nextItem(u),[c,l]=status(u),f=flags(u),m0=best(u,"ONB-1.3");
+   return `<tr class="click" data-act="sel" data-v="${u}" tabindex="0"><td style="padding-left:20px"><b style="font-weight:600">${esc(user.name)}</b><div class="muted" style="font-size:12px">${esc(user.path)} \u00b7 ${esc(user.center)}${me.master?" \u00b7 Onboarding trainer: "+esc(trName(user.trainer)):""}</div><div style="margin-top:3px"><span class="chip">${esc(accessTxt(u))}</span>${slsaChip(u)}${chkChip(u)}</div><div class="muted num" style="font-size:12px;word-break:break-all">${esc(user.email)}</div></td>
+   <td><div class="row" style="gap:8px;flex-wrap:nowrap"><div class="bar lightbar mini"><i style="width:${pct}%"></i></div><span class="num">${pct}%</span></div><div class="muted" style="font-size:12px">${mc==="stm"?"ST Mastery":mc==="psr"?"Presale":"Onboarding"}</div></td>
+   <td style="min-width:170px">${n?`${sLab(n.s)}<div class="muted" style="font-size:12px">${esc(n.code+" "+short(n))}</div>`:"Done"}</td>${showOnb?`<td class="num">${m0==null?"\u2014":m0+"%"}</td>`:""}<td class="num">${qPassed(u,mc)}</td>${showOnb?`<td style="min-width:130px">${presale(u)}</td>`:""}<td class="num">${ago(lastAct(u))}</td>
+   <td style="padding-right:20px;min-width:170px"><span class="chip ${c}">${esc(l)}</span>${f.map(x=>`<span class="flag">${esc(x)}</span>`).join("")}</td></tr>`}).join("")||`<tr><td colspan="8" style="padding-left:20px" class="muted">No teachers in this group.</td></tr>`}
+  </tbody></table></div></section>`;
+}
+/* Batch attendance: mark a whole batch for one live session or discussion in one save. */
+const ATT_ITEMS=()=>ITEMS.filter(i=>(i.rule==="trainer_marked"||i.rule==="self_confirmed")&&i.type!=="sim");
+/* Welcome Session: participants confirm themselves; the trainer verifies against the Meet. */
+/* Trainer's attendance record for a Meet session (separate from the participant's own "I have joined"). */
+const attChip=(u,it)=>{if(!isAttIt(it)&&it.rule!=="self_confirmed")return null;const r=TR(u,it.id),ab=(DB.absent[u]||{})[it.id];
+  if(r)return r.self&&!r.verified?["c-wait","Said they joined",true]:["c-done","Attended",true];
+  if(ab)return ["c-bad","Absent",true];return ["","Attendance not marked",false]};
+const attState=(u,it)=>{const r=TR(u,it.id);if(r)return it.rule==="self_confirmed"&&r.self&&!r.verified?"verify":"done";return "wait"};
+function attendanceCard(me,mine,batches,course){
+  const A=UI.att, its=ATT_ITEMS().filter(i=>!course||cOf(i)===course);
+  if(A.item&&!its.some(i=>i.id===A.item))A.item=null;
+  const inPool=(it,b)=>(b==="all"?mine:mine.filter(u=>String(u.batch)===b)).filter(u=>myCourses(u.id).includes(cOf(it)));
+  const waitN=(it,b)=>inPool(it,b).filter(u=>["wait","verify"].includes(attState(u.id,it))).length;
+  if(!A.item){const best=its.map(it=>[it,waitN(it,A.batch)]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1])[0];A.item=(best?best[0]:its[0]).id}
+  const it=BY[A.item], pool=inPool(it,A.batch);
+  const rank={wait:0,verify:0,done:1};
+  const rows=pool.map(u=>({u,st:attState(u.id,it)})).sort((a,b)=>rank[a.st]-rank[b.st]||a.u.name.localeCompare(b.u.name));
+  const w=rows.filter(r=>r.st==="wait"||r.st==="verify").length, self=it.rule==="self_confirmed";
+  const row=({u,st})=>{const r=TR(u.id,it.id),ab=(DB.absent[u.id]||{})[it.id];
+    const who=`<b style="font-weight:600">${esc(u.name)}</b><div class="muted" style="font-size:12px">${esc(u.center)} \u00b7 ${esc(accessTxt(u.id))}</div>`;
+    const sel=v=>r&&r.part===v?"selected":"";
+    return `<tr><td><input type="checkbox" name="attu" value="${u.id}" ${st!=="wait"?"checked":""} aria-label="${esc(u.name)} attended"></td><td>${who}${st==="done"?`<div style="font-size:12px;margin-top:2px"><span class="chip c-done">${r.self?"Joined \u00b7 verified":"Attended"}</span> <span class="muted">${r.self?"verified "+fmt(r.vat||r.at):"marked "+fmt(r.at)}</span></div>`:""}${st==="verify"?`<div style="font-size:12px;margin-top:2px"><span class="chip c-wait">Said they joined \u00b7 ${fmt(r.at)}</span></div>`:self?`<div class="muted" style="font-size:12px">Hasn't confirmed in STAR LMS yet</div>`:""}${ab?`<div style="font-size:12px;color:var(--bad)">Marked absent ${fmt(ab.at)}</div>`:""}</td>
+      <td><select class="inp" id="attp-${u.id}" style="width:auto;padding:6px 10px" aria-label="Participation for ${esc(u.name)}"><option ${sel("Active")}>Active</option><option ${sel("Adequate")}>Adequate</option><option ${sel("Needs support")}>Needs support</option></select></td>
+      <td><input class="inp" id="attn-${u.id}" placeholder="Note (optional)" value="${esc(r&&r.notes||"")}" style="padding:6px 10px;min-width:140px"></td></tr>`};
+  return `<section class="card stack"><div class="row"><h2>Mark attendance</h2><button class="link sp" data-act="attclose">Close</button></div>
+   <p class="muted" style="margin:0">Pick the session, tick everyone in this batch who attended, then save. You can come back and change it any time. Attendance is a record only: participants who miss a Meet can still carry on in the LMS.</p>
+   ${self?`<div class="note">Participants confirm this session themselves with \u201cI have joined\u201d, which unlocks their next item. Check those confirmations against who was in the Meet. Ticking someone who hasn\u2019t confirmed yet marks them as joined. Unticking someone records them as absent.</div>`:""}
+   <div class="row"><label class="eyebrow" for="attitem">Session</label><select id="attitem" class="inp" style="width:auto;max-width:100%;padding:6px 10px">${Object.keys(COURSE).map(c=>{const ci=its.filter(i=>cOf(i)===c);return ci.length?`<optgroup label="${esc(COURSE[c])}">${ci.map(i=>{const n=waitN(i,A.batch);return `<option value="${i.id}" ${i.id===A.item?"selected":""}>${esc(i.code+" "+short(i))}${n?` \u00b7 ${n} not marked`:""}</option>`}).join("")}</optgroup>`:""}).join("")}</select>
+    ${batches.length>1?`<label class="eyebrow" for="attbatch">Batch</label><select id="attbatch" class="inp" style="width:auto;padding:6px 10px"><option value="all">All batches</option>${batches.map(b=>`<option value="${b}" ${String(b)===A.batch?"selected":""}>${batchLab(b)}</option>`).join("")}</select>`:`<span class="chip">${esc(batchLab(+A.batch))}</span>`}</div>
+   ${it.meet?`<div class="muted" style="font-size:12.5px">${esc(KN(it))} \u00b7 Meet <a href="${it.meet}" target="_blank" rel="noopener" class="num">${esc(it.meet.replace("https://",""))}</a></div>`:""}
+   ${rows.length?`<div class="tbl"><table><thead><tr><th></th><th>Participant</th><th>Participation</th><th>Note</th></tr></thead><tbody>${rows.map(row).join("")}</tbody></table></div>`:`<p class="muted" style="margin:0">No participants in this batch take this course.</p>`}
+   ${rows.length?`<label class="opt" style="padding:8px 10px"><input type="checkbox" id="attabs"><span>Also record unticked participants as absent, so you can follow up with them</span></label>
+   <div class="row"><button class="btn btn-y" data-act="attsave">Save attendance</button><button class="link" data-act="attall" data-v="1">Tick all</button><button class="link" data-act="attall" data-v="0">Untick all</button><span class="muted sp" style="font-size:12.5px">${w?`${w} not marked yet`:"All marked \u00b7 edit and save again to change"}</span></div>`:rows.length?`<div class="note">Nobody is waiting for this session in this batch.</div>`:""}
+  </section>`;
+}
+function teacherSummary(mine){
+  const n=mine.length, signed=mine.filter(u=>u.firstLogin).length, att=mine.filter(u=>status(u.id)[1]==="Needs attention").length;
+  const k=[["Teachers",n,`${["new","st","tl","intl","ta","ps"].map(t=>[t,mine.filter(u=>UBY[u.id].type===t).length]).filter(x=>x[1]).map(([t,c])=>c+" "+{new:"teacher",st:"senior",tl:"TL",intl:"international",ta:"TA",ps:"public speaking"}[t]).join(" \u00b7 ")} \u00b7 ${mine.filter(u=>isPresale(u.id)).length} presale`],["Signed in",`${signed}/${n}`,n-signed?`${n-signed} never signed in`:"Everyone has signed in"],...(tcSee("onb")?[["Onboarding complete",`${mine.filter(u=>onbDone(u.id)).length}/${n}`,`${mine.filter(u=>DB.readiness[u.id]).length} readiness decisions`]]:tcSee("psr")?[["Cleared for presale",`${mine.filter(u=>isPresale(u.id)&&onbDone(u.id)&&psrDone(u.id)).length}/${mine.filter(u=>isPresale(u.id)).length}`,"Presale simulation passed"]]:[]),["Needs attention",att,att?"See the flags below":"Nobody flagged"]];
+  const bar=c=>{const l=enrolled(mine,c),s=cStats(l,c),seg=[["done","Completed","var(--ok)"],["progress","In progress","var(--navy-2)"],["new","Not started","var(--line)"],["wait","Waiting for you","var(--wait)"],["attention","Needs attention","var(--bad)"],["locked","Not open yet","var(--surface-2)"]].filter(x=>s[x[0]]);
+    return `<div class="stack" style="gap:6px"><div class="row"><b style="font-size:14px">${COURSE[c]}</b><span class="muted num sp" style="font-size:12.5px">${s.n} enrolled \u00b7 ${s.avg}% avg</span></div>
+     <div class="sbar" role="img" aria-label="${esc(COURSE[c])}: ${seg.map(x=>s[x[0]]+" "+x[1].toLowerCase()).join(", ")}">${seg.map(x=>`<i style="flex:${s[x[0]]};background:${x[2]}" title="${x[1]}: ${s[x[0]]}"></i>`).join("")}</div>
+     <div class="row" style="gap:12px;font-size:12px">${seg.map(x=>`<span class="lg"><i style="background:${x[2]}"></i>${x[1]} <b class="num">${s[x[0]]}</b></span>`).join("")}</div></div>`};
+  return `<div class="kpis">${k.map(([a,b,c])=>`<div class="kpi"><span class="eyebrow">${a}</span><b class="num">${b}</b><small class="muted">${c}</small></div>`).join("")}</div>
+  <section class="card stack"><h2>By course</h2>${Object.keys(COURSE).filter(tcSee).map(bar).join("")}</section>`;
+}
+function trainerQuestions(pool){
+  const all=pool.flatMap(u=>(DB.questions[u.id]||[]).map(q=>({...q,u:u.id})));
+  const open=all.filter(q=>q.status!=="discussed"), f=UI.qfilter||"open", list=f==="open"?open:all;
+  return `<section class="card stack"><div class="row"><div><h2>Questions for the Readiness Discussion</h2><p class="muted" style="margin:4px 0 0">Asked by participants on module slides, grouped by module and slide.</p></div>
+   <div class="filters sp"><button aria-pressed="${f==="open"}" data-act="qfilter" data-v="open">Open<span>${open.length}</span></button><button aria-pressed="${f==="all"}" data-act="qfilter" data-v="all">All<span>${all.length}</span></button></div></div>
+   ${list.length?qList(list,true):`<p class="muted" style="margin:0">${f==="open"?"No open questions.":"No questions yet."}</p>`}</section>`;
+}
+function simForm(){
+  return `<div class="mform"><div class="eyebrow">Behaviors observed</div><div class="stack" style="gap:6px">${SIM.checks.map((c,k)=>`<label class="opt" style="padding:8px 10px"><input type="checkbox" name="simc" value="${k}"><span><span class="muted" style="font-size:12px">${esc(c[0])} \u00b7 </span>${esc(c[1])}</span></label>`).join("")}</div>
+   <div class="eyebrow" style="margin-top:6px">Outcome</div><div class="stack" style="gap:6px">${SIM.outcomes.map(o=>`<label class="opt" style="padding:8px 10px"><input type="radio" name="simo" value="${o[0]}"><span>${esc(o[1])}</span></label>`).join("")}</div>
+   <textarea id="simnote" rows="2" placeholder="What to keep doing, and what to practice"></textarea>
+   <div class="row"><button class="btn btn-y" data-act="simsave">Save outcome</button><button class="link" data-act="markcancel">Cancel</button></div></div>`;
+}
+function trainerDetail(u){
+  const user=UBY[u], st=isST(u), d=doneCount(u,st?"stm":"onb"), tot=lmsItems(st?"stm":"onb").length, pct=coursePct(u,st?"stm":"onb"), pd=doneCount(u,"psr"), ptot=lmsItems("psr").length, n=nextItem(u), [c,l]=status(u), f=flags(u), r=DB.readiness[u], sims=DB.sim[u]||[];
+  const prof=`<section class="card stack"><button class="backpill" data-act="unsel"><span aria-hidden="true">\u2190</span> Back</button>
+   <div class="row"><div><div class="eyebrow">${esc(user.center)} \u00b7 ${esc(user.path)}</div><h1 style="font-size:24px;font-weight:800;margin-top:4px">${esc(user.name)}</h1></div><span class="row sp" style="gap:8px"><span class="chip ${c}">${esc(l)}</span>${slsaChip(u)}${chkChip(u)}<button class="btn btn-g" style="padding:6px 12px" data-act="useredit" data-v="${u}">Edit details</button>${aoBtn(u)}</span></div>${aoP(u)?`<div class="note" style="margin-top:8px"><b>Academic Onboarding passed before STAR LMS</b>${user.aoPassed>1?" \u00b7 marked "+fmt(user.aoPassed):""}. It counts as complete, so ${isST(u)&&isPresale(u)?"Presale Readiness and ST Mastery are":isST(u)?"ST Mastery is":isPresale(u)?"Presale Readiness is":"the next courses are"} open.</div>`:""}${UI.uform&&UI.uform.id===u?userForm(meT()):""}
+   <div class="prof"><div><span class="eyebrow">Courses</span><b>${myCourses(u).map(c=>esc(COURSE[c])).join(" + ")}</b><span class="muted" style="font-size:12px">${esc(accessTxt(u))}</span></div><div><span class="eyebrow">Batch</span><b class="num">${batchLab(user.batch)}</b><span class="muted" style="font-size:12px">Joined ${fmtDay(user.enroll)}</span></div>${user.ojt?`<div><span class="eyebrow">OJT</span><b>${esc(user.ojt)}</b><span class="muted" style="font-size:12px">Placement ${esc(user.center)}</span></div>`:""}<div><span class="eyebrow">Sign-in email</span><b class="num" style="word-break:break-all">${esc(user.email)}</b>${user.prevEmails.length?`<span class="muted" style="font-size:12px;word-break:break-all">Previously ${esc(user.prevEmails.join(", "))}</span>`:""}</div>${meT()?.master?`<div><span class="eyebrow">Trainer</span><b>${esc(trName(user.trainer))}</b></div>`:""}<div><span class="eyebrow">Sparks Gmail</span><b class="num" style="word-break:break-all">${DB.gmail[u]?"Submitted "+fmt(DB.gmail[u].at):"Not submitted"}</b></div><div><span class="eyebrow">First / last sign-in</span><b class="num">${user.firstLogin?fmt(user.firstLogin)+" / "+ago(user.lastLogin):"Never signed in"}</b></div><div><span class="eyebrow">Last activity</span><b>${ago(lastAct(u))}</b></div><div><span class="eyebrow">${st?"Senior Teacher Mastery":"Onboarding"}</span><b class="num">${d}/${tot} \u00b7 ${pct}%</b></div>${st?"":`<div><span class="eyebrow">Presale Readiness</span><b class="num">${psrOpen(u)?pd+"/"+ptot:"Locked"}</b></div>`}<div><span class="eyebrow">Current</span><b>${n?sLab(n.s)+" \u00b7 "+esc(n.code):"Complete"}</b></div></div>
+   ${f.length?`<div class="note" style="background:var(--bad-bg);color:var(--bad)">${f.map(esc).join("<br>")}</div>`:""}</section>`;
+  const journey=`<section class="card"><h2>Learning journey</h2>${SESSIONS.filter(S=>myCourses(u).includes(S.c)).map(S=>`<div style="margin-top:14px"><div class="eyebrow">${COURSE[S.c]} \u00b7 Session ${sNo(S.n)} \u00b7 ${esc(S.title)}</div>${ITEMS.filter(i=>i.s===S.n).map(it=>{const st=state(u,it),[cc,ll]=CHIP[st],tr=TR(u,it.id);
+     let extra=""; if(it.type==="module"&&P(u,it.id).done) extra=" \u00b7 finished "+fmt(P(u,it.id).done);
+     if(tr) extra=` \u00b7 ${esc([tr.att,tr.part].filter(Boolean).join(", "))}${tr.self?" "+fmt(tr.at):""}${tr.notes?": "+esc(tr.notes):""}`;
+     if(it.type==="sim"&&!tr&&sims.length) extra=` \u00b7 ${sims.length} simulation${sims.length>1?"s":""}, not yet cleared`;
+     const l2=latest(u,it.id); if(l2) extra=` \u00b7 ${ATT(u,it.id).length} attempt${ATT(u,it.id).length>1?"s":""}, latest ${l2.pct}%`;
+     const ac=attChip(u,it);
+     const btn=ac?`<span class="row" style="gap:6px;justify-content:flex-end">${it.rule==="self_confirmed"?(isDone(u,it)?`<span class="chip c-done">Joined</span>`:`<span class="chip">Not joined yet</span>`):""}<span class="chip ${ac[0]}">${ac[1]}</span><button class="link" data-act="gobatch" data-c="${cOf(it)}" data-b="${user.batch}" data-att="${it.id}">${ac[2]?"Edit in batch":"Mark in batch"}</button></span>`
+       :it.rule==="trainer_marked"&&!tr&&st!=="locked"?`<button class="btn btn-n" data-act="markopen" data-id="${it.id}">Record simulation</button>`:`<span class="chip ${cc}">${ll}</span>`;
+     const form=UI.markOpen!==it.id?"":it.type==="sim"?simForm():`<div class="mform"><div class="radios"><label><input type="radio" name="attv" value="att" ${(DB.absent[u]||{})[it.id]?"":"checked"}> Attended</label><label><input type="radio" name="attv" value="abs" ${(DB.absent[u]||{})[it.id]?"checked":""}> Absent</label><label><input type="radio" name="attv" value="none"> Not marked</label></div><div class="radios"><label><input type="radio" name="part" value="Active" checked> Active</label><label><input type="radio" name="part" value="Adequate"> Adequate</label><label><input type="radio" name="part" value="Needs support"> Needs support</label></div><textarea id="mnote" rows="2" placeholder="Notes or observations (optional)"></textarea><div class="row"><button class="btn btn-y" data-act="mark" data-id="${it.id}">Save attendance</button><button class="link" data-act="markcancel">Cancel</button></div></div>`;
+     return `<div class="titem">${itIcon(it,st==="done"||st==="attended")}<div style="min-width:0"><b style="font-weight:600">${esc(it.title)}</b><div class="muted" style="font-size:12px">${KN(it)}${extra}</div></div>${btn}${form}</div>`}).join("")}</div>`).join("")}</section>`;
+  const due=taskDue(u);
+  const tasksT=`<section class="card stack"><div class="row"><h2>Onboarding tasks</h2><span class="sp muted num" style="font-size:12.5px">${TASKS.filter(t=>taskSub(u,t.id)).length}/${TASKS.length} \u00b7 due ${fmtDay(due)}</span></div>${TASKS.map(t=>{const x=taskSub(u,t.id),late=!x&&Date.now()>due;
+    return `<div class="titem">${itIcon(null,!!x,"task")}<div style="min-width:0"><b style="font-weight:600">${esc(t.title)}</b><div class="muted" style="font-size:12px">${x?`Submitted ${fmt(x.at)}${x.colleague?" \u00b7 with "+esc(x.colleague):""}${x.note?" \u00b7 "+esc(x.note):""}`:`After ${esc(short(BY[t.after]))}`}</div></div>${x?`<span class="row" style="gap:6px;justify-content:flex-end"><span class="chip ${TSC(x)}">${x.status==="Approved"?"Approved":x.status==="Needs revision"?"Revision requested":"To review"}</span>${x.link?`<a class="btn btn-g" style="padding:6px 12px" href="${esc(x.link)}" target="_blank" rel="noopener">Open \u2197</a>`:""}${x.status!=="Approved"&&UI.trev!==t.id?`<button class="btn btn-n" style="padding:6px 12px" data-act="trevopen" data-id="${t.id}">Review</button>`:""}</span>`:`<span class="chip ${late?"c-bad":"c-wait"}">${late?"Overdue":"Not submitted"}</span>`}${x&&x.fb&&UI.trev!==t.id?`<div class="mform"><div class="note"><b>Your feedback${x.fbBy?" \u00b7 "+esc(x.fbBy):""}${x.fbAt?" \u00b7 "+fmt(x.fbAt):""}</b><div>${esc(x.fb)}</div></div></div>`:""}${x&&UI.trev===t.id?`<div class="mform"><label class="eyebrow" for="trv">Feedback for ${esc(UBY[u].name.split(" ")[0])}</label><textarea id="trv" rows="3" placeholder="What works, and what to change if you ask for a revision">${esc(x.fb||"")}</textarea><label class="eyebrow" for="trs">Score (0\u2013100, optional)</label><input class="inp num" id="trs" inputmode="numeric" maxlength="3" style="max-width:220px" placeholder="Empty = 100 when approved" value="${x.score??""}"><div class="row"><button class="btn btn-y" data-act="treview" data-id="${t.id}" data-v="Approved">Approve</button><button class="btn btn-g" data-act="treview" data-id="${t.id}" data-v="Needs revision">Ask for a revision</button><button class="link" data-act="trevcancel">Cancel</button></div></div>`:""}</div>`}).join("")}</section>`;
+  const act=(DB.log[u]||[]).slice().sort((a,b)=>b.t-a.t).slice(0,6);
+  const activity=`<section class="card"><h2>Recent activity</h2>${act.length?`<div class="stack" style="gap:6px;margin-top:10px">${act.map(x=>`<div class="row" style="font-size:13px"><span>${esc(x.ev)}${x.id?" \u00b7 "+esc(BY[x.id].code+" "+short(BY[x.id])):""}</span><span class="sp muted num">${fmt(x.t)}</span></div>`).join("")}</div>`:`<p class="muted">No activity yet.</p>`}</section>`;
+  const ready=`<section class="card stack"><h2>Readiness decision</h2><p class="muted" style="margin:0">Completing Academic Onboarding doesn't make a teacher ready on its own. Record your decision separately.</p>
+   ${r?`<div class="note"><b>${esc(r.decision)}</b> \u00b7 ${esc(r.by)} \u00b7 ${fmt(r.at)}${r.reason?`<div>${esc(r.reason)}</div>`:""}</div>`:""}
+   ${!onbDone(u)?`<div class="note muted">Available once all ${tot} onboarding items are complete (${tot-d} left).</div>`:`<div class="radios"><label><input type="radio" name="dec" value="Ready" checked> Ready for regular classes</label><label><input type="radio" name="dec" value="Not ready yet"> Not ready yet</label></div><textarea id="reason" rows="2" placeholder="Reason or next steps"></textarea><button class="btn btn-y" data-act="decide">${r?"Update decision":"Save decision"}</button>`}</section>`;
+  const psr=`<section class="card stack"><h2>Presale clearance</h2>${!isPresale(u)?`<p class="muted" style="margin:0">Not a presale teacher. To assign Presale Readiness, set Presale Teacher to Yes for this email and upload the roster again.</p>`:!psrOpen(u)?`<p class="muted" style="margin:0">Presale Readiness unlocks after Academic Onboarding.</p>`:sims.length?sims.slice().reverse().map(h=>`<div class="note"><b>${esc(simLab(h.o))}</b> \u00b7 ${esc(h.by)} \u00b7 ${fmt(h.at)}<div class="muted" style="font-size:12.5px;margin-top:2px">${h.got.length}/${SIM.checks.length} behaviors observed${h.got.length<SIM.checks.length?" \u00b7 missed: "+esc(SIM.checks.filter((_,k)=>!h.got.includes(k)).map(c=>c[1]).join("; ")):""}</div>${h.notes?`<div style="margin-top:4px">${esc(h.notes)}</div>`:""}</div>`).join(""):`<p class="muted" style="margin:0">${pd}/${ptot} presale items done. Record the simulation from the learning journey once the post-test is passed.</p>`}</section>`;
+  const qs=(DB.questions[u]||[]).map(q=>({...q,u}));
+  return prof+`<div class="cols"><div class="stack">${chkTrainerCard(u)}${journey}${tasksT}${stepTasksCard(u)}${scoresCard(u,true)}</div><aside class="stack">${st?`<section class="card stack"><h2>Acting period</h2><p class="muted" style="margin:0">This hub records the Senior Teacher Mastery sessions and checks. Formal Observations, gate sign-offs (G1\u2013G4) and the confirmation decision are recorded in the Senior Teacher Mastery app.</p><div class="note">${d}/${tot} items done${nextItem(u)?" \u00b7 next: "+esc(nextItem(u).code+" "+short(nextItem(u))):" \u00b7 course complete"}</div></section>`:ready+psr}<section class="card stack"><h2>Questions (${qs.length})</h2>${qs.length?qList(qs,true):`<p class="muted" style="margin:0">No questions yet.</p>`}</section>${activity}${reflectionsCard(u,true)}</aside></div>`;
+}
+
+/* end of AppTrainerCourses */

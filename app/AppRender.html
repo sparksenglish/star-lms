@@ -1,0 +1,125 @@
+/* STAR app file AppRender */
+/* ---------- Render + actions ---------- */
+const courseCtx=()=>{if(!UI.auth)return "";if(UI.role==="teacher")return UI.course||"";
+  if(UI.tTab==="sttk")return "stm";if(UI.tTab==="content")return UI.open?cOf(BY[UI.open]):(UI.cc||"");if(UI.tTab==="courses"&&UI.tc&&!UI.sel)return UI.open?cOf(BY[UI.open]):UI.tc;return ""};
+function acctView(){const me=UBY[UI.uid],row=(k,v)=>v?`<div class="arow2"><span class="eyebrow">${k}</span><span>${v}</span></div>`:"",gm=DB.gmail[UI.uid];
+  return `<nav class="crumb"><button class="backpill" data-act="home"><span aria-hidden="true">\u2190</span> My courses</button><span class="muted">/</span><b>Settings</b></nav>
+  <section class="card stack" style="max-width:640px"><div><h2>My account</h2><p class="muted" style="margin:4px 0 0">To correct your name or other details, ask your trainer.</p></div>
+   <div class="stack" style="gap:2px">${row("Name",esc(me.name))}${row("Position",esc(me.path))}${row("Placement",esc(me.center))}${row("Sign-in email",`<span class="num">${esc(me.email)}</span>`)}${gm?row("Sparks Gmail",`<span class="num">${esc(gm.email)}</span>`):""}${row("Batch",esc(batchLab(me.batch)))}</div></section>
+  <section class="card stack" style="max-width:640px"><div><h2>Password</h2><p class="muted" style="margin:4px 0 0">Use at least 6 characters. Forgot it later? Choose <b>Forgot password?</b> on the sign-in page.</p></div>
+   <div class="row"><button class="btn btn-n" data-act="pwopen">Change password</button></div></section>`}
+let SCHIPS=(C0.settings&&C0.settings.SearchChips)||["Gmail","dress code","leave","safeguarding","persona","lesson plan"];
+const SRCH={words:null,wload:null,idx:null,key:"",q:"",sel:-1,res:[],open:false};
+const fold=s=>String(s??"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[\u2018\u2019]/g,"'").replace(/[\u201c\u201d]/g,'"');
+const SKIPK={img:1,src:1,narr:1,est:1,n:1,ph:1,on:1,u:1};
+function flatTxt(v,out){if(v==null)return out;if(typeof v==="string"){if(!/^(https?:|drv:|missing:)/.test(v))out.push(v)}else if(typeof v==="number"){}else if(Array.isArray(v))v.forEach(x=>flatTxt(x,out));else if(typeof v==="object")for(const k in v){if(!SKIPK[k])flatTxt(v[k],out)}return out}
+const srchCourses=()=>UI.role==="teacher"?myCourses(UI.uid):Object.keys(COURSE).filter(c=>cSess(c).length);
+function srchIdx(){const cs=srchCourses(),key=UI.role+":"+cs.join()+":"+!!SRCH.words;if(SRCH.idx&&SRCH.key===key)return SRCH.idx;
+  const E=[];cs.forEach(c=>{cSess(c).forEach(S=>{E.push({k:"s",c,s:S.n,title:sFull(S.n),on:S.goal||"",narr:""});
+   ITEMS.filter(i=>i.s===S.n).forEach(it=>{E.push({k:"i",c,s:S.n,id:it.id,title:it.title,on:(it.desc||"")+"\n"+KN(it),narr:""});
+    if(it.type==="module")partsOf(it).forEach((p,i)=>{if(p.ph)return;const w=SRCH.words&&SRCH.words[it.id]&&SRCH.words[it.id][p.n]||"";
+     E.push({k:"p",c,s:S.n,id:it.id,i,title:p.h||p.on||("Slide "+(i+1)),on:[p.on].concat(flatTxt(p,[])).join("\n")+(w?"\n"+w:""),narr:p.narr||""})})})})});
+  E.forEach(e=>{e.ft=fold(e.title);e.fo=fold(e.on);e.fn=fold(e.narr);const seen=new Set([e.ft.trim()]);e.ob=e.on.split(/\n+/).filter(l=>{const k=fold(l).trim();if(!k||seen.has(k))return false;seen.add(k);return true}).join("\n")});SRCH.key=key;return SRCH.idx=E}
+const reEsc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+function hlTxt(s,ws){let h=esc(s);if(!ws.length)return h;const re=new RegExp("("+ws.map(w=>reEsc(esc(w))).sort((a,b)=>b.length-a.length).join("|")+")","gi");return h.replace(/(<[^>]*>)|([^<]+)/g,(m,tag,txt)=>tag?tag:txt.replace(re,"<mark>$1</mark>"))}
+function snip(txt,ws){const f=fold(txt);let at=-1;for(const w of ws){const j=f.indexOf(w);if(j>=0&&(at<0||j<at))at=j}if(at<0)return "";
+  let a=Math.max(0,at-60),b=Math.min(txt.length,at+120);if(a>0){const sp=txt.lastIndexOf(" ",a+10);a=sp>a-15&&sp>=0?sp+1:a}if(b<txt.length){const sp=txt.indexOf(" ",b-10);b=sp>0&&sp<b+15?sp:b}
+  return (a>0?"\u2026":"")+txt.slice(a,b).replace(/\s*\n\s*/g," \u00b7 ")+(b<txt.length?"\u2026":"")}
+function srchRun(q){const ws=[...new Set(fold(q).split(/[\s,]+/).filter(Boolean))];if(!ws.length||fold(q).replace(/\s/g,"").length<2)return {ws,res:[]};
+  const res=[];srchIdx().forEach(e=>{const all=e.ft+"\n"+e.fo+"\n"+e.fn;if(!ws.every(w=>all.includes(w)))return;
+   let sc=(ws.every(w=>e.ft.includes(w))?6:0)+(ws.every(w=>e.fo.includes(w)||e.ft.includes(w))?2:0)+(e.k==="s"?2:e.k==="i"?3:0)+(e.ft.split(/\W+/).includes(ws[0])?1:0);res.push({e,sc})});
+  res.sort((a,b)=>b.sc-a.sc);return {ws,res:res.map(x=>x.e)}}
+function srchLock(e){if(UI.role!=="teacher")return null;const u=UI.uid,c=e.c;
+  if(!cOpen(u,c))return c==="onb"?"Opens "+dayTxt(UBY[u].batch):"Opens after Academic Onboarding";
+  const it=e.id?BY[e.id]:null;
+  if(e.k==="s"){const f=ITEMS.find(i=>i.s===e.s);return f&&timeLock(u,f)?"Opens "+dayTxt(openAt(u,f)):null}
+  if(timeLock(u,it))return "Opens "+dayTxt(openAt(u,it));
+  const b=blockers(u,it);if(b.length)return "Unlocks after "+short(BY[b[0]])+(b.length>1?" and "+(b.length-1)+" more":"");
+  return null}
+function srchPath(e){const it=e.id?BY[e.id]:null;return [UI.role!=="teacher"||srchCourses().length>1?COURSE[e.c]:"",e.k==="s"?"":sFull(e.s),e.k==="p"?short(it):"",e.k==="p"?"Slide "+(e.i+1):""].filter(Boolean).map(esc).join(" \u203a ")}
+const SICO={s:'<path d="M4 6h16M4 12h16M4 18h10"/>',i:'<rect x="4" y="5" width="16" height="14" rx="2"/><path d="M8 10h8M8 14h5"/>',p:'<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M9 21h6M12 17v4"/>'};
+function srchPaint(){const pn=document.getElementById("spanel"),inp=document.getElementById("sq");if(!pn||!inp)return;
+  const q=inp.value;document.getElementById("sclear").hidden=!q;
+  if(!SRCH.open){pn.hidden=true;inp.setAttribute("aria-expanded","false");return}
+  pn.hidden=false;inp.setAttribute("aria-expanded","true");
+  const r=srchRun(q);SRCH.res=r.res;const load=!SRCH.words?'<div class="sload muted"><span class="spin" aria-hidden="true"></span> Loading the words on the slides\u2026</div>':"";
+  if(!r.ws.length||fold(q).replace(/\s/g,"").length<2){const chips=SCHIPS.filter(c=>srchRun(c).res.length).slice(0,10);
+    pn.innerHTML=`<div class="shint">Search any word on a slide, in the narration, or in a session or module title.</div>${chips.length?`<div class="schips"><span class="eyebrow">Try</span>${chips.map(c=>`<button class="schip" data-chip="${esc(c)}">${esc(c)}</button>`).join("")}</div>`:""}${load}`;return}
+  const N=r.res.length,show=r.res.slice(0,40);let lastC="",html="";
+  show.forEach((e,j)=>{const lock=srchLock(e),it=e.id?BY[e.id]:null,sn=snip(e.ob,r.ws)||snip(e.narr,r.ws)||(e.k==="p"?"":snip(e.ob,[fold(e.ob).split(/\s+/)[0]||""]));
+   const via=e.k==="p"&&!r.ws.every(w=>e.fo.includes(w)||e.ft.includes(w))?'<span class="svia">in the narration</span>':"";
+   const tag=e.k==="i"&&MTAG[it.type]?`<span class="tg ${MTAG[it.type][1]}">${MTAG[it.type][0]}</span> `:"";
+   html+=`<button class="sres ${j===SRCH.sel?"on":""}" role="option" data-sres="${j}" ${lock?"disabled":""}><svg class="sico" viewBox="0 0 24 24" aria-hidden="true">${SICO[e.k]}</svg><span class="sbody"><small class="spath">${srchPath(e)||esc(e.k==="s"?"Session":COURSE[e.c])}</small><b>${tag}${hlTxt(e.title,r.ws)}</b>${sn?`<span class="snip">${hlTxt(sn,r.ws)} ${via}</span>`:""}${lock?`<span class="slock">\u{1F512} ${esc(lock)}</span>`:""}</span></button>`});
+  pn.innerHTML=(N?`<div class="scount muted num">${N} result${N===1?"":"s"}${N>40?" \u00b7 showing the best 40, add a word to narrow it down":""}</div>`+html:`<div class="shint">Nothing found for \u201c${esc(q.trim())}\u201d. Check the spelling or try a shorter word.</div>`)+load}
+function srchLoadWords(){if(SRCH.words||SRCH.wload)return;SRCH.wload=SRV.call("searchWords",{}).then(w=>{SRCH.words=w||{};SRCH.idx=null;srchPaint()},()=>{SRCH.words={};SRCH.idx=null;srchPaint()})}
+function srchOpen(){SRCH.open=true;srchLoadWords();document.getElementById("srch").classList.add("on");srchPaint()}
+function srchClose(){SRCH.open=false;SRCH.sel=-1;const s=document.getElementById("srch");if(s)s.classList.remove("on");srchPaint()}
+function srchGo(j){const e=SRCH.res[j];if(!e||srchLock(e))return;const q=document.getElementById("sq").value;srchClose();document.getElementById("sq").blur();UI.mapOpen=false;UI.acct=false;
+  UI.hl=null;const h={id:e.id,i:-1,q};
+  if(UI.role==="teacher"){UI.course=e.c;UI.tab="journey";
+    if(e.k==="s"){ACT.session({v:e.s});scrollTo(0,0);return}
+    ACT.open({id:e.id});
+    if(e.k==="p"){const c=ctx();if(c){h.i=e.i;if(e.i>c.p.heard&&!c.p.done){h.i=c.p.heard;h.far=e.i}if(c.i!==h.i)ACT.part({v:h.i})}}}
+  else{   // trainers: the course preview, every slide open
+    ACT.tcourse({v:e.c});ACT.ctab({v:"content"});
+    if(e.k==="s")return;
+    ACT.open({id:e.id});
+    if(e.k==="p"){h.i=e.i;const c=ctx();if(c&&c.i!==e.i){stopAudio();c.p.part=e.i;render();loadPart(false)}}}
+  UI.hl=h;hlApply()}
+function markIn(el,ws){if(!el||!ws.length)return 0;const re=new RegExp("("+ws.map(reEsc).join("|")+")","i");let n=0;
+  const tw=document.createTreeWalker(el,NodeFilter.SHOW_TEXT,{acceptNode:t=>t.parentNode.closest("mark,script,style,button,textarea,input,.hlbar")||!re.test(fold(t.nodeValue))?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT}),L=[];
+  while(tw.nextNode())L.push(tw.currentNode);
+  L.forEach(t=>{const s=t.nodeValue,f=fold(s),fr=document.createDocumentFragment();let i=0;
+   if(f.length!==s.length)return;const g=new RegExp(ws.map(reEsc).join("|"),"g");let m;
+   while((m=g.exec(f))){if(!m[0].length){g.lastIndex++;continue}fr.append(s.slice(i,m.index));const mk=document.createElement("mark");mk.className="hl";mk.textContent=s.slice(m.index,m.index+m[0].length);fr.append(mk);i=m.index+m[0].length;n++}
+   fr.append(s.slice(i));t.replaceWith(fr)});return n}
+function hlApply(){const h=UI.hl;if(!h)return;if(UI.open!==h.id||h.once){UI.hl=null;return}
+  const ws=[...new Set(fold(h.q).split(/[\s,]+/).filter(Boolean))],card=(document.querySelector("#app .player")||document.querySelector("#app .lmain section.card h2")||document.querySelector("#app section.card h2"))?.closest("section.card");if(!card)return;
+  if(h.i<0){markIn(card.querySelector("h2"),ws);return}
+  const c=ctx();if(!c||c.i!==h.i){UI.hl=null;return}
+  const onSlide=markIn(card.querySelector(".pslide"),ws),tr=[...card.querySelectorAll("details")].find(d=>/Transcript|Narration/.test(d.querySelector("summary")?.textContent||"")),inTr=tr?markIn(tr,ws):0;
+  if(inTr&&!onSlide&&tr)tr.open=true;
+  const bar=document.createElement("div");bar.className="hlbar";bar.setAttribute("role","status");
+  bar.innerHTML=h.far!=null?`<span>\u{1F50D} \u201c${esc(h.q.trim())}\u201d is on <b>slide ${h.far+1}</b>. It opens after you listen to the slides before it. You're on slide ${h.i+1}.</span><button class="link" data-act="hlclose">OK</button>`
+   :`<span>\u{1F50D} \u201c${esc(h.q.trim())}\u201d ${onSlide?"is highlighted on this slide":inTr?"is in the transcript below":"is on this slide"}.</span><button class="link" data-act="hlclose">OK</button>`;
+  const at=card.querySelector(".slidewrap,.pslide,.stage");(at||card.firstElementChild).before(bar);
+  if(h.far!=null)h.once=true}
+function srchMount(){let s=document.getElementById("srch");const show=!!UI.auth&&!UI.pwMust&&!UI.pwOpen&&!UI.center;
+  if(!s){const who=document.getElementById("who");if(!who)return;s=document.createElement("div");s.id="srch";s.className="srch";s.setAttribute("role","search");
+   s.innerHTML=`<button class="sbtn" id="sbtn" type="button" aria-label="Search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button><div class="sbox"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="sq" type="search" placeholder="Search slides, modules, sessions\u2026" autocomplete="off" spellcheck="false" aria-label="Search the courses" aria-controls="spanel" aria-expanded="false"><button class="link" id="sclear" type="button" hidden>Clear</button></div><div class="spanel" id="spanel" role="listbox" aria-label="Search results" hidden></div>`;
+   who.before(s);const inp=s.querySelector("#sq");let t=null;
+   inp.addEventListener("focus",srchOpen);
+   inp.addEventListener("input",()=>{SRCH.sel=-1;clearTimeout(t);t=setTimeout(()=>{SRCH.open=true;srchPaint()},120)});
+   inp.addEventListener("keydown",e=>{const ok=[...SRCH.res.keys()].slice(0,40).filter(j=>!srchLock(SRCH.res[j]));
+    if(e.key==="Escape"){srchClose();inp.blur();return}
+    if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();if(!ok.length)return;const k=ok.indexOf(SRCH.sel);SRCH.sel=ok[e.key==="ArrowDown"?(k+1)%ok.length:(k<=0?ok.length-1:k-1)];srchPaint();document.querySelector(".sres.on")?.scrollIntoView({block:"nearest"});return}
+    if(e.key==="Enter"){e.preventDefault();srchGo(SRCH.sel>=0?SRCH.sel:ok[0])}});
+   s.querySelector("#sclear").addEventListener("click",()=>{inp.value="";SRCH.sel=-1;inp.focus();srchPaint()});
+   s.querySelector("#sbtn").addEventListener("click",()=>{s.classList.add("on");inp.focus()});
+   s.querySelector("#spanel").addEventListener("mousedown",e=>e.preventDefault());
+   s.querySelector("#spanel").addEventListener("click",e=>{const ch=e.target.closest("[data-chip]");if(ch){inp.value=ch.dataset.chip;SRCH.sel=-1;srchPaint();inp.focus();return}
+    const b=e.target.closest("[data-sres]");if(b&&!b.disabled)srchGo(+b.dataset.sres)});
+   document.addEventListener("click",e=>{if(SRCH.open&&!e.target.closest("#srch"))srchClose()})}
+  s.hidden=!show;if(!show&&SRCH.open)srchClose()}
+/* Tabs in the header bar. Trainers: Home, Courses, Users, Settings. Participants: Home, Settings. On phones they fold into a menu. */
+function navMount(){let n=document.getElementById("tnav");const show=!!UI.auth&&!UI.pwMust&&!UI.pwOpen&&!UI.center;
+  if(!n){const b=document.querySelector(".top-in .brand");if(!b)return;n=document.createElement("nav");n.id="tnav";n.className="tnav";n.setAttribute("aria-label","Main");b.after(n)}
+  n.hidden=!show;if(!show){n.innerHTML="";return}
+  const tr=UI.auth.kind==="trainer",cur=tr?(UI.tTab||"home"):(UI.acct?"settings":"home");
+  const L=tr?[["home","Home"],["courses","Courses"],["users","Users"],["settings","Settings"]]:[["home","Home"],["settings","Settings"]];
+  const lab=(L.find(x=>x[0]===cur)||L[0])[1];
+  n.innerHTML=`<button class="tnbtn" type="button" data-act="tnav" aria-expanded="${!!UI.navOpen}" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>${lab}</span></button>
+   <div class="tnlist${UI.navOpen?" open":""}">${L.map(([k,l])=>`<button type="button" class="tnl" aria-current="${cur===k?"page":"false"}" ${tr?`data-act="ttab" data-v="${k}"`:`data-act="${k==="home"?"home":"settings"}"`}>${l}</button>`).join("")}</div>`}
+function render(){UI.navOpen=false;render0();fillMedia();navMount();srchMount();try{hlApply()}catch(e){}}
+function render0(){
+  if(document.body)document.body.dataset.course=courseCtx();
+  document.getElementById("who").innerHTML=whoChip();
+  if(!UI.auth){stopAudio();document.getElementById("app").innerHTML=loginView();return}
+  if(UI.pwMust||UI.pwOpen){stopAudio();document.getElementById("app").innerHTML=pwView();return}
+  if(!(UI.open&&BY[UI.open].type==="module"&&(UI.role==="teacher"||previewing()))) stopAudio();
+  if(UI.role==="teacher"){const su=UI.uid,sp=!UI.acct&&!UI.slsaLater&&UI.open!==SLSA_AFTER&&slsaDue(su)&&!UBY[su].slsaSeen&&!UBY[su].slsa;
+    if(sp)stopAudio();document.getElementById("app").innerHTML=UI.acct?acctView():sp?slsaPage(su):teacherView();return}
+  if(UI.center){document.getElementById("app").innerHTML=UI.sel&&UBY[UI.sel]?centerDetail(UI.sel):centerView();return}
+  document.getElementById("app").innerHTML=(UI.sel||UI.tTab==="courses"||UI.tTab==="users"?trainerView():UI.tTab==="settings"?settingsView():trainerHome());
+}
+/* end of AppRender */

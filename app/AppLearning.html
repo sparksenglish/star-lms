@@ -1,0 +1,446 @@
+/* STAR app file AppLearning */
+/* ---------- Presale Toolkit (job aids) ---------- */
+const STK_LAB="ST Toolkit \u00b7 job aids for your acting period";
+function toolkitView(TK=TOOLKIT,lab="Presale Toolkit \u00b7 job aids for event day"){
+  const sec=TK.find(s=>s.id===UI.tk)||TK[0];
+  const nav=`<div class="filters noprint">${TK.map(s=>`<button aria-pressed="${s.id===sec.id}" data-act="tk" data-v="${s.id}">${esc(s.title)}</button>`).join("")}</div>`;
+  return `<section class="card stack tk"><div class="row"><div style="min-width:0"><div class="eyebrow">${esc(lab)}</div><h2 style="margin-top:4px">${esc(sec.title)}</h2></div><button class="btn btn-g sp noprint" data-act="print">Print</button></div>${nav}<p class="muted" style="margin:0">${esc(sec.intro)}</p>${sec.blocks.map(tkBlock).join("")}</section>`;
+}
+function tkBlock(b){
+  const li=a=>a.map(x=>`<li>${esc(x)}</li>`).join("");
+  if(b.t==="cols") return `<div class="tkcols">${b.items.map(c=>`<div class="tkcol"><b>${esc(c[0])}</b><ul>${li(c[1])}</ul></div>`).join("")}</div>`;
+  if(b.t==="table") return `<div class="tbl"><table><thead><tr>${b.h.map(x=>`<th>${esc(x)}</th>`).join("")}</tr></thead><tbody>${b.r.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+  if(b.t==="quote") return `<div class="tkq">${esc(b.text)}</div>`;
+  if(b.t==="list") return `<ul class="prompts">${li(b.items)}</ul>`;
+  if(b.t==="steps") return `<ol class="prompts">${li(b.items)}</ol>`;
+  if(b.t==="note") return `<div class="note">${esc(b.text)}</div>`;
+  if(b.t==="links") return `<div class="linkrow">${b.items.map(x=>`<a class="lchip" href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.label)} \u2197</a>`).join("")}</div>`;
+  if(b.t==="scripts"){const lang=UI.tkLang||"both";
+    return `<div class="row noprint"><span class="eyebrow">Show</span><div class="seg">${[["both","Both"],["id","Bahasa"],["en","English"]].map(([k,l])=>`<button aria-pressed="${lang===k}" data-act="tklang" data-v="${k}">${l}</button>`).join("")}</div></div>
+    <div class="stack" style="gap:10px">${b.items.map(s=>`<div class="case"><b>${esc(s.q)}</b>${lang!=="en"?`<p class="tkid" lang="id">${esc(s.id)}</p>`:""}${lang!=="id"?`<p class="tken">${lang==="both"?"<span class=\"eyebrow\">EN</span> ":""}${esc(s.en)}</p>`:""}</div>`).join("")}</div>`}
+  return "";
+}
+
+/* item views */
+function itemHead(u,it){
+  const st=state(u,it),[c,l]=CHIP[st];
+  return `<button class="backpill" data-act="back"><span aria-hidden="true">\u2190</span> Back to ${UI.session!=null?esc(sFull(it.s)):"My Journey"}</button>
+  <div class="row" style="margin-top:8px"><div style="min-width:0"><div class="eyebrow">${esc(sFull(it.s))} \u00b7 ${KN(it)} \u00b7 ${durTxt(it)}</div><h2 style="margin-top:4px">${esc(it.title)}</h2></div>${st==="join"?"":`<span class="chip ${c} sp">${l}</span>`}</div>
+  <p class="muted" style="margin:6px 0 0;max-width:62ch">${esc(it.desc)}</p>`;
+}
+function nextBtn(u,it){return ""}
+/* Floating "Up next" bar: shown on an item page once that item is done and something else is next. */
+function upNext(u,it){
+  if(UI.role!=="teacher"||UI.quiz)return "";
+  const nx=nextItem(u,cOf(it));if(!nx||nx.id===it.id)return "";   /* up next stays in the same course (11 Nov) */
+  const lock=timeLock(u,nx),blk=blockers(u,nx).length;
+  const go=lock?`<span class="upwhen">Opens ${esc(dayTxt(openAt(u,nx)))}</span>`:blk?"":`<button class="btn btn-y" data-act="open" data-id="${nx.id}">Continue <span aria-hidden="true">\u2192</span></button>`;
+  return `<div class="uppad" aria-hidden="true"></div><nav class="upnext" aria-label="Up next"><div class="uptxt"><small>Up next \u00b7 ${esc(sLab(nx.s))}</small><b>${esc(short(nx))}</b></div>${go}</nav>`;
+}
+/* Activity icons: Google Meet / trainer discussion = video camera, slides + audio = monitor with play, quiz = question mark. */
+const SVG={
+ meet:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="13" height="12" rx="2.5"/><path d="M15.5 10.5 21.5 7v10l-6-3.5z"/></svg>',
+ mod:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="3.5" width="19" height="13" rx="2"/><path d="M8 21h8M12 16.5V21"/><path d="M10.2 7.4v5.2l4.3-2.6z" fill="currentColor"/></svg>',
+ quiz:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.2a2.8 2.8 0 0 1 5.4 1c0 1.9-2.7 2.4-2.7 4"/><circle cx="12" cy="17.6" r=".6" fill="currentColor"/></svg>',
+ sim:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c.6-3.4 3-5.3 6-5.3s5.4 1.9 6 5.3"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14.6c2.4.2 4 1.8 4.5 4.6"/></svg>',
+ refl:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>',
+ task:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2.5H6.5a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V8z"/><path d="M14 2.5V8h5.5M8.5 13h7M8.5 17h5"/></svg>'};
+const icoKey=it=>it.type==="task"?"task":it.type==="reflection"?"refl":it.type==="module"?"mod":it.type==="sim"?"sim":(it.type==="live"||it.type==="discussion")?"meet":"quiz";
+const ICO_TIP={refl:"Session reflection",meet:"Google Meet / trainer discussion",mod:"Slides + audio",quiz:"Quiz",sim:"Simulation",task:"Onboarding task"};
+function itIcon(it,done,key){const k=key||icoKey(it);return `<span class="code ico-${k} ${done?"ok":""}" title="${ICO_TIP[k]}" aria-label="${ICO_TIP[k]}">${SVG[k]}${done?'<i class="okb">\u2713</i>':""}</span>`}
+/* the pass mark in words: "80%", or "7 of 12" for a quiz with another pass mark (the Presale Observation Quiz) */
+const pmLab=it=>{if(!it||!it.pass||it.pass===80)return "80%";const n=questions(it.id).length;return n?Math.ceil(it.pass*n/100-1e-9)+" of "+n:it.pass+"%"};
+function itemView(u,it){return itemView0(u,it)+upNext(u,it)}
+function itemView0(u,it){
+  if(timeLock(u,it)) return `<section class="card stack">${itemHead(u,it)}<div class="note">\ud83d\udd12 ${esc(sLab(it.s))} opens on <b>${dayTxt(openAt(u,it))}</b>.</div></section>`;
+  if(it.type==="module") return moduleView(u,it);
+  if(it.type==="reflection") return reflectView(u,it);
+  if(it.type==="task") return hiKind(it)?handInView(u,it):taskStepView(u,it);
+  if(it.rule==="trainer_marked"||it.rule==="self_confirmed") return meetView(u,it);
+  return quizView(u,it);
+}
+/* Session reflection: the questions come from the ReflectionQuestions tab (3 defaults), at least REFMIN words in total. */
+const REFQ=C0.reflectQ||{}, REFMIN=(C0.settings||{}).ReflectMin||50;
+const wcount=s=>(String(s||"").trim().match(/\S+/g)||[]).length;
+function reflQA(x){const d=x&&x.data;if(d&&d.kind==="session"&&Array.isArray(d.q))return `<div class="rqa">${d.q.map((q,i)=>`<div><b>${i+1}. ${esc(q)}</b><p>${esc((d.a||[])[i]||"")}</p></div>`).join("")}</div>`;return `<div class="note" style="white-space:pre-wrap">${esc(x.text)}</div>`}
+function reflectView(u,it){
+  const opt=it.rule==="optional", MIN=opt?0:REFMIN, pv=u==="PV", qs=REFQ[it.id]||[], x=pv?null:(DB.reflections[u]||{})[it.id], waived=!pv&&!x&&!!(((DB.rwaived||{})[u]||{})[it.id]);
+  const list=`<ol class="prompts">${qs.map(q=>`<li>${esc(q)}</li>`).join("")}</ol>`;
+  let body;
+  if(pv) body=opt?`<div class="note">Optional for participants: it never holds up the next item and isn't counted in progress.</div>${list}<p class="muted" style="margin:0;font-size:12.5px">Change these questions in the slide editor (STAR LMS \u2192 Edit module slides \u2192 choose this reflection).</p>`
+    :`<div class="note">Participants answer these ${qs.length} questions, at least <b>${REFMIN} words</b> in total. The next session opens once it's submitted, and it counts in their progress.</div>${list}<p class="muted" style="margin:0;font-size:12.5px">Change this session's questions in the <b>ReflectionQuestions</b> tab of the backend Sheet.</p>`;
+  else if(blockers(u,it).length) body=`<div class="note">\ud83d\udd12 Finish ${opt?"the items before it":"the rest of "+esc(sFull(it.s))} first, then reflect on it here.</div>${list}`;
+  else if(x&&UI.redit!==it.id) body=`<div class="note"><b>Submitted</b> \u00b7 ${fmt(x.at)}</div>${reflQA(x)}
+    ${x.fb?`<div class="note"><b>Feedback from ${esc(x.fbBy)} \u00b7 ${fmt(x.fbAt)}</b><div>${esc(x.fb)}</div></div>`:`<div class="muted" style="font-size:12.5px">Your trainer can read this and may leave feedback.</div>`}
+    <div><button class="link" data-act="redit" data-id="${it.id}">Edit my answers</button></div>`;
+  else{
+    const dr=(UI.rdraft||{})[it.id]||(x&&x.data&&x.data.a)||[], w=dr.reduce((n,a)=>n+wcount(a),0);
+    body=`<div class="stack rform" style="gap:12px">${qs.map((q,i)=>`<div class="stack" style="gap:6px"><label class="rql" for="rq${i}">${i+1}. ${esc(q)}</label><textarea class="rq" id="rq${i}" data-id="${it.id}" data-i="${i}" rows="4">${esc(dr[i]||"")}</textarea></div>`).join("")}
+     <div class="row"><button class="btn btn-y" data-act="rsubmit" data-id="${it.id}">${x?"Save changes":"Submit reflection"}</button>${x?`<button class="link" data-act="rcancel">Cancel</button>`:""}<span class="sp muted num rqw ${MIN&&w>=MIN?"ok":""}" id="rqw" data-min="${MIN}" aria-live="polite">${MIN?w+" / "+MIN+" words":opt?"Optional \u00b7 "+w+" words":w+" words"}</span></div></div>`;
+  }
+  return `<section class="card stack">${pv?previewHead(it):itemHead(u,it)}${opt&&!pv&&!x?`<div class="note">Optional: take a few minutes to think it through. It doesn't hold up your next step.</div>`:""}${waived?`<div class="note">You finished this session before session reflections started, so this one is optional. You're welcome to write it anyway.</div>`:""}${body}</section>`;
+}
+document.addEventListener("input",e=>{const t=e.target;if(!t||!t.classList||!t.classList.contains("rq"))return;
+  const id=t.dataset.id,box=((UI.rdraft??={})[id]??=[]);box[+t.dataset.i]=t.value;
+  const w=[...document.querySelectorAll(".rq")].reduce((n,x)=>n+wcount(x.value),0),c=document.getElementById("rqw");if(c){const m=+c.dataset.min||0;c.textContent=m?w+" / "+m+" words":(c.textContent.startsWith("Optional")?"Optional \u00b7 ":"")+w+" words";c.classList.toggle("ok",!!m&&w>=m)}});
+/* Task review status (trainer: Approve or Ask for a revision). */
+const TSC=x=>x.status==="Approved"?"c-done":x.status==="Needs revision"?"c-bad":"c-wait";
+const TSL=x=>x.status==="Approved"?"Approved":x.status==="Needs revision"?"Revision requested":x.status==="Resubmitted"?"Resubmitted":"Submitted";
+/* Task step (made in the slide editor): instructions, links to use, and a link to the participant's work. */
+const TSTEP=C0.taskItems||{};
+const linkKind=u=>/docs\.google\.com\/spreadsheets/.test(u)?"SHEET":/docs\.google\.com\/document/.test(u)?"DOC":/docs\.google\.com\/presentation/.test(u)?"SLIDES":/forms\.gle|docs\.google\.com\/forms/.test(u)?"FORM":/youtu|vimeo|\/video/.test(u)?"VIDEO":/drive\.google\.com/.test(u)?"DRIVE":"LINK";
+function taskStepView(u,it){
+  const pv=u==="PV", T=TSTEP[it.id]||{steps:[],links:[]}, sub=pv?null:taskSub(u,it.id), edit=UI.taskEdit===it.id;
+  const res=T.links.length?`<section class="card stack"><h2>Use these for your task</h2><div class="tres">${T.links.map(x=>`<a class="tlink" href="${esc(x.u)}" target="_blank" rel="noopener"><span class="tkind">${linkKind(x.u)}</span><span class="tlab">${esc(x.label)}</span><span aria-hidden="true">\u2197</span></a>`).join("")}</div></section>`:"";
+  const steps=T.steps.length?`<ul class="prompts">${T.steps.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:"";
+  const share=`<div class="note sharehint"><b>Before you submit:</b> open your file, click <b>Share</b>, and under <b>General access</b> choose <b>Anyone with the link</b> \u00b7 <b>Viewer</b>. Otherwise your trainer can't open it.</div>`;
+  let act;
+  if(pv) act=`<div class="note">Participants paste a link to their work here, with this reminder:</div>${share}<p class="muted" style="margin:0;font-size:12.5px">It counts as done when submitted. Review it on the participant's page in Users: Approve or Ask for a revision. Edit the instructions and links in the slide editor.</p>`;
+  else if(blockers(u,it).length) act=`<div class="note">\ud83d\udd12 Finish the earlier items first.</div>`;
+  else if(sub&&!edit) act=`<div class="note"><b>${esc(TSL(sub))}</b> \u00b7 ${fmt(sub.at)}${sub.link?` \u00b7 <a href="${esc(sub.link)}" target="_blank" rel="noopener">Open your work \u2197</a>`:""}
+    ${sub.fb?`<div class="note" style="margin-top:8px;background:var(--surface)"><b>Feedback from ${esc(sub.fbBy||"your trainer")}${sub.fbAt?" \u00b7 "+fmt(sub.fbAt):""}</b><div>${esc(sub.fb)}</div></div>`:""}
+    ${sub.status==="Approved"?`<div class="muted" style="margin-top:6px;font-size:12.5px">Approved by your trainer. Nothing more to do.</div>`:`<div style="margin-top:6px"><button class="link" data-act="taskedit" data-id="${it.id}">${sub.status==="Needs revision"?"Update your submission":"Edit submission"}</button></div>`}</div>`;
+  else act=`<div class="stack" style="gap:8px"><label class="eyebrow" for="ts-link">Link to your work</label><input class="inp" id="ts-link" type="url" inputmode="url" placeholder="https://docs.google.com/..." value="${esc(sub?.link||"")}">${share}
+    <div class="row"><button class="btn btn-y" data-act="tssubmit" data-id="${it.id}">${sub?"Update submission":"Submit"}</button>${edit?`<button class="link" data-act="taskcancel">Cancel</button>`:""}</div></div>`;
+  const st=pv?"":sub?`<span class="chip sp ${TSC(sub)}">${TSL(sub)}</span>`:`<span class="chip sp">${blockers(u,it).length?"Locked":"Not submitted"}</span>`;
+  return `<section class="card stack">${pv?previewHead(it):itemHead(u,it)}</section>${res}<section class="card stack"><div class="row"><h2>${esc(it.title)}</h2>${st}</div>${steps}<div class="muted" style="font-size:12.5px">Required</div>${act}</section>`;
+}
+function stepTasksCard(u){
+  const its=ownItems(u).filter(i=>i.type==="task");if(!its.length)return "";
+  return `<section class="card stack"><h2>Tasks</h2>${its.map(it=>{if(hiKind(it))return hiStaffRow(u,it);const x=taskSub(u,it.id),t={id:it.id};
+    return `<div class="titem">${itIcon(null,!!x,"task")}<div style="min-width:0"><b style="font-weight:600">${esc(it.title)}</b><div class="muted" style="font-size:12px">${esc(sFull(it.s))}${x?" \u00b7 submitted "+fmt(x.at):""}</div></div>${x?`<span class="row" style="gap:6px;justify-content:flex-end"><span class="chip ${TSC(x)}">${x.status==="Approved"?"Approved":x.status==="Needs revision"?"Revision requested":"To review"}</span>${x.link?`<a class="btn btn-g" style="padding:6px 12px" href="${esc(x.link)}" target="_blank" rel="noopener">Open \u2197</a>`:""}${x.status!=="Approved"&&UI.trev!==t.id?`<button class="btn btn-n" style="padding:6px 12px" data-act="trevopen" data-id="${t.id}">Review</button>`:""}</span>`:`<span class="chip">Not submitted</span>`}${x&&x.fb&&UI.trev!==t.id?`<div class="mform"><div class="note"><b>Your feedback${x.fbBy?" \u00b7 "+esc(x.fbBy):""}${x.fbAt?" \u00b7 "+fmt(x.fbAt):""}</b><div>${esc(x.fb)}</div></div></div>`:""}${x&&UI.trev===t.id?`<div class="mform"><label class="eyebrow" for="trv">Feedback for ${esc(UBY[u].name.split(" ")[0])}</label><textarea id="trv" rows="3" placeholder="What works, and what to change if you ask for a revision">${esc(x.fb||"")}</textarea><label class="eyebrow" for="trs">Score (0\u2013100, optional)</label><input class="inp num" id="trs" inputmode="numeric" maxlength="3" style="max-width:220px" placeholder="Empty = 100 when approved" value="${x.score??""}"><div class="row"><button class="btn btn-y" data-act="treview" data-id="${t.id}" data-v="Approved">Approve</button><button class="btn btn-g" data-act="treview" data-id="${t.id}" data-v="Needs revision">Ask for a revision</button><button class="link" data-act="trevcancel">Cancel</button></div></div>`:""}</div>`}).join("")}</section>`;
+}
+function gmailErr(v){
+  v=v.trim().toLowerCase();
+  if(!v) return "Enter your Sparks Gmail address.";
+  if(!v.endsWith("@gmail.com")) return "Use a Gmail address that ends in @gmail.com.";
+  const local=v.slice(0,-10);
+  if(!/^[a-z0-9.]+$/.test(local)) return "A Gmail username can only use letters, numbers and periods.";
+  if(local.replace(/\./g,"").length<6||local.length>30) return "A Gmail username is 6 to 30 characters long.";
+  if(local.startsWith(".")||local.endsWith(".")||local.includes("..")) return "Check the periods in your username: no period at the start, at the end, or twice in a row.";
+  return "";
+}
+const ccqRaw=(it,i)=>(CCQ[it.id]||{})[(partsOf(it)[i]||{}).n];
+/* Teaching Assistants see the TA version of a check when one exists; everyone else sees the teacher version. */
+const ccqFor=(it,i)=>{const q=ccqRaw(it,i);return q&&q.ta&&UI.role==="teacher"&&UBY[UI.uid]?.type==="ta"?{...q,...q.ta,ta:null,isTA:true}:q};
+function askBox(u,it,part,last){
+  const mine=(DB.questions[u]||[]).filter(q=>q.item===it.id), here=mine.filter(q=>q.slide===part.n);
+  const where=cOf(it)==="psr"?"your presale simulation":cOf(it)==="stm"?"your next check-in with your Teacher Leader or L&D":"the next Readiness Discussion";
+  const form=`<div class="stack" style="gap:8px"><textarea id="askq" rows="2" placeholder="${last?"Anything you\u2019d like to clarify from this module?":"What would you like to clarify about this slide?"}">${esc(UI.askDraft||"")}</textarea><div class="row"><button class="btn btn-n" data-act="ask" style="padding:8px 14px">Send question</button><span class="muted" style="font-size:12.5px">Optional. Your trainer will go over questions in ${where}.</span></div></div>`;
+  if(last) return `<div class="ccq stack" style="gap:10px"><div class="eyebrow">Before you finish \u00b7 your questions</div>${mine.length?`<p class="muted" style="margin:0;font-size:13px">You asked ${mine.length} question${mine.length>1?"s":""} in this module. They'll be discussed in ${where}.</p>${qList(mine,false)}`:`<p class="muted" style="margin:0;font-size:13px">Any questions about this module? Add them here and your trainer will go over them in ${where}.</p>`}${form}</div>`;
+  return `<details class="askq" ${UI.askOpen?"open":""}><summary>Have a question about this slide?${here.length?` <span class="chip c-progress">${here.length} asked</span>`:""}</summary><div class="stack" style="gap:10px;margin-top:10px">${here.length?qList(here,false):""}${form}</div></details>`;
+}
+function questionsCard(u){
+  const mine=DB.questions[u]||[];
+  return `<section class="card stack"><h2>My questions</h2>${mine.length?`<p class="muted" style="margin:0">${isST(u)?"Your Teacher Leader or L&D goes over your Senior Teacher Mastery questions at your next check-in.":`Your trainer goes over onboarding questions in the Readiness Discussion at the end of Session 2 or Session 4, and presale questions in your presale simulation.`}</p>${qList(mine,false)}`:`<p class="muted" style="margin:0">You haven't asked any questions yet. On any module slide, open "Have a question about this slide?" to send one to your trainer.</p>`}</section>`;
+}
+function previewHead(it){
+  return `<button class="backpill" data-act="back"><span aria-hidden="true">\u2190</span> Back to ${COURSE[cOf(it)]}</button>
+  <div class="row" style="margin-top:8px"><div style="min-width:0"><div class="eyebrow">${sLab(it.s)} \u00b7 ${it.code} \u00b7 ${KN(it)} \u00b7 ${durTxt(it)}</div><h2 style="margin-top:4px">${esc(it.title)}</h2></div><span class="chip c-wait sp">Trainer preview</span></div>
+  <p class="muted" style="margin:6px 0 0;max-width:62ch">${esc(it.desc)}</p>`;
+}
+function previewCheck(q,i){
+  if(!q) return "";
+  const box=(title,body)=>`<div class="ccq stack" style="gap:8px"><div class="eyebrow">Participants see after this slide \u00b7 ${title}</div>${body}</div>`;
+  if(q.type==="gmail") return box("Sparks Gmail form","<div>Participants enter their Sparks Gmail twice. Only valid @gmail.com addresses are accepted, and it becomes their sign-in email.</div>");
+  if(q.type==="spot") return box("Open question",`<b>${esc(q.q)}</b><div class="muted" style="font-size:13px">${esc(q.text)} Minimum ${q.min} answers. Saved as a reflection you can read and reply to.</div><div><div class="eyebrow" style="margin-bottom:4px">Shown after they submit: some things to look for</div><ul class="prompts">${q.look.map(t=>`<li>${esc(t)}</li>`).join("")}</ul></div>`);
+  if(q.type==="traits") return box("Self-reflection",`<div>Pick a dominant trait and one to strengthen from: ${q.traits.join(", ")}, plus an optional plan. Saved as a reflection you can read and reply to.</div>`);
+  if(q.type==="confirm") return box("Action step",`<b>${esc(q.title)}</b><div class="muted" style="font-size:13px">${esc(q.text)}</div><div class="row">${q.links.map(x=>`<a class="btn btn-g" href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.label)} \u2197</a>`).join("")}</div><div style="font-size:13px">Tickbox: \u201c${esc(q.check)}\u201d \u00b7 must open ${[].concat(q.needOpen??0).length>1?"each link":"the link"} first</div>`);
+  const taBox=q.ta?`<div class="ccq stack" style="gap:8px"><div class="eyebrow">Teaching Assistants see instead</div><b>${esc(q.ta.q)}</b><div class="stack" style="gap:6px">${q.ta.o.map((o,j)=>`<div class="opt" style="${j===q.ta.a?"border-color:var(--ok);background:var(--ok-bg)":""}"><span>${j===q.ta.a?"\u2713 ":""}${esc(o)}</span></div>`).join("")}</div><div class="muted" style="font-size:12.5px">${esc(q.ta.why)}</div></div>`:"";
+  return box(q.ta?"Quick check \u00b7 Teachers":"Quick check",`<b>${esc(q.q)}</b><div class="stack" style="gap:6px">${q.o.map((o,j)=>`<div class="opt" style="${j===q.a?"border-color:var(--ok);background:var(--ok-bg)":""}"><span>${j===q.a?"\u2713 ":""}${esc(o)}${q.fb&&q.fb[j]?`<span class="muted" style="display:block;font-size:12px;margin-top:2px">If chosen: ${esc(q.fb[j])}</span>`:""}</span></div>`).join("")}</div><div class="muted" style="font-size:12.5px">${esc(q.why)}</div>`)+taBox;
+}
+function quizPreview(it){
+  const qs=questions(it.id), rule={none:"One attempt, no pass mark.",until_pass:`Pass mark ${pmLab(it)}. Retake only while the latest score is below it.`,unlimited:`Pass mark ${pmLab(it)}. Unlimited retakes.`}[it.retake];
+  return `<section class="card stack">${previewHead(it)}<div class="note">${rule} ${qs.length} questions.${qs[0].ph?" These are placeholders until the real questions are added.":""}</div>
+   ${qs.map((q,k)=>`<div class="q"><b><span class="muted num">${k+1}.</span> ${esc(q.text)}</b><div class="stack" style="gap:6px">${q.opts.map((o,j)=>`<div class="opt" style="${j===q.ans?"border-color:var(--ok);background:var(--ok-bg)":""}"><span>${"ABCD"[j]}. ${esc(o)}${j===q.ans?" \u2713":""}</span></div>`).join("")}</div></div>`).join("")}</section>`;
+}
+function contentView(embed){
+  if(UI.open){const it=BY[UI.open];
+    if(it.type==="module") return moduleView("PV",it);
+    if(it.type==="reflection") return reflectView("PV",it);
+    if(it.type==="task") return taskStepView("PV",it);
+    if(it.retake) return quizPreview(it);
+    return meetView("PV",it);}
+  const info=it=>it.type==="module"?`${partsOf(it).length} slides \u00b7 ${partsOf(it)[0].ph?"content needed":partsOf(it).every(x=>x.src)?"slides + audio":partsOf(it).some(x=>x.src)?"audio on some slides":partsOf(it).some(x=>x.h)?"built-in slides \u00b7 audio to record":"slides, audio coming"} \u00b7 ${Object.keys(CCQ[it.id]||{}).length} checks`:it.retake?`${questions(it.id).length} questions${questions(it.id)[0].ph?" (placeholder)":""}`:it.type==="sim"?`${SIM.checks.length}-point checklist`:it.meet?"Google Meet":"";
+  const ACCESS={onb:"Everyone takes this first: new teachers, senior teachers, international teachers and teaching assistants.",psr:"Roster: Presale Teacher = Yes. Opens after Academic Onboarding.",stm:"Roster: Teacher Type = Senior Teacher. Opens after Academic Onboarding."};
+  const secs=c=>cItems(c).reduce((a,i)=>a+itSecs(i),0), hm=s=>{const m=Math.floor(s/60);return m>=60?`${Math.floor(m/60)} h${m%60?" "+m%60+" min":""}`:m+" min"};
+  if(!UI.cc){
+    const card=c=>{const I=COURSE_INFO[c],ci=cItems(c),mods=ci.filter(i=>i.type==="module"),tests=ci.filter(i=>i.retake),live=ci.filter(i=>i.rule==="trainer_marked"||i.rule==="self_confirmed");
+      const ready=mods.filter(m=>{const L=partsOf(m);return !L[0].ph&&L.every(x=>x.src)}).length, todo=mods.filter(m=>partsOf(m)[0].ph).length;
+      return `<article class="ccard"><button class="cbanner ${I.cls}" data-act="ccourse" data-v="${c}" aria-label="Open ${COURSE[c]} content"><span class="ctag">${I.tag}</span><span class="ctitle">${COURSE[c]}</span><span class="csub num">${cSess(c).length} sessions \u00b7 ${ci.length} items \u00b7 ${hm(secs(c))}</span><span class="cwho">${esc(ACCESS[c])}</span></button>
+       <div class="cbody"><div class="stack" style="gap:2px">${statLine("Modules",mods.length)}${statLine("Tests and quizzes",tests.length)}${statLine("Live sessions, discussions, simulations",live.length)}${statLine("Modules with full audio",ready+" / "+mods.length,ready<mods.length?"t-wait":"")}${todo?statLine("Modules still needing content",todo,"t-bad"):""}</div></div>
+       <div class="cfoot"><span class="muted" style="font-size:12.5px">Everything unlocked</span><button class="btn btn-n sp" data-act="ccourse" data-v="${c}">View content \u2192</button></div></article>`};
+    return `<section class="stack" style="gap:6px"><div class="eyebrow">Trainer \u00b7 Course content</div><h1 style="font-size:26px;font-weight:800">Course content</h1><p class="muted" style="margin:0">Pick a course to check its sessions, modules, tests and live sessions. Everything is unlocked here and nothing you do is recorded.</p></section>
+    <div class="cgrid">${Object.keys(COURSE).map(card).join("")}</div>`;
+  }
+  const c=UI.cc, ci=cItems(c);
+  return (embed?`<p class="muted" style="margin:0">Trainer preview: everything is unlocked and nothing you do is recorded. Open any item to check it.</p>`:`<nav class="crumb"><button class="backpill" data-act="chome"><span aria-hidden="true">\u2190</span> Course content</button><span class="muted">/</span><b>${COURSE[c]}</b></nav>
+  <section class="stack" style="gap:6px"><div class="eyebrow">${COURSE_INFO[c].tag} \u00b7 Trainer preview</div><h1 style="font-size:26px;font-weight:800">${COURSE[c]}</h1><p class="muted" style="margin:0">${cSess(c).length} sessions \u00b7 ${ci.length} items \u00b7 ${hm(secs(c))}. ${esc(ACCESS[c])} Everything is unlocked here and nothing you do is recorded.</p></section>`)+`
+  ${cSess(c).map(S=>{const its=ITEMS.filter(i=>i.s===S.n);return `<section class="card"><div class="eyebrow">Session ${sNo(S.n)} \u00b7 ${sessDur(S.n)}</div><h2 style="margin-top:4px">${esc(S.title)}</h2>${S.goal?`<p class="muted" style="margin:6px 0 0;max-width:70ch">${esc(S.goal)}</p>`:""}
+   <div class="items">${its.map(it=>`<button class="item" data-act="open" data-id="${it.id}">${itIcon(it,false)}<span style="min-width:0"><b>${esc(it.title)}</b><small>${KN(it)} \u00b7 ${durTxt(it)} \u00b7 ${esc(info(it))}</small></span><span class="chip">Preview</span></button>`).join("")}</div></section>`}).join("")}`;
+}
+/* built-in slide for modules without slide images */
+function pslide(part,i,N){
+  let body="";
+  if(part.q) body+=`<blockquote class="ps-q">${esc(part.q)}${part.qi?`<span>${esc(part.qi)}</span>`:""}</blockquote>`;
+  if(part.cols) body+=`<div class="ps-cols">${part.cols.map(c=>`<div class="ps-col"><b>${esc(c[0])}</b><ul>${c[1].map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`).join("")}</div>`;
+  if(part.tbl) body+=`<div class="ps-tbl"><table>${part.tbl.h?`<thead><tr>${part.tbl.h.map(x=>`<th>${esc(x)}</th>`).join("")}</tr></thead>`:""}<tbody>${part.tbl.r.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+  if(part.b){const t=part.ol?"ol":"ul";body+=`<${t} class="ps-b">${part.b.map(x=>`<li>${esc(x)}</li>`).join("")}</${t}>`}
+  if(part.f) body+=`<div class="ps-f">${esc(part.f)}</div>`;
+  return `<div class="pslide" role="img" aria-label="Slide ${i+1}: ${esc(part.h)}"><div class="ps-top"><span>${esc(part.k||"")}</span><span class="ps-n num">${i+1} / ${N}</span></div><h3>${esc(part.h)}</h3>${body}</div>`;
+}
+const audioName=(it,j)=>`audio/${it.id.toLowerCase()}-${String(j+1).padStart(2,"0")}.mp3`;
+function scriptText(it){const L=partsOf(it);return it.title+"\n\n"+L.map((x,j)=>`[Slide ${j+1} of ${L.length}] ${x.on}\nAudio file: ${x.src||audioName(it,j)}\n\n${x.narr||"(no narration yet)"}`).join("\n\n---\n\n")}
+function scriptBox(it){return `<details class="askq"><summary>Full audio script for this module</summary><div class="stack" style="gap:8px;margin-top:10px"><p class="muted" style="margin:0;font-size:12.5px">One narration per slide. Record each as its own MP3 with the file name shown so it can be linked to its slide.</p><textarea id="scripttxt" rows="10" readonly>${esc(scriptText(it))}</textarea><div class="row"><button class="btn btn-g" data-act="copyscript">Copy script</button></div></div></details>`}
+function taskCard(u,t){
+  const pv=u==="PV", sub=pv?null:taskSub(u,t.id), due=pv?null:taskDue(u), late=!pv&&!sub&&Date.now()>due, edit=UI.taskEdit===t.id;
+  const head=`<div class="row" style="align-items:flex-start"><div><div class="eyebrow">Onboarding task ${t.n} of ${TASKS.length}</div><h2 style="margin-top:4px">${esc(t.title)}</h2><p class="muted" style="margin:2px 0 0;font-size:13px">Focus: ${esc(t.focus)}</p></div>
+    <span class="chip sp ${sub?TSC(sub):late?"c-bad":"c-wait"}">${pv?"Participants submit here":sub?TSL(sub):late?"Overdue":"To submit"}</span></div>`;
+  const body=`<ul class="prompts">${t.steps.map(x=>`<li>${esc(x)}</li>`).join("")}</ul><div class="row">${t.links.map(x=>`<a class="btn btn-g" href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.label)} \u2197</a>`).join("")}</div>
+    ${pv?`<div class="muted" style="font-size:12.5px">${t.kind==="link"?"Participants paste a working Google Docs or Drive link (their own copy, not the template).":""} Due the Sunday of their batch week. It doesn't block the next module, but Academic Onboarding isn't complete until it's submitted.</div>`
+     :`<div class="muted" style="font-size:12.5px">Due <b>${fmtDay(due)}</b> (Sunday of your batch week). You can carry on with the next module, but Academic Onboarding isn't complete until all ${TASKS.length} tasks are in.</div>`}`;
+  let form="";
+  if(!pv&&(!sub||edit)) form=t.kind==="link"
+    ?`<form class="stack" style="gap:8px" data-task="${t.id}" id="tf-${t.id}"><label class="eyebrow" for="tl-${t.id}">${t.id==="T2"?"Link to your write-up":"Link to your completed copy"}</label><input class="inp" id="tl-${t.id}" type="url" placeholder="https://docs.google.com/document/d/..." value="${esc(sub?.link||"")}"><p class="muted" style="margin:0;font-size:12px">Set sharing to \u201cAnyone at Seven Retail with the link can comment\u201d so your trainer can open it.</p><div class="row"><button class="btn btn-n" type="submit">${sub?"Update submission":"Submit task"}</button>${edit?`<button class="link" type="button" data-act="taskcancel">Cancel</button>`:""}</div></form>`
+    :`<form class="stack" style="gap:8px" data-task="${t.id}" id="tf-${t.id}"><label class="eyebrow" for="tc-${t.id}">Colleague you discussed with</label><input class="inp" id="tc-${t.id}" placeholder="Name" value="${esc(sub?.colleague||"")}"><label class="eyebrow" for="tn-${t.id}">Key decisions or notes (optional)</label><textarea id="tn-${t.id}" rows="3" placeholder="e.g. Scenario 3: separate the student calmly, report to TL/SA, don't promise secrecy">${esc(sub?.note||"")}</textarea><label class="opt"><input type="checkbox" id="tk-${t.id}" ${sub?"checked":""}><span>We completed the \u201cWhat Would You Do?\u201d group discussion and I can justify my decisions.</span></label><div class="row"><button class="btn btn-n" type="submit">${sub?"Update submission":"Submit task"}</button>${edit?`<button class="link" type="button" data-act="taskcancel">Cancel</button>`:""}</div></form>`;
+  const done=sub&&!edit?`<div class="note"><b>Submitted</b> \u00b7 ${fmt(sub.at)}${sub.link?` \u00b7 <a href="${esc(sub.link)}" target="_blank" rel="noopener">Open your document \u2197</a>`:""}${sub.colleague?` \u00b7 with ${esc(sub.colleague)}`:""}${sub.note?`<div style="margin-top:4px">${esc(sub.note)}</div>`:""}${sub.fb?`<div class="note" style="margin-top:8px;background:var(--surface)"><b>Feedback from ${esc(sub.fbBy||"your trainer")}${sub.fbAt?" \u00b7 "+fmt(sub.fbAt):""}</b><div>${esc(sub.fb)}</div></div>`:""}${sub.status==="Approved"?`<div class="muted" style="margin-top:6px;font-size:12.5px">Approved by your trainer. Nothing more to do.</div>`:`<div style="margin-top:6px"><button class="link" data-act="taskedit" data-id="${t.id}">${sub.status==="Needs revision"?"Update your submission":"Edit submission"}</button></div>`}</div>`:"";
+  return `<section class="card stack" id="task-${t.id}">${head}${body}${done}${form}</section>`;
+}
+function tasksView(u){
+  const n=TASKS.filter(t=>taskSub(u,t.id)).length;
+  return `<section class="card stack"><h2>Onboarding tasks</h2><p class="muted" style="margin:0;font-size:13px">Each task opens when you finish its module and counts ${TASK_W}% of that session's progress.</p><p class="muted" style="margin:0">${n} of ${TASKS.length} submitted \u00b7 due ${fmtDay(taskDue(u))}. Each task appears at the end of its module, and you can submit or update it here any time.</p></section>`+TASKS.map(t=>taskOpen(u,t)?taskCard(u,t):`<section class="card stack" id="task-${t.id}" style="opacity:.7"><div class="row"><div><div class="eyebrow">Onboarding task ${t.n} of ${TASKS.length}</div><h2 style="margin-top:4px">${esc(t.title)}</h2></div><span class="chip sp">\ud83d\udd12 Locked</span></div><p class="muted" style="margin:0">Opens when you finish ${esc(short(BY[t.after]))}.</p></section>`).join("");
+}
+function moduleView(u,it){
+  const pv=u==="PV";
+  const p=P(u,it.id), L=partsOf(it), N=L.length; if(pv&&!p.done){p.done=1;p.heard=N} p.heard??=0; p.part??=0;
+  const i=Math.min(p.part,N-1), part=L[i], done=!!p.done, frontier=i===p.heard&&!done;
+  const pending=frontier&&p.ended&&ccqFor(it,i);
+  const lk=part.links||[];
+  const stage=part.img?`<div class="slidewrap"><img class="slideimg" ${mimg(part.img)} alt="Slide ${i+1}: ${esc(part.on)}">${lk.map(x=>`<a class="hot" href="${esc(x.u)}" target="_blank" rel="noopener" style="left:${x.l}%;top:${x.t}%;width:${x.w}%;height:${x.h}%" title="${esc(x.label)}" aria-label="${esc(x.label)}"></a>`).join("")}</div>${lk.length?`<div class="linkrow"><span class="eyebrow">Links on this slide</span>${[...new Map(lk.map(x=>[x.u,x])).values()].map(x=>`<a class="lchip" href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.label)} \u2197</a>`).join("")}</div>`:""}`
+   :part.h?pslide(part,i,N)+(lk.length?`<div class="linkrow"><span class="eyebrow">Links on this slide</span>${lk.map(x=>`<a class="lchip" href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.label)} \u2197</a>`).join("")}</div>`:""):`<div class="stage"><div class="stack" style="gap:6px;max-width:46ch"><span class="eyebrow" style="color:var(--yellow)">Slide ${i+1} of ${N}</span><b style="font-size:clamp(17px,2.6vw,24px);line-height:1.3">${esc(part.on)}</b><small style="color:var(--on-navy-muted)">${part.ph?"Slides and audio for this module haven't been added yet.":"The slide image appears here once the deck is added."}</small></div></div>`;
+  const strip=L.map((x,j)=>{const h=j<p.heard||done,ok=j<=p.heard||done;return `<button class="pt ${h?"h":""} ${j===i?"cur":""}" data-act="part" data-v="${j}" ${ok?"":"disabled"} aria-label="Slide ${j+1}${h?", complete":ok?"":", locked"}">${h&&j!==i?"\u2713":j+1}</button>`}).join("");
+  const cleared=i<p.heard||done, last=i===N-1;
+  let nav;
+  if(last&&!done) nav=`<button class="btn btn-y sp ${cleared?"ready":""}" data-act="finish" ${cleared?"":"disabled"}>Complete module \u2713</button>`;
+  else nav=`<button class="btn btn-y sp ${cleared&&frontierJust(it,i)?"ready":""}" id="nextslide" data-act="next" ${cleared&&!last?"":"disabled"}>Next slide \u2192</button>`;
+  const q=pending, fb=UI.ccqFb&&UI.ccqFb.key===it.id+":"+i?UI.ccqFb:null;
+  const gm=DB.gmail[u];
+  const gk=it.id+":"+i, need=q&&q.type==="confirm"?[].concat(q.needOpen??0):[], got=(UI.gateOpen||{})[gk]||[], opened=need.every(x=>got.includes(x));
+  const cfDone=!q&&ccqFor(it,i)?.type==="confirm"&&(i<p.heard||done);
+  const tr8=(DB.traits||{})[u], trDone=!q&&ccqFor(it,i)?.type==="traits"&&tr8;
+  const spk=it.id+":"+i, sp=((DB.spot||{})[u]||{})[spk], spQ=ccqFor(it,i), spDone=!q&&spQ?.type==="spot"&&sp;
+  const spLook=x=>`<div><div class="eyebrow" style="margin-bottom:4px">Some things to look for</div><ul class="prompts">${x.look.map(t=>`<li>${esc(t)}</li>`).join("")}</ul><div class="muted" style="font-size:12.5px;margin-top:6px">Your trainer goes over the full picture with you in the Google Meet session.</div></div>`;
+  const ccqCard=q&&q.type==="spot"?`<form class="ccq stack" id="spform" style="gap:10px"><div class="eyebrow">Your turn \u00b7 open question</div><b style="font-size:15px">${esc(q.q)}</b>
+     <p class="muted" style="margin:0;font-size:13px">${esc(q.text)}</p>
+     <label class="eyebrow" for="sptxt">What you spotted (one per line)</label><textarea id="sptxt" rows="6" placeholder="1. ...&#10;2. ...&#10;3. ...">${esc(UI.spDraft||"")}</textarea>
+     <div class="row"><button class="btn btn-n" type="submit">Submit my answers</button><span class="muted" id="spcount" style="font-size:12.5px">Write at least ${q.min}. More is better.</span></div></form>`
+   :spDone?`<div class="ccq stack" style="gap:10px"><div><div class="eyebrow" style="margin-bottom:4px">You spotted ${sp.items.length}</div><ol class="prompts">${sp.items.map(t=>`<li>${esc(t)}</li>`).join("")}</ol></div>${spLook(spQ)}</div>`
+   :q&&q.type==="traits"?`<form class="ccq stack" id="trform" style="gap:12px"><div class="eyebrow">Self-reflection</div>
+     <fieldset class="stack" style="gap:8px;border:0;margin:0;padding:0"><legend style="font-weight:600;padding:0;margin-bottom:6px">What\u2019s your dominant trait right now?</legend><div class="radios">${q.traits.map((x,j)=>`<label><input type="radio" name="tdom" id="tdom${j}" value="${x}"> ${x}</label>`).join("")}</div></fieldset>
+     <fieldset class="stack" style="gap:8px;border:0;margin:0;padding:0"><legend style="font-weight:600;padding:0;margin-bottom:6px">Which one do you want to strengthen?</legend><div class="radios">${q.traits.map((x,j)=>`<label><input type="radio" name="tstr" id="tstr${j}" value="${x}"> ${x}</label>`).join("")}</div></fieldset>
+     <label class="eyebrow" for="tnote">How will you strengthen it? (optional)</label><textarea id="tnote" rows="2" placeholder="One thing you\u2019ll try in your next class"></textarea>
+     <div class="row"><button class="btn btn-n" type="submit">Save and continue</button><span class="muted" style="font-size:12.5px">Your trainer and mentor will see this.</span></div></form>`
+   :trDone?`<div class="ccq ok"><b>Your reflection:</b> dominant trait <b>${esc(tr8.dom)}</b>, want to strengthen <b>${esc(tr8.str)}</b>${tr8.note?`. ${esc(tr8.note)}`:""}</div>`
+   :q&&q.type==="confirm"?`<form class="ccq stack" id="cfform" style="gap:10px"><div class="eyebrow">Before you continue</div><b style="font-size:15px">${esc(q.title)}</b>
+     <p class="muted" style="margin:0;font-size:13px">${esc(q.text)}</p>
+     <div class="row">${q.links.map((x,j)=>`<a class="btn ${got.includes(j)?"btn-g":"btn-y"}" href="${esc(x.u)}" target="_blank" rel="noopener" data-gateopen="${j}">${got.includes(j)?"\u2713 ":""}${esc(x.label)} \u2197</a>`).join("")}</div>
+     <label class="opt" style="${opened?"":"opacity:.55"}"><input type="checkbox" id="cfchk" ${opened?"":"disabled"}><span>${esc(q.check)}</span></label>
+     <div class="row"><button class="btn btn-n" type="submit" id="cfbtn" ${opened?"":"disabled"}>Confirm and continue</button><span class="muted" id="cfhint" style="font-size:12.5px">${opened?"Tick the box once you're done.":need.length>1?"Open each link first.":"Open the link first."}</span></div></form>`
+   :cfDone?`<div class="ccq ok"><b>Done:</b> ${esc(ccqFor(it,i).check)}</div>`
+   :q&&q.type==="gmail"?`<form class="ccq stack" id="gmform" style="gap:10px" novalidate><div class="eyebrow">Before you continue</div><b style="font-size:15px">Submit your Sparks Gmail account</b>
+     <p class="muted" style="margin:0;font-size:13px">Use the Gmail account you set up for Sparks English. It also becomes your sign-in email for this LMS, and you'll stay signed in now.</p>
+     <label class="eyebrow" for="gm1">Gmail address</label><input class="inp" id="gm1" type="email" inputmode="email" autocomplete="email" placeholder="yourname@gmail.com" value="${esc(UI.gmDraft||"")}">
+     <label class="eyebrow" for="gm2">Type it again to confirm</label><input class="inp" id="gm2" type="email" inputmode="email" autocomplete="off" placeholder="yourname@gmail.com">
+     <div class="rv wrong" id="gmerr" ${UI.gmErr?"":"hidden"}>${esc(UI.gmErr||"")}</div>
+     <div class="row"><button class="btn btn-n" type="submit">Submit and continue</button><span class="muted" style="font-size:12.5px">Only @gmail.com addresses are accepted.</span></div></form>`
+   :(!q&&gm&&ccqFor(it,i)?.type==="gmail")?`<div class="ccq ok"><b>Sparks Gmail saved:</b> <span class="num">${esc(gm.email)}</span><div style="font-size:12.5px;margin-top:4px">This is now your sign-in email. Your password stays the same.</div></div>`
+   :q?`<div class="ccq stack" style="gap:10px"><div class="eyebrow">Quick check \u00b7 Slide ${i+1}</div><b style="font-size:15px">${esc(q.q)}</b>
+     <fieldset class="stack" style="gap:8px;border:0;margin:0;padding:0">${q.o.map((o,j)=>`<label class="opt"><input type="radio" name="ccq" id="ccq${j}" value="${j}"><span>${esc(o)}</span></label>`).join("")}</fieldset>
+     ${fb&&!fb.ok?`<div class="rv wrong">${q.fb&&q.fb[fb.sel]?esc(q.fb[fb.sel])+" Try again.":"Not quite. Replay the slide if you need to, then try again."}</div>`:""}
+     <div class="row"><button class="btn btn-n" data-act="ccqcheck">Check answer</button><span class="muted" style="font-size:12.5px">Answer correctly to unlock the next slide.</span></div></div>`
+   :(fb&&fb.ok?`<div class="ccq ok"><b>Correct.</b> ${esc(fb.why)}</div>`:"");
+  return `<section class="card stack">${pv?previewHead(it):itemHead(u,it)}
+  ${stage}
+  <div class="player${part.read?" read":""}">
+    <div class="row"><button class="pbtn" id="pbtn" data-act="play" aria-label="Play or pause">${playIco}</button>
+      <div style="min-width:0"><b>Slide ${i+1} of ${N}</b><div class="ptime num" id="ptime">00:00 / ${mmss(part.est)}</div></div>
+      <button class="btn sp" style="background:rgba(255,255,255,.12);color:var(--on-navy)" data-act="rew">\u21ba Back 10s</button></div>
+    <div class="track" id="track" data-act="seek" role="slider" aria-label="Position in this slide's audio">
+      <div class="heard" id="heard"></div><div class="pos" id="ppos"></div><div class="knob" id="knob"></div></div>
+    <div class="pmsg" id="pmsg"></div>
+    <div class="row"><button class="btn" style="background:rgba(255,255,255,.12);color:var(--on-navy)" data-act="prev" ${i===0?"disabled":""}>\u2190 Previous</button>${nav}</div>
+  </div>
+  ${pv?previewCheck(ccqFor(it,i),i):ccqCard}
+  <div class="stack" style="gap:8px"><div class="row"><span class="eyebrow">Slides</span><span class="muted num sp" style="font-size:12.5px">${pv?N+" slides":(done?N:p.heard)+" of "+N+" complete"}</span></div><div class="parts">${strip}</div></div>
+  ${pv?"":askBox(u,it,part,i===N-1)}
+  ${part.narr&&(!part.view||pv)?`<details ${part.src?"":"open"}><summary>${part.src?"Transcript for this slide":"Narration for this slide (audio coming soon)"}</summary><p class="muted" style="margin:8px 0 0;max-width:65ch">${esc(part.narr)}</p></details>`:""}
+  ${pv?scriptBox(it):""}
+  ${pv?TASKS.filter(t=>t.after===it.id).map(t=>`<div class="eyebrow" style="margin-top:6px">Shown after this module</div>`+taskCard("PV",t).replace('<section class="card stack"','<section class="stack" style="border:1px dashed var(--line);border-radius:14px;padding:16px"')).join(""):""}
+  ${it.slides&&i===N-1?`<a class="btn btn-g" href="${it.slides}" target="_blank" rel="noopener">Open the full deck in Google Slides \u2197</a>`:""}
+  ${pv?"":done?`<div class="note"><b>Module complete</b> \u00b7 ${fmt(p.done)}. You can replay any slide.</div><div class="row">${nextBtn(u,it)}</div>${TASKS.filter(t=>t.after===it.id).map(t=>"</section>"+taskCard(u,t).replace(/<\/section>$/,"")).join("")}`
+   :part.src||part.view?"":`<div class="note">Audio for this slide isn't recorded yet. Read the narration below; the next slide unlocks when the timer ends.</div>`}
+  </section>`;
+}
+const frontierJust=(it,i)=>UI.justCleared===it.id+":"+i;
+const playIco='<svg width="20" height="20" viewBox="0 0 24 24"><path fill="currentColor" d="M7 4v16l13-8z"/></svg>';
+const pauseIco='<svg width="20" height="20" viewBox="0 0 24 24"><path fill="currentColor" d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>';
+/* audio engine: one audio part per slide; the learner moves on manually */
+const AEL=new Audio(); AEL.preload="auto";
+const ENG={sim:null};
+function stopAudio(){if(!AEL.paused||ENG.sim){const c=ctx();if(c)SRV.progress(c.it.id)}AEL.pause();if(ENG.sim){clearInterval(ENG.sim);ENG.sim=null}}
+const playing=()=>!AEL.paused||!!ENG.sim;
+const previewing=()=>UI.role==="trainer"&&(UI.tTab==="content"||(UI.tTab==="courses"&&UI.ctab==="content"));
+function ctx(){const it=BY[UI.open];if(!it||it.type!=="module"||!(UI.role==="teacher"||previewing()))return null;const p=P(UI.uid,it.id),L=partsOf(it);p.heard??=0;p.part??=0;const i=Math.min(p.part,L.length-1);
+  const review=i<p.heard||!!p.done;return {it,p,L,i,part:L[i],review,free:review||(i===p.heard&&!!p.ended)}}
+const pdur=c=>(c.part.src&&isFinite(AEL.duration)&&AEL.duration>0)?AEL.duration:c.part.est;
+function loadPart(auto){const c=ctx();if(!c)return;stopAudio();const start=c.free?0:c.p.furthest;c.p.pos=start;UI.seekMsg="";
+  if(c.part.src){const u=MEDIA.url[c.part.src];
+    if(!u){AEL.removeAttribute("src");UI.seekMsg="Loading audio\u2026";paintPlayer();
+      mediaGet(c.part.src).then(()=>{const k=ctx();if(k&&k.part===c.part)loadPart(auto)}).catch(()=>{const k=ctx();if(k&&k.part===c.part){UI.seekMsg="This slide's audio couldn't load. Tap play to try again.";paintPlayer()}});return}
+    if(AEL.getAttribute("src")!==u)AEL.setAttribute("src",u);try{AEL.currentTime=start}catch(e){}}else AEL.removeAttribute("src");
+  if(auto||(c.part.view&&!c.free))ACT.play();paintPlayer();prefetch(c)}
+function tick(t){const c=ctx();if(!c)return;c.p.pos=t;if(!c.free)c.p.furthest=Math.max(c.p.furthest,t);paintPlayer()}
+function popLinks(){const els=document.querySelectorAll(".linkrow .lchip,.slidewrap .hot");if(!els.length)return;
+  els.forEach(e=>{e.classList.remove("pop");void e.offsetWidth;e.classList.add("pop")});setTimeout(()=>els.forEach(e=>e.classList.remove("pop")),2600)}
+function clearSlide(c){c.p.heard++;setTimeout(popLinks,60);c.p.furthest=0;c.p.ended=false;UI.justCleared=c.it.id+":"+c.i;log(UI.uid,"Completed slide "+(c.i+1),c.it.id);SRV.progress(c.it.id)}
+function partEnded(){const c=ctx();if(!c)return;stopAudio();c.p.pos=pdur(c);
+  if(!c.review&&!c.p.ended){c.p.ended=true;if(!ccqFor(c.it,c.i))clearSlide(c)}
+  render();paintPlayer()}
+AEL.addEventListener("timeupdate",()=>tick(AEL.currentTime));
+AEL.addEventListener("ended",partEnded);
+AEL.addEventListener("loadedmetadata",paintPlayer);
+AEL.addEventListener("play",paintPlayer);AEL.addEventListener("pause",paintPlayer);
+AEL.addEventListener("seeking",()=>{const c=ctx();if(!c||c.free)return;if(AEL.currentTime>c.p.furthest+0.75){AEL.currentTime=c.p.furthest;UI.seekMsg="You can't skip ahead. Keep listening, or go back to replay a part.";paintPlayer()}});
+AEL.addEventListener("error",()=>{if(AEL.getAttribute("src")){UI.seekMsg="This audio file couldn't be loaded.";paintPlayer()}});
+function paintPlayer(){
+  const c=ctx(), q=id=>document.getElementById(id); if(!c||!q("ptime")) return;
+  const d=pdur(c), pos=Math.min(c.p.pos||0,d), fur=c.free?d:Math.min(c.p.furthest,d);
+  q("ptime").textContent=mmss(pos)+" / "+mmss(d);
+  q("heard").style.width=fur/d*100+"%"; q("ppos").style.width=pos/d*100+"%"; q("knob").style.left=pos/d*100+"%";
+  q("pbtn").innerHTML=playing()?pauseIco:playIco;
+  const last=c.i===c.L.length-1;
+  let m;
+  if(UI.seekMsg) m=UI.seekMsg;
+  else if(previewing()) m=(c.part.read?"Reading slide: no audio; participants wait "+READ_SEC+" s before Next. ":"")+"Preview: every slide is unlocked. Use Previous, Next or the slide numbers to move around.";
+  else if(c.p.done) m="You've completed this module. Replay any slide freely.";
+  else if(c.i<c.p.heard) m=last?"Slide complete. Select Complete module to finish.":"Slide complete. Select Next slide when you're ready.";
+  else if(c.p.ended) m="Answer the quick check below to unlock the next slide.";
+  else if(c.part.read) m="Read this slide. Next unlocks in "+Math.max(0,Math.ceil(pdur(c)-(c.p.pos||0)))+" s.";
+  else if(c.part.view) m="Narration for this slide isn't added yet. Take a moment to read it; Next unlocks in "+Math.max(0,Math.ceil(pdur(c)-(c.p.pos||0)))+" s.";
+  else if(!playing()&&!(c.p.pos>0)) m="Press \u25b6 Play to listen to this slide. The next slide unlocks when the audio ends.";
+  else m="Listen to the end of this slide to unlock the next one. You can pause and rewind.";
+  q("pmsg").textContent=m;
+}
+function finishModule(){
+  const c=ctx(); stopAudio();
+  if(UI.uid==="PV"){c.p.done=Date.now();c.p.heard=c.L.length;toast("Preview: module complete.");render();return}
+  if(UI.finBusy)return;UI.finBusy=true;UI.finishing=c.it.id;delete SRV.dirty[c.it.id];const b=document.querySelector('[data-act="finish"]');if(b){b.disabled=true;b.textContent="Saving\u2026"}
+  SRV.call("progress",{item:c.it.id,started:c.p.started,heard:c.L.length,part:c.i,pos:0,furthest:0,done:true})
+   .then(r=>{c.p.done=r.done||Date.now();c.p.heard=c.L.length;(DB.log[UI.uid]??=[]).push({t:Date.now(),ev:"Finished module",id:c.it.id});toast("Module complete. The next item is unlocked.")})
+   .catch(e=>toast(e.message||"Couldn't save. Check your connection and try again."))
+   .finally(()=>{UI.finBusy=false;UI.finishing=null;render()});
+}
+function meetView(u,it){
+  if(it.type==="sim") return CPMODE&&cOf(it)==="psr"&&typeof demoView==="function"?demoView(u,it):simView(u,it);
+  const r=TR(u,it.id), prompts=PROMPTS[it.id], refl=(DB.reflections[u]||{})[it.id];
+  if(u==="PV"){const cs=CASES[it.id];
+    const p1=prompts?`<div><div class="eyebrow" style="margin-bottom:6px">${cs?"Part 1 \u00b7 Reflection on Session 1":"Discussion questions"}</div><ol class="prompts">${prompts.map(p=>`<li>${esc(p)}</li>`).join("")}</ol></div>`:"";
+    const p2=discBlock(it.id)+(cs?`<div class="stack" style="gap:12px"><div class="eyebrow">${prompts||DISC[it.id]?"Part 2 \u00b7 ":""}${esc(CASE_LAB[it.id]||"Case studies")}</div>${cs.map((x,k)=>`<details class="case" ${k===0?"open":""}><summary><b>Scenario ${k+1}: ${esc(x.who)}</b></summary><div class="stack" style="gap:10px;margin-top:10px">${x.img?`<img class="slideimg" ${mimg(x.img)} alt="Scenario ${k+1}">`:""}<p style="margin:0;max-width:65ch">${esc(x.text)}</p><ol class="prompts">${x.qs.map(q=>`<li>${esc(q)}</li>`).join("")}</ol>${x.key?`<div class="note"><b>Answer key (trainer only)</b><div style="margin-top:4px">${esc(x.key)}</div></div>`:""}</div></details>`).join("")}</div>`:"");
+    const how=it.rule==="self_confirmed"?"Participants join the Meet and click \u201cI have joined\u201d to unlock the next item. Check them against the Meet afterwards from Mark attendance; your attendance record never re-locks anything.":"Mark the whole batch from Mark attendance, or one person on their page. Attendance is a record only and never locks the LMS; you can edit it any time.";
+    return `<section class="card stack">${previewHead(it)}<div class="note">${how}${it.meet?`<div style="margin-top:6px">Meet: <a href="${it.meet}" target="_blank" rel="noopener" class="num">${esc(it.meet.replace("https://",""))}</a></div>`:""}</div>${p1}${p2}${!p1&&!p2&&it.type==="discussion"?`<div class="note muted">Case study instructions will appear here once they\u2019re added.</div>`:""}${it.type==="discussion"?`<div class="note muted">Participants also see their own questions here. You can see everyone\u2019s questions on the Participants tab.</div>`:""}</section>`;}
+  const join=it.meet?`<a class="btn btn-y" href="${it.meet}" target="_blank" rel="noopener">Join Google Meet \u2197</a>`:"";
+  if(it.rule==="self_confirmed"){
+    const ab=(DB.absent[u]||{})[it.id], jn=((DB.joined||{})[u]||{})[it.id];
+    const b2=r?`<div class="note"><b>Joined</b> \u00b7 you confirmed on ${fmt(r.at)}${r.verified&&!ab?" \u00b7 verified by your trainer":""}${ab?`<div style="margin-top:6px;color:var(--bad)">Your trainer didn\u2019t see you in the Meet. Please check with your trainer.</div>`:""}</div><div class="row">${join}${nextBtn(u,it)}</div>`
+     :jn?`<div class="note"><b>Joined</b> \u00b7 you confirmed on ${fmt(jn)}${ab?`<div style="margin-top:6px;color:var(--bad)">Your trainer didn\u2019t see you in the Meet. Please check with your trainer.</div>`:""}</div><div class="row">${join}${nextBtn(u,it)}</div>`
+     :`<div class="note">Join the Google Meet at the scheduled time, then come back and click <b>I have joined</b>. The next item unlocks once you've confirmed.<div class="muted" style="margin-top:6px;font-size:12.5px">Meeting link: <span class="num">${esc(it.meet.replace("https://",""))}</span></div></div><div class="row">${join}<button class="btn btn-n" data-act="joined" data-id="${it.id}">I have joined</button></div>`;
+    return `<section class="card stack">${itemHead(u,it)}${b2}</section>`;
+  }
+  const body=r?`<div class="note"><b>Attended</b> \u00b7 marked by ${esc(r.by)} on ${fmt(r.at)}${r.notes?`<div style="margin-top:6px">Trainer note: ${esc(r.notes)}</div>`:""}</div><div class="row">${nextBtn(u,it)}</div>`
+   :`<div class="note">${it.type==="live"?"Join the Google Meet for "+sLab(it.s)+" at the scheduled time.":"Rejoin the "+sLab(it.s)+" Google Meet for this discussion with your trainer."} Your trainer records your attendance. It doesn't hold you up: you can carry on with the LMS at any time.${(DB.absent[u]||{})[it.id]?`<div style="margin-top:6px;color:var(--bad)">Your trainer marked you absent on ${fmt(DB.absent[u][it.id].at)}. You can still continue; talk to your trainer if you need to catch up.</div>`:""}${it.meet?`<div class="muted" style="margin-top:6px;font-size:12.5px">Meeting link: <span class="num">${esc(it.meet.replace("https://",""))}</span></div>`:""}</div>${join?`<div class="row">${join}</div>`:""}`;
+  const cs=CASES[it.id], myq=(DB.questions[u]||[]);
+  const p1=prompts?`<div><div class="eyebrow" style="margin-bottom:6px">Part 1 \u00b7 Reflection on Session 1</div><ol class="prompts">${prompts.map(p=>`<li>${esc(p)}</li>`).join("")}</ol></div>`:"";
+  const p3=it.type==="discussion"?`<div class="stack" style="gap:8px"><div class="eyebrow">Part 3 \u00b7 Your questions (${myq.length})</div>${myq.length?`<p class="muted" style="margin:0;font-size:13px">Your trainer has these and will go over them in the discussion.</p>${qList(myq,false)}`:`<p class="muted" style="margin:0;font-size:13px">You haven't asked any questions yet. You can ask one on any module slide.</p>`}</div>`:"";
+  const pr=cs?(p1||discBlock(it.id))+`<div class="stack" style="gap:12px"><div class="eyebrow">Part 2 \u00b7 ${esc(CASE_LAB[it.id]||"Case studies")} \u00b7 read these before the discussion</div>${cs.map((x,k)=>`<details class="case" ${k===0?"open":""}><summary><b>Scenario ${k+1}: ${esc(x.who)}</b></summary><div class="stack" style="gap:10px;margin-top:10px">${x.img?`<img class="slideimg" ${mimg(x.img)} alt="Scenario ${k+1}: ${esc(x.who)}">`:""}<p style="margin:0;max-width:65ch">${esc(x.text)}</p><ol class="prompts">${x.qs.map(q=>`<li>${esc(q)}</li>`).join("")}</ol></div></details>`).join("")}</div>`+p3
+   :prompts?`<div><div class="eyebrow" style="margin-bottom:6px">Discussion questions</div><ol class="prompts">${prompts.map(p=>`<li>${esc(p)}</li>`).join("")}</ol></div>`:(it.type==="discussion"?`<div class="note muted">Case study instructions will appear here once they're added.</div>`+p3:"");
+  const rf=it.type==="discussion"?(refl?`<div><div class="eyebrow" style="margin-bottom:6px">Your reflection \u00b7 ${fmt(refl.at)}</div><div class="note">${esc(refl.text)}</div>${refl.fb?`<div class="note" style="margin-top:8px"><b>Feedback from ${esc(refl.fbBy)}</b><div>${esc(refl.fb)}</div></div>`:""}</div>`
+   :`<div class="stack" style="gap:8px"><label class="eyebrow" for="refl">Reflection (optional)</label><textarea id="refl" rows="4" placeholder="What did you learn, and what do you still want to clarify?"></textarea><button class="btn btn-n" data-act="reflect" data-id="${it.id}">Submit reflection</button></div>`):"";
+  return `<section class="card stack">${itemHead(u,it)}${body}${pr}${rf}</section>`;
+}
+function simChecks(got){
+  const areas=[...new Set(SIM.checks.map(c=>c[0]))];
+  return areas.map(a=>`<div><div class="eyebrow" style="margin:6px 0 4px">${esc(a)}</div><ul class="prompts">${SIM.checks.map((c,k)=>c[0]!==a?"":`<li>${got&&got.includes(k)?"\u2713 ":""}${esc(c[1])}</li>`).join("")}</ul></div>`).join("");
+}
+function simView(u,it){
+  const pv=u==="PV", r=pv?null:TR(u,it.id), hist=pv?[]:(DB.sim[u]||[]), last=hist[hist.length-1];
+  let top;
+  if(pv) top=`<div class="note">You record the outcome on each participant's page: tick the behaviors you observed and choose an outcome. \u201cNot yet\u201d keeps this item open so they can practice and re-simulate.</div>`;
+  else if(r) top=`<div class="note"><b>${esc(r.att)}</b> \u00b7 recorded by ${esc(r.by)} on ${fmt(r.at)} \u00b7 ${esc(r.part||"")}${r.notes?`<div style="margin-top:6px">Trainer note: ${esc(r.notes)}</div>`:""}</div>`;
+  else top=`<div class="note">Book your simulation with your trainer or Teacher Leader. It runs in person at your center or on Google Meet. Your trainer records the outcome, and Presale Readiness is complete once you're cleared.<div class="muted" style="margin-top:6px;font-size:12.5px">Prototype tip: sign out and sign in as the trainer to record it.</div></div>`;
+  const miss=!pv&&!r&&last?`<div class="note" style="background:var(--warn-bg)"><b>Last simulation \u00b7 ${fmt(last.at)} \u00b7 not yet cleared</b><div style="margin-top:4px">Practice these before you re-simulate:</div><ul class="prompts">${SIM.checks.filter((_,k)=>!last.got.includes(k)).map(c=>`<li>${esc(c[1])}</li>`).join("")}</ul>${last.notes?`<div style="margin-top:6px">Trainer note: ${esc(last.notes)}</div>`:""}</div>`:"";
+  const myq=pv?[]:(DB.questions[u]||[]).filter(q=>cOf(BY[q.item])==="psr");
+  const brief=`<div class="note">${esc(SIM.intro)}</div>
+   <div><div class="eyebrow" style="margin-bottom:6px">The four parts</div><div class="stack" style="gap:8px">${SIM.parts.map((p,k)=>`<div class="case"><b>${k+1}. ${esc(p[0])}</b><div class="muted" style="font-size:13px;margin-top:2px">${esc(p[1])}</div></div>`).join("")}</div></div>
+   <div><div class="eyebrow" style="margin-bottom:6px">Bring</div><ul class="prompts">${SIM.bring.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>
+   <details class="askq" open><summary>The checklist your trainer uses (${SIM.checks.length} behaviors)</summary><div style="margin-top:6px">${simChecks(r?(hist.find(h=>h.at===r.at)||{}).got:null)}</div></details>`;
+  const qp=pv?"":`<div class="stack" style="gap:8px"><div class="eyebrow">Your presale questions (${myq.length})</div>${myq.length?`<p class="muted" style="margin:0;font-size:13px">Your trainer has these and will go over them in the simulation.</p>${qList(myq,false)}`:`<p class="muted" style="margin:0;font-size:13px">No presale questions yet. You can ask one on any module slide.</p>`}</div>`;
+  return `<section class="card stack">${pv?previewHead(it):itemHead(u,it)}${top}${miss}${brief}${qp}${!pv&&r?`<div class="row">${nextBtn(u,it)}</div>`:""}</section>`;
+}
+function attemptsTable(u,it){
+  const a=ATT(u,it.id); if(!a.length) return "";
+  const b=Math.max(...a.map(x=>x.pct));
+  return `<div class="tbl"><table><thead><tr><th>Attempt</th><th>Score</th><th>Result</th><th>Time taken</th><th>Submitted</th></tr></thead><tbody>${a.map((x,i)=>`<tr><td class="num">#${x.no}${i===a.length-1?' <span class="muted">latest</span>':""}${x.pct===b&&a.length>1?' <span class="muted">\u00b7 best</span>':""}</td><td class="num">${x.score}/${x.max} \u00b7 ${x.pct}%</td><td>${x.passed==null?'<span class="chip">Baseline</span>':x.passed?'<span class="chip c-done">Passed</span>':`<span class="chip c-bad">Below ${pmLab(it)}</span>`}</td><td class="num">${x.dur!=null?msTxt(x.dur):"\u2014"}</td><td class="num">${fmt(x.at)}</td></tr>`).join("")}</tbody></table></div>`;
+}
+function quizView(u,it){
+  const qs=questions(it.id), a=ATT(u,it.id), ph=qs[0].ph;
+  if(UI.quiz&&UI.quiz.id===it.id){
+    const ans=UI.quiz.ans, all=qs.every((_,i)=>ans[i]!=null);
+    return `<section class="card stack"><button class="backpill" data-act="cancelquiz"><span aria-hidden="true">\u2190</span> Leave without submitting</button>
+    <div class="row" style="align-items:flex-start"><div><div class="eyebrow">${esc(sFull(it.s))} \u00b7 Attempt ${a.length+1}</div><h2 style="margin-top:4px">${esc(it.title)}</h2></div><span class="sp chip c-progress num" title="Time taken so far. There is no time limit.">\u23f1 <span id="qtimer">${msTxt(Date.now()-UI.quiz.start)}</span></span></div><div><p class="muted" style="margin:4px 0 0">Choose the best answer for each situation.${it.pass?" Pass mark: "+pmLab(it)+".":" There is no pass mark."} There's no time limit; the timer just records how long you take.</p></div>
+    ${qs.map((q,i)=>`<div class="q"><fieldset><legend><span class="muted num">${i+1}.</span> ${esc(q.text)}</legend>${q.sa?`<input class="inp" name="qs${i}" id="q${i}t" maxlength="300" autocomplete="off" placeholder="Type your answer" value="${esc(typeof ans[i]==="string"?ans[i]:"")}" aria-label="Your answer to question ${i+1}">`:""}${(q.sa?[]:q.opts).map((o,j)=>`<label class="opt"><input type="radio" name="q${i}" id="q${i}o${j}" value="${j}" ${ans[i]===j?"checked":""}><span>${"ABCD"[j]}. ${esc(o)}</span></label>`).join("")}</fieldset></div>`).join("")}
+    <div class="row"><button class="btn btn-y" id="submitq" data-act="submitquiz" ${all?"":"disabled"}>Submit answers</button><span class="muted num" id="qcount">${Object.keys(ans).length} of ${qs.length} answered</span></div></section>`;
+  }
+  let res="";
+  if(UI.result&&UI.result.id===it.id){
+    const r=UI.result.rec;
+    const head=`<div class="score"><b class="num">${r.pct}%</b><span class="muted num">${r.score} of ${r.max} correct${r.dur!=null?" \u00b7 \u23f1 "+msTxt(r.dur):""}</span>${r.passed==null?'<span class="chip">Baseline recorded</span>':r.passed?'<span class="chip c-done">Passed</span>':`<span class="chip c-bad">Below ${pmLab(it)}</span>`}</div>`;
+    let detail="";
+    if(r.passed==null) detail=`<p class="muted" style="margin:0">This is your starting point, so there's no pass mark. You'll see how far you've come in the post-test.</p>`;
+    else if(r.passed) detail=`<div class="review">${qs.map((q,i)=>`<div class="rv ${r.wrong.includes(i)?"wrong":""}"><b>${i+1}. ${esc(q.topic)}</b> ${r.wrong.includes(i)?"\u00b7 you missed this one":""}<div>${q.sa?"Accepted: "+esc(((UI.result.review||[])[i]||{}).acc||""):esc(q.opts[((UI.result.review||[])[i]||{}).ans]??"")}. ${esc(((UI.result.review||[])[i]||{}).exp||"")}</div></div>`).join("")}</div>`;
+    else detail=`<p style="margin:0">Review these topics in the module, then try again:</p><div class="review">${r.wrong.map(i=>`<div class="rv wrong"><b>${i+1}. ${esc(qs[i].topic)}</b></div>`).join("")}</div>`;
+    res=`<div class="stack" style="gap:10px;padding:16px;border:1px solid var(--line);border-radius:14px">${head}${typeof quizBand==="function"?quizBand(it,r):""}${detail}</div>`;
+  }
+  const can=canAttempt(u,it), passed=a.some(x=>x.passed);
+  let action;
+  if(can) action=`<button class="btn btn-y" data-act="startquiz" data-id="${it.id}">${a.length?"Retake":"Start"} (${qs.length} questions)</button>`;
+  else action=`<span class="muted">${courseDone(u,cOf(it))?"Review mode: this course is complete, so quizzes show your results only.":it.retake==="none"?"Pre-tests have one attempt, and yours is recorded.":"You've passed. This post-test is now closed."}</span>`;
+  const rule={none:"One attempt only. There's no pass mark: this records what you already know.",until_pass:"Pass mark "+pmLab(it)+". You can retake only while your latest score is below "+pmLab(it)+"; once you pass, it closes.",unlimited:"Pass mark "+pmLab(it)+". You can retake it as many times as you like."}[it.retake];
+  return `<section class="card stack">${itemHead(u,it)}
+   ${ph?`<div class="protobox">Placeholder questions: the real ones haven't been added to the question bank yet. Option A is correct, so you can test passing and failing.</div>`:""}
+   <div class="note">${rule}</div>${res}
+   <div class="row">${action}${(passed||(it.retake==="none"&&a.length))?nextBtn(u,it):""}</div>
+   ${a.length?`<div><div class="eyebrow" style="margin-bottom:6px">Attempt history</div>${attemptsTable(u,it)}</div>`:""}</section>`;
+}
+function scoresCard(u,trainer){
+  const qs=(u==="PV"?ITEMS:ownItems(u)).filter(i=>i.retake);
+  const rows=qs.map(it=>{const a=ATT(u,it.id),l=latest(u,it.id),b=best(u,it.id);
+   const res=!a.length?'<span class="chip">Not taken</span>':it.pass==null?'<span class="chip">Baseline</span>':a.some(x=>x.passed)?'<span class="chip c-done">Passed</span>':`<span class="chip c-bad">Below ${pmLab(it)}</span>`;
+   return `<tr><td><b style="font-weight:600">${esc(it.title)}</b><div class="muted" style="font-size:12px">${sLab(it.s)} \u00b7 ${KN(it)}</div></td><td class="num">${a.length}</td><td class="num">${l?l.pct+"%":"\u2014"}</td><td class="num">${b!=null?b+"%":"\u2014"}</td><td class="num">${l&&l.dur!=null?msTxt(l.dur):"\u2014"}</td><td>${res}</td></tr>`}).join("");
+  const pairs=SESSIONS.filter(S=>myCourses(u).includes(S.c)).map(S=>[ITEMS.find(i=>i.s===S.n&&i.type==="pre_test"),ITEMS.find(i=>i.s===S.n&&i.type==="post_test"),sLab(S.n)]).filter(([a,b])=>a&&b);
+  const gain=pairs.map(([pre,post,lab])=>{const a=best(u,pre.id),b=best(u,post.id);
+   return `<div class="tile"><div class="eyebrow">${lab}</div><b class="num">${a??"\u2014"}${a!=null?"%":""} \u2192 ${b??"\u2014"}${b!=null?"%":""}</b><div class="muted num" style="font-size:12px">${a!=null&&b!=null?(b-a>=0?"+":"")+(b-a)+" points":"Pre \u2192 best post"}</div></div>`}).join("");
+  return `<section class="card stack"><h2>${trainer?"Assessments":"My scores"}</h2>
+   <div class="tbl"><table><thead><tr><th>Assessment</th><th>Attempts</th><th>Latest</th><th>Best</th><th>Time (latest)</th><th>Result</th></tr></thead><tbody>${rows}</tbody></table></div>
+   ${isST(u)||!gain?"":`<div><div class="eyebrow">Pre-test to post-test</div><div class="tiles" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr))">${gain}</div></div>`}
+   ${UI.center?"":(()=>{const T=(u==="PV"?ALLC:myCourses(u)).flatMap(c=>REVTASKS(c).map(t=>({...t,c}))),x=T.map(t=>[t,taskSub(u,t.id)]).filter(([,s])=>s);
+     return x.length?`<div><div class="eyebrow" style="margin-bottom:6px">Tasks</div><div class="tbl"><table><thead><tr><th>Task</th><th>Status</th><th>Score</th><th>Feedback</th></tr></thead><tbody>${x.map(([t,s])=>`<tr><td><b style="font-weight:600">${esc(t.title)}</b><div class="muted" style="font-size:12px">${esc(COURSE[t.c])} \u00b7 submitted ${fmt(s.at)}</div></td><td><span class="chip ${TSC(s)}">${TSL(s)}</span></td><td class="num">${tScore(s)??"\u2014"}</td><td style="font-size:13px">${s.fb?esc(s.fb)+(s.fbBy?`<div class="muted" style="font-size:12px">${esc(s.fbBy)}</div>`:""):`<span class="muted">${revWaiting(s)?"Waiting for review":"\u2014"}</span>`}</td></tr>`).join("")}</tbody></table></div></div>`:""})()}</section>`;
+}
+function reflectionsCard(u,trainer){
+  const r=DB.reflections[u]||{}, ids=Object.keys(r).filter(id=>BY[id]);
+  if(!ids.length) return `<section class="card"><h2>${trainer?"Reflections":"My reflections"}</h2><p class="muted">${trainer?"No reflections submitted yet.":"Your session reflections, and the ones you write in trainer discussions, appear here with your trainer's feedback."}</p></section>`;
+  return `<section class="card stack"><h2>${trainer?"Reflections":"My reflections"}</h2>${ids.map(id=>{const x=r[id];
+   return `<div class="stack" style="gap:8px;padding-bottom:12px;border-bottom:1px solid var(--line)"><div class="eyebrow">${BY[id].type==="reflection"?esc(sFull(BY[id].s))+" \u00b7 ":""}${esc(BY[id].title)} \u00b7 ${fmt(x.at)}</div>${reflQA(x)}
+   ${x.fb?`<div class="note"><b>Feedback from ${esc(x.fbBy)} \u00b7 ${fmt(x.fbAt)}</b><div>${esc(x.fb)}</div></div>`:trainer?`<label class="eyebrow" for="fb-${id}">Your feedback</label><textarea id="fb-${id}" rows="3"></textarea><button class="btn btn-n" data-act="feedback" data-id="${id}">Save feedback</button>`:`<div class="muted" style="font-size:12.5px">No feedback yet.</div>`}</div>`}).join("")}</section>`;
+}
+
+/* end of AppLearning */

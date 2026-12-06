@@ -1,0 +1,447 @@
+/* STAR app file AppCore */
+
+/* ---------- Course content from the backend Sheet (built by the server from the yellow tabs) ---------- */
+const C0=B.content;
+const PMAP={ONB:"onb",PSR:"psr",STM:"stm"};
+const sp=(s,re)=>String(s==null?"":s).split(re||/\n/).map(x=>x.trim()).filter(Boolean);
+const num=(v,d)=>v===undefined||v===""||v===null||isNaN(+v)?d:+v;
+const pj=(s,d)=>{if(!s)return d;try{return JSON.parse(s)}catch(e){return d}};
+const COURSE={};
+const PROG_ORDER=C0.programs.map(p=>p.ProgramID);
+C0.programs.forEach(p=>{if(PMAP[p.ProgramID])COURSE[PMAP[p.ProgramID]]=p.Name});
+const SESSIONS=C0.sessions.filter(s=>PMAP[s.ProgramID]).sort((a,b)=>PROG_ORDER.indexOf(a.ProgramID)-PROG_ORDER.indexOf(b.ProgramID)||num(a.Order,0)-num(b.Order,0))
+  .map((s,i)=>({n:i+1,c:PMAP[s.ProgramID],title:String(s.Title||""),goal:String(s.Goal||""),dur:num(s.DurationMin,0),sid:s.SessionID,steps:String(s.Steps||"").split(/\n+/).map(x=>x.trim()).filter(Boolean)}));
+/* 11 Nov: the Presale course uses checkpoints once its sessions are PSR-C1 ... (Sheet menu "Presale: switch to checkpoints") */
+const CPMODE=SESSIONS.some(S=>S.c==="psr"&&/^PSR-C\d/.test(S.sid));
+const SN=Object.fromEntries(SESSIONS.map(S=>[S.sid,S.n]));
+const RULE_OF={attendance_record:"trainer_marked"};
+const ITEMS=C0.items.filter(r=>SN[r.SessionID]).sort((a,b)=>SN[a.SessionID]-SN[b.SessionID]||num(a.Order,0)-num(b.Order,0)).map(r=>{
+  let code=String(r.Code==null?"":r.Code);if(/^\d+$/.test(code))code+=".0";
+  const it={id:r.ItemID,s:SN[r.SessionID],code,title:String(r.Title||""),type:r.Type,dur:num(r.DurationMin,0),pre:sp(r.Prerequisites,/[,\s]+/),desc:String(r.Description||""),slides:r.SlidesURL||"",
+    rule:RULE_OF[r.CompletionRule]||r.CompletionRule,retake:r.RetakeRule||"",pass:num(r.PassPct,null),fmt:String(r.Format||"")};
+  if(CPMODE&&r.Type==="reflection"&&PMAP[r.ProgramID]==="psr"&&it.title==="Session reflection")it.title="Checkpoint reflection";
+  if(r.MeetURL)it.meet=String(r.MeetURL);
+  return it});
+/* Slides \u2192 PARTS (one entry per slide). Images and audio are Drive file ids, loaded through the server. */
+const DRV=v=>{const m=String(v||"").match(/[-\w]{25,}/);return m?"drv:"+m[0]:""};
+const READ_SEC=5, OFF_RE=/^(off|no|false|0|reading)$/i, ON_RE=/^(on|yes|true|1|audio)$/i;
+const AUD_OFF=Object.fromEntries(C0.items.map(r=>[r.ItemID,OFF_RE.test(String(r.Audio||"").trim())]));
+const PARTS={};
+C0.slides.slice().sort((a,b)=>num(a.SlideNo,0)-num(b.SlideNo,0)).forEach(r=>{
+  const p={n:num(r.SlideNo,0),on:String(r.OnScreenTitle||""),narr:String(r.Narration||""),est:num(r.EstSec,30)};
+  if(r.Kicker!=null)p.k=String(r.Kicker);
+  if(r.Heading!=null)p.h=String(r.Heading);
+  if(r.Bullets!=null)p.b=sp(r.Bullets).map(x=>/^[\[{]/.test(x)?pj(x,x):x);
+  if(r.Footer!=null)p.f=String(r.Footer);
+  Object.assign(p,pj(r.ExtraJSON,{}));
+  if(r.ImageFile)p.img=DRV(r.ImageURL)||"missing:"+r.ImageFile;
+  const a=DRV(r.AudioURL);if(a)p.src=a;
+  const am=String(r.Audio||"").trim();if(OFF_RE.test(am)||(!ON_RE.test(am)&&AUD_OFF[r.ItemID])){p.read=1;p.view=1;p.est=READ_SEC;delete p.src}
+  (PARTS[r.ItemID]??=[]).push(p)});
+const BY=Object.fromEntries(ITEMS.map(i=>[i.id,i]));
+for(const id in PARTS)if(BY[id])BY[id].secs=PARTS[id].reduce((a,x)=>a+x.est,0);
+for(const id in PARTS)if(BY[id]&&PARTS[id].length&&PARTS[id].every(x=>x.read))BY[id].reading=1;   /* every slide is a reading slide */
+/* Quick checks and gates \u2192 CCQ[item][slide]; TA versions sit under .ta */
+const CCQ={};
+const ccqObj=r=>{
+  if((r.Type||"mcq")==="mcq"){const q={q:String(r.Question||""),o:[r.OptionA,r.OptionB,r.OptionC].filter(x=>x!==undefined&&x!=="").map(String),a:"ABC".indexOf(String(r.Answer||"").trim().toUpperCase()),why:String(r.Explanation||"")};
+    const fb=[r.FeedbackA,r.FeedbackB,r.FeedbackC];if(fb.some(x=>x!==undefined&&x!=="")){q.fb=fb.map(x=>x==null?"":String(x)).slice(0,q.o.length);while(q.fb.length&&q.fb[q.fb.length-1]==="")q.fb.pop()}return q}
+  const ex=pj(r.ExtraJSON,{}),q={type:r.Type,...ex};if(r.Question&&r.Question!==ex.title)q.q=String(r.Question);return q};
+C0.checks.forEach(r=>{const box=(CCQ[r.ItemID]??={}),n=num(r.SlideNo,0);
+  if(/teaching assistant/i.test(r.Audience||"")){const t=ccqObj(r);(box[n]??={}).ta={q:t.q,o:t.o,a:t.a,why:t.why,...(t.fb?{fb:t.fb}:{})}}
+  else box[n]=Object.assign(ccqObj(r),box[n]&&box[n].ta?{ta:box[n].ta}:{})});
+/* Test questions (answers stay on the server) */
+const QBANK={};
+C0.questions.slice().sort((a,b)=>num(a.QNo,0)-num(b.QNo,0)).forEach(r=>(QBANK[r.ItemID]??=[]).push({topic:String(r.Topic||""),text:String(r.Question||""),opts:[r.A,r.B,r.C,r.D].filter(x=>x!==undefined&&x!=="").map(String),sa:String(r.Type||"").trim().toUpperCase()==="SA"}));
+/* Discussions */
+const DISC={},CASES={},PROMPTS={},CASE_LAB={};
+C0.disc.slice().sort((a,b)=>num(a.Part,0)-num(b.Part,0)||num(a.Order,0)-num(b.Order,0)).forEach(r=>{const k=String(r.Kind||"");
+  if(/^reflection/i.test(k))(PROMPTS[r.ItemID]??=[]).push(String(r.Text||""));
+  else if(/^discussion block/i.test(k))(DISC[r.ItemID]??=[]).push({h:String(r.Title||""),items:sp(r.Questions)});
+  else if(/^case study/i.test(k)){const c={who:String(r.Title||""),text:String(r.Text||""),qs:sp(r.Questions)};if(r.ImageFile)c.img=DRV(r.ImageURL)||"missing:"+r.ImageFile;
+    const lab=k.split("\u00b7")[1];if(lab&&lab.trim())CASE_LAB[r.ItemID]=lab.trim();(CASES[r.ItemID]??=[]).push(c)}});
+/* Presale simulation */
+const SIM={intro:"",bring:[],parts:[],checks:[],outcomes:[]};
+C0.sim.slice().sort((a,b)=>num(a.Order,0)-num(b.Order,0)).forEach(r=>{const s=String(r.Section||"").toLowerCase(),t=String(r.Text||""),l=String(r.Label==null?"":r.Label);
+  if(s==="intro")SIM.intro=t;else if(s==="bring")SIM.bring.push(t);else if(s.startsWith("role"))SIM.parts.push([l,t]);else if(s==="checklist")SIM.checks.push([l,t]);else if(s==="outcome")SIM.outcomes.push([l,t])});
+/* Toolkits */
+const tkOf=name=>{const cards=[],byId={};C0.toolkits.filter(r=>r.Toolkit===name).sort((a,b)=>num(a.BlockNo,0)-num(b.BlockNo,0)).forEach(r=>{
+  let c=byId[r.CardID];if(!c){c=byId[r.CardID]={id:String(r.CardID),title:String(r.CardTitle||""),intro:String(r.CardIntro||""),blocks:[]};cards.push(c)}
+  const b=pj(r.BlockJSON,null);if(b)c.blocks.push(b)});return cards};
+const TOOLKIT=tkOf("Presale Toolkit"),TOOLKIT_ST=tkOf("ST Toolkit");
+/* Onboarding tasks: Instructions = one step per line; ResourceURL = one "Label | URL" per line */
+const TASKS=C0.tasks.slice().sort((a,b)=>num(a.No,0)-num(b.No,0)).map(r=>({id:String(r.TaskID),after:String(r.ShownAfterItem||""),n:num(r.No,0),title:String(r.Title||""),focus:String(r.Focus||""),kind:String(r.SubmissionType||"link"),
+  steps:sp(r.Instructions),links:sp(r.ResourceURL).map(l=>{const m=l.match(/^(.*?)\s*\|\s*(https?:\/\/\S+)\s*$/)||l.match(/^(.*?):\s*(https?:\/\/\S+)\s*$/);return m?{label:m[1]||"Open link",u:m[2]}:{label:"Open link",u:l}}).filter(x=>/^https?:/.test(x.u))}));
+
+/* ---------- Server connection ---------- */
+/* Events the server already writes to the ActivityLog itself (not sent twice). */
+const SERVER_EV=/^(Signed in|Confirmed joining|Submitted|Asked a question|Changed password|Sign-in email changed|Finished module|Look and find|Self-reflection)/;
+const SRV={dirty:{},timer:null,logs:[],ltimer:null,
+  call(action,data){return callApi(action,data).catch(e=>{if(e&&e.error==="busy")return new Promise(r=>setTimeout(r,2000)).then(()=>callApi(action,data));throw e}).catch(e=>{if(e&&e.error==="auth")sessionEnded();throw e})},
+  /* module progress is saved shortly after it changes (slide completed, slide changed, paused) */
+  progress(id){if(UI.role!=="teacher"||UI.uid==="PV")return;this.dirty[id]=1;clearTimeout(this.timer);this.timer=setTimeout(()=>this.flush(),4000)},
+  queueLog(x){this.logs.push(x);clearTimeout(this.ltimer);this.ltimer=setTimeout(()=>this.flush(),5000)},
+  flush(){clearTimeout(this.timer);clearTimeout(this.ltimer);const jobs=[];
+    for(const id of Object.keys(this.dirty)){delete this.dirty[id];const p=P(UI.uid,id);if(p.done&&!p.started)continue;
+      jobs.push(this.call("progress",{item:id,started:p.started,heard:p.heard||0,part:p.part||0,pos:Math.round(p.pos||0),furthest:Math.round(p.furthest||0),done:!!p.done||UI.finishing===id})
+        .catch(e=>{if(e&&e.error!=="auth")toast(e.message||"Your progress couldn't be saved. Check your connection.")}))}
+    if(this.logs.length){const ev=this.logs.splice(0,60);jobs.push(this.call("log",{events:ev}).catch(()=>{}))}
+    return Promise.all(jobs)}};
+/* One server action at a time per kind; ok/fail run after the reply. */
+const BUSY={};
+function srvDo(action,data,ok,fail){if(BUSY[action])return;BUSY[action]=true;
+  return SRV.call(action,data).then(r=>{BUSY[action]=false;ok&&ok(r||{})},e=>{BUSY[action]=false;if(e&&e.error==="auth")return;if(fail)fail(e);else toast((e&&e.message)||"Couldn't save. Check your connection and try again.")})}
+function signOut(){const app=document.getElementById("app");app.innerHTML=`<section class="login card stack" aria-busy="true"><div class="bootspin" aria-hidden="true"></div><p class="muted" style="margin:0;text-align:center">Saving and signing out\u2026</p></section>`;document.getElementById("who").innerHTML="";const tn=document.getElementById("tnav");if(tn)tn.hidden=true;
+  SRV.flush().finally(()=>callApi("logout",{}).catch(()=>{}).finally(()=>{store.set(null);window.TOKEN=null;signedOutCard("You're signed out.")}))}
+function signedOutCard(t){ENDED=true;stopAudio();document.getElementById("who").innerHTML="";document.getElementById("app").innerHTML=`<section class="login card stack"><img class="loginlogo" src="${LOGO}" alt="Sparks English" width="220" height="44"><h1 style="font-size:22px;font-weight:800">${esc(t)}</h1><a class="btn btn-y" href="${esc(APP_URL)}" target="_top" style="justify-self:stretch;justify-content:center">Sign in again</a></section>`}
+let ENDED=false;
+function sessionEnded(){if(ENDED)return;store.set(null);window.TOKEN=null;signedOutCard("Your session has ended. Please sign in again.")}
+addEventListener("pagehide",()=>{try{SRV.flush()}catch(e){}});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")try{SRV.flush()}catch(e){}});
+
+/* ---------- Slide images and audio (Drive files, fetched through the server) ---------- */
+const MEDIA={url:{},pend:{}};
+const BLANK="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+function mediaGet(ref){
+  if(!ref||!ref.startsWith("drv:"))return Promise.reject(new Error("missing"));
+  if(MEDIA.url[ref])return Promise.resolve(MEDIA.url[ref]);
+  return MEDIA.pend[ref]??=SRV.call("media",{id:ref.slice(4)}).then(r=>{
+    const bin=atob(r.b64),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
+    const u=URL.createObjectURL(new Blob([u8],{type:r.mime}));MEDIA.url[ref]=u;delete MEDIA.pend[ref];return u},e=>{delete MEDIA.pend[ref];throw e})}
+function mimg(ref){
+  if(!ref||ref.startsWith("missing:"))return `src="${BLANK}" data-missing="1"`;
+  const u=MEDIA.url[ref];return u?`src="${u}"`:`src="${BLANK}" data-mref="${ref}" data-loading="1"`}
+function fillMedia(){document.querySelectorAll("img[data-mref]").forEach(el=>{const ref=el.getAttribute("data-mref");el.removeAttribute("data-mref");
+  mediaGet(ref).then(u=>{el.src=u;el.removeAttribute("data-loading")},()=>{el.removeAttribute("data-loading");el.setAttribute("data-failed","1")})})}
+function prefetch(c){const nx=c.L[c.i+1];if(!nx)return;if(nx.img&&nx.img.startsWith("drv:"))mediaGet(nx.img).catch(()=>{});if(nx.src)mediaGet(nx.src).catch(()=>{})}
+
+/* ---------- Trainer helpers ---------- */
+/* Put the server's saved attendance back into the page (so what you see is what was stored). */
+function applyRecs(item,recs){for(const u in recs||{}){const r=recs[u];DB.trainer[u]??={};DB.absent[u]??={};
+  if(r.trainer){DB.trainer[u][item]=r.trainer;if(r.trainer.self)((DB.joined??={})[u]??={})[item]=r.trainer.at}else delete DB.trainer[u][item];
+  if(r.absent)DB.absent[u][item]=r.absent;else delete DB.absent[u][item]}}
+/* Edited report text is saved a couple of seconds after typing stops. */
+const REPQ={keys:{},timer:null,
+  add(k){this.keys[k]=1;clearTimeout(this.timer);this.timer=setTimeout(()=>this.flush(),2500)},
+  flush(){clearTimeout(this.timer);const by={};for(const k of Object.keys(this.keys)){delete this.keys[k];const m=k.match(/^rep:(\w+):(\d+)/);if(!m)continue;((by[m[1]+":"+m[2]]??={c:m[1],b:m[2],notes:{}}).notes)[k]=(DB.repNotes||{})[k]||""}
+    return Promise.all(Object.values(by).map(x=>SRV.call("reportNotes",{c:x.c,b:x.b,name:batchLab(+x.b),notes:x.notes}).catch(e=>{if(e&&e.error!=="auth")toast("Report notes couldn't be saved. Check your connection.")})))}};
+addEventListener("pagehide",()=>{try{REPQ.flush()}catch(e){}});
+
+/* BY comes from the adapter */
+const SB=n=>SESSIONS.find(S=>S.n===n);
+const cOf=it=>{const S=it&&SB(it.s);return S?S.c:""};   /* "" for an item or session that no longer exists (e.g. an activity-log entry with no item, a question on a hidden item) */
+const cSess=c=>SESSIONS.filter(S=>S.c===c);
+const cItems=c=>ITEMS.filter(i=>cOf(i)===c);
+const sNo=n=>cSess(SB(n).c).indexOf(SB(n))+1;
+const sFull=n=>sLab(n)+": "+SB(n).title;
+const sLab=n=>SB(n).c==="psr"&&CPMODE?(sNo(n)===cSess("psr").length?"Last checkpoint":"Checkpoint "+sNo(n)):({psr:"Presale ",stm:"ST "}[SB(n).c]||"")+"Session "+sNo(n);
+function partsOf(it){return PARTS[it.id]??=[{n:1,on:it.title,narr:"",est:it.dur*60,ph:true}]}
+const itSecs=it=>it.secs??it.dur*60;
+const fmtDur=sec=>`${Math.floor(Math.round(sec)/60)} min`;
+const durTxt=it=>fmtDur(itSecs(it));
+const sessDur=n=>fmtDur(ITEMS.filter(i=>i.s===n).reduce((a,i)=>a+itSecs(i),0));
+const discBlock=id=>DISC[id]?`<div class="stack" style="gap:10px"><div class="eyebrow">Part 1 \u00b7 Safeguarding discussion (NH 03) \u00b7 think about your answers before the Meet</div>${DISC[id].map(g=>`<div class="case"><b>${esc(g.h)}</b><ol class="prompts" style="margin-top:6px">${g.items.map(q=>`<li>${esc(q)}</li>`).join("")}</ol></div>`).join("")}</div>`:"";
+function questions(id){
+  if(QBANK[id]) return QBANK[id].map(q=>({topic:q.topic,text:q.text,opts:q.opts,sa:q.sa}));
+  return [1,2,3].map(n=>({topic:"Placeholder "+n,text:"Placeholder question "+n+". The real questions for "+BY[id].title+" will come from the question bank.",opts:["Option A (correct in placeholders)","Option B","Option C","Option D"],ans:0,exp:"Placeholder answer.",ph:true}));
+}
+
+const DAY=864e5, NOW=Date.now();
+const USERS=[];
+const UBY={};
+/* Course access comes from the roster. Everyone (Teacher, Senior Teacher, International Teacher, Teaching Assistant) takes Academic Onboarding first.
+   Position = Senior Teacher adds Senior Teacher Mastery; Presale Teacher = Yes adds Presale Readiness. Both open after Academic Onboarding. */
+/* Onboarding tasks: submitted at the end of NH 02, 03 and 04. They never block the next module, but Academic Onboarding
+   is only complete once all three are in. Deadline: the Sunday of the participant's batch week. Overdue tasks are flagged. */
+const taskSub=(u,id)=>((DB.tasks||{})[u]||{})[id];
+const aoP=u=>!!(UBY[u]&&UBY[u].aoPassed);
+const tasksDone=u=>aoP(u)||TASKS.every(t=>taskSub(u,t.id));
+const taskDue=u=>UBY[u].batch+7*DAY-1;
+const TASK_W=20;
+const sessTask=n=>TASKS.find(t=>BY[t.after].s===n);
+function sessPct(u,n){if(aoP(u)&&SB(n).c==="onb")return 100;const its=ITEMS.filter(i=>i.s===n&&!isSkipIt(i)),d=its.filter(i=>isDone(u,i)).length,base=its.length?d/its.length:1,t=sessTask(n);
+  return Math.round(t?base*(100-TASK_W)+(taskSub(u,t.id)?TASK_W:0):base*100)}
+/* Course progress: Academic Onboarding = average of its four sessions (each session includes its task); other courses = items done. */
+const coursePct=(u,c)=>c==="onb"?Math.round(cSess("onb").reduce((a,S)=>a+sessPct(u,S.n),0)/cSess("onb").length):Math.round(doneCount(u,c)/lmsItems(c).length*100);
+const taskOpen=(u,t)=>u==="PV"||isDone(u,BY[t.after]);
+const isST=u=>UBY[u]?.type==="st";
+const isPresale=u=>!!UBY[u]?.presale;
+/* 11 Nov: a trainer who is not a master trainer sees only the courses on their account (Trainers.ResponsibleCourses).
+   Participants, center accounts and master trainers see every course. The server sends nothing else (scopeRecords_ in Trainers.gs). */
+const tcSee=c=>{if(UI.role!=="trainer"||UI.center)return true;const m=typeof meT==="function"?meT():null;if(!m||m.master||m.isCenter)return true;return !m.courses||!m.courses.length||m.courses.includes(c)};
+const myCourses=u=>u==="PV"?Object.keys(COURSE):["onb",...(isST(u)?["stm"]:[]),...(isPresale(u)?["psr"]:[])].filter(tcSee);
+const TYPE_LAB={new:"Teacher",st:"Senior Teacher",tl:"Teacher Leader",intl:"International Teacher",ta:"Teaching Assistant",ps:"Public Speaking Teacher"};
+const accessTxt=u=>{const x=UBY[u];return TYPE_LAB[x.type]+(x.emp?" \u00b7 "+x.emp:"")+(x.presale?" \u00b7 Presale":"")};
+const ownItems=u=>myCourses(u).flatMap(c=>cItems(c));
+UBY.PV={id:"PV",name:"Trainer preview",center:"",path:"Preview",email:"",prevEmails:[],enroll:NOW,batch:NOW};
+const TRAINER="L&D Team";
+/* ---------- Accounts, sign-in and batch upload ---------- */
+const TRAINERS=[];
+const DEFAULT_PW=String(B.defaultPw||"");
+const PWHOW=DEFAULT_PW?`the default password (${DEFAULT_PW})`:`a sign-in code: on the sign-in page they choose "Email me a sign-in code"`;
+const PWBACK=DEFAULT_PW?"back to the default":"cleared: next time they sign in with an emailed code";
+const normEmail=e=>String(e||"").trim().toLowerCase();
+const emailOk=e=>/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
+const maskEmail=e=>{const [l,d]=e.split("@");return l.slice(0,2)+"\u2022\u2022\u2022@"+d};
+function findAccount(email){
+  const e=normEmail(email);
+  const t=TRAINERS.find(x=>x.email===e); if(t) return {kind:"trainer",acc:t};
+  const u=USERS.find(x=>x.email===e); if(u) return {kind:"teacher",acc:u};
+  return null;
+}
+function loginView(){
+  const demo=[...TRAINERS.map(t=>[t.email,"Trainer \u00b7 "+t.name]),...USERS.map(u=>[u.email,u.name+" \u00b7 "+(nextItem(u.id)?sLab(nextItem(u.id).s):"Complete")])];
+  return `<section class="login card stack">
+    <img class="loginlogo" src="logo.png" alt="Sparks English" width="220" height="44">
+    <div class="stack" style="gap:6px"><div class="eyebrow">Sparks Teacher Academic Readiness</div><h1 style="font-size:26px;font-weight:800">Sign in to STAR LMS</h1>
+    <p class="muted" style="margin:0">Use the email your trainer registered for your batch. On your first sign-in, use the default password from your trainer, then set your own.</p></div>
+    <form id="loginform" class="stack" style="gap:10px" novalidate>
+      <label class="eyebrow" for="lemail">Email</label><input class="inp" id="lemail" type="email" autocomplete="username" inputmode="email" value="${esc(UI.loginDraft||"")}" placeholder="you@example.com">
+      <label class="eyebrow" for="lpw">Password</label><input class="inp" id="lpw" type="password" autocomplete="current-password" placeholder="Password">
+      <div class="rv wrong" id="lerr" ${UI.loginErr?"":"hidden"}>${esc(UI.loginErr||"")}</div>
+      <button class="btn btn-y" type="submit" style="justify-self:stretch;justify-content:center">Sign in</button>
+    </form>
+    <details class="protobox" style="display:block"><summary>Prototype accounts (password ${DEFAULT_PW})</summary>
+      <div class="stack" style="gap:6px;margin-top:10px">${demo.map(([e,l])=>`<button class="lchip" style="text-align:left" data-act="fill" data-v="${esc(e)}"><b style="font-weight:600">${esc(l)}</b><br><span class="muted num">${esc(e)}</span></button>`).join("")}</div></details>
+  </section>`;
+}
+const meAcc=()=>!UI.auth?null:UI.auth.kind==="trainer"?TRAINERS.find(t=>t.id===UI.auth.id):UBY[UI.auth.id];
+function pwView(){const first=UI.pwMust, forced=first&&B.viaCode;
+  return `<section class="login card stack" id="pwcard"><div class="stack" style="gap:6px"><div class="eyebrow">${first?"Welcome to STAR LMS":"Your account"}</div><h1 style="font-size:24px;font-weight:800">${first?"Set your own password":"Change password"}</h1>
+   <p class="muted" style="margin:0">${forced?`You signed in with an emailed code. Create a password now: you'll use it with your email the next time you sign in.`:first?`You signed in with the default password. Choose your own so only you can open your account.`:"Use at least 6 characters. You'll use it the next time you sign in."}</p></div>
+   <form id="pwform" class="stack" style="gap:12px" novalidate>
+    ${first?"":`<label class="stack" style="gap:6px"><span class="eyebrow">Current password</span><input class="inp" id="pw0" type="password" autocomplete="current-password"></label>`}
+    <label class="stack" style="gap:6px"><span class="eyebrow">New password</span><input class="inp" id="pw1" type="password" autocomplete="new-password" aria-describedby="pwhint"></label>
+    <label class="stack" style="gap:6px"><span class="eyebrow">Confirm new password</span><input class="inp" id="pw2" type="password" autocomplete="new-password"></label>
+    <small class="muted" id="pwhint">At least 6 characters${DEFAULT_PW?", and not the default password":""}.</small>
+    <div class="rv wrong" id="pwerr" role="alert" ${UI.pwErr?"":"hidden"}>${esc(UI.pwErr||"")}</div>
+    <div class="row"><button class="btn btn-y" type="submit">Save password</button>${forced?"":`<button class="link" type="button" data-act="pwlater">${first?"Not now":"Cancel"}</button>`}</div></form>
+   ${first?`<p class="muted" style="margin:0;font-size:12.5px">You can change it any time from <b>Settings</b> at the top of the page. Forgot it later? Choose <b>Forgot password?</b> on the sign-in page.</p>`:""}</section>`}
+function whoChip(){
+  if(!UI.auth) return "";
+  const a=UI.auth.kind==="trainer"?TRAINERS.find(t=>t.id===UI.auth.id):UBY[UI.auth.id];
+  const sub=UI.auth.kind==="trainer"?(a.isCenter?"Center view \u00b7 "+a.center:a.master?"Master trainer":"Trainer"):a.path;
+  return `<div class="row" style="gap:10px"><div style="text-align:right;line-height:1.25"><b style="font-size:13px">${esc(a.name)}</b><div class="muted" style="font-size:11.5px">${esc(sub)}</div></div><button class="btn btn-g" data-act="signout" style="padding:7px 14px">Sign out</button></div>`;
+}
+/* CSV upload */
+function parseCSV(text){
+  text=text.replace(/^\ufeff/,"");
+  const first=text.split(/\r?\n/)[0]||"";
+  const delim=first.includes("\t")?"\t":(first.split(";").length>first.split(",").length?";":",");
+  const rows=[];let row=[],cell="",q=false;
+  for(let i=0;i<text.length;i++){const ch=text[i];
+    if(q){if(ch==='"'){if(text[i+1]==='"'){cell+='"';i++}else q=false}else cell+=ch}
+    else if(ch==='"')q=true; else if(ch===delim){row.push(cell);cell=""}
+    else if(ch==="\n"){row.push(cell);rows.push(row);row=[];cell=""} else if(ch!=="\r")cell+=ch}
+  if(cell!==""||row.length){row.push(cell);rows.push(row)}
+  return rows.filter(r=>r.some(c=>c.trim()!==""));
+}
+const MON={jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,oct:9,nov:10,dec:11,mei:4,agu:7,agt:7,okt:9,des:11};
+function parseDate(s){const t=parseDate0(s);return t}
+const mkDate=(y,mo,d)=>{const x=new Date(y,mo,d);return x.getFullYear()===y&&x.getMonth()===mo&&x.getDate()===d?x.getTime():null};
+function parseDate0(s){
+  s=String(s||"").trim(); let m;
+  if(m=s.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})$/)) return mkDate(+m[1],m[2]-1,+m[3]);
+  if(m=s.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2,4})$/)){let d=+m[1],mo=+m[2],y=+m[3];if(y<100)y+=2000;if(mo>12&&d<=12)[d,mo]=[mo,d];if(mo<1||mo>12||d<1||d>31)return null;return mkDate(y,mo-1,d)}
+  if(m=s.match(/^(\d{1,2})\s+([A-Za-z]{3})[A-Za-z]*\.?\s+(\d{4})$/)){const mo=MON[m[2].toLowerCase()];return mo==null?null:mkDate(+m[3],mo,+m[1])}
+  if(m=s.match(/^([A-Za-z]{3})[A-Za-z]*\.?\s+(\d{1,2}),?\s+(\d{4})$/)){const mo=MON[m[1].toLowerCase()];return mo==null?null:mkDate(+m[3],mo,+m[2])}
+  if(m=s.match(/^\d{5}$/)) return new Date(Date.UTC(1899,11,30)+(+s)*DAY).getTime();
+  return null;
+}
+const fmtDay=t=>new Date(t).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"});
+/* Batches are weekly and start on Monday. */
+function weekStart(t){const d=new Date(t);d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getTime()}
+function isoWeek(t){const d=new Date(t);d.setHours(0,0,0,0);d.setDate(d.getDate()+3-((d.getDay()+6)%7));const w1=new Date(d.getFullYear(),0,4);return 1+Math.round(((d-w1)/864e5-3+((w1.getDay()+6)%7))/7)}
+/* Joined Monday or Tuesday: this week's batch. Joined Wednesday to Sunday: next week's batch (next Monday). */
+function batchStart(t){const d=new Date(t).getDay(),w=weekStart(t);return d===1||d===2?w:w+7*864e5}
+function batchLab(b){return `Batch ${isoWeek(+b)} - ${new Date(+b).toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric"})}`}
+const COLS=[["batchjoindate","Batch Join Date"],["teachername","Teacher Name"],["position","Position"],["placement","Placement"],["email","Email"],["teachertype","Teacher Type"],["presaleteacher","Presale Teacher"]];
+const readType=v=>{v=v.toLowerCase().replace(/[^a-z]/g,"");return {teacher:"new",newteacher:"new",seniorteacher:"st",teacherleader:"tl",internationalteacher:"intl",teachingassistant:"ta",publicspeakingteacher:"ps"}[v]||null};
+const POS_LAB={new:"Teacher",st:"Senior Teacher",tl:"Teacher Leader",intl:"International Teacher",ta:"Teaching Assistant",ps:"Public Speaking Teacher"};
+const readEmp=v=>{v=v.toLowerCase().replace(/[^a-z]/g,"");return {fulltime:"Full time",ft:"Full time",parttime:"Part time",pt:"Part time"}[v]||null};
+const readYes=v=>{v=v.trim().toLowerCase();return ["yes","y","true","1"].includes(v)?true:["no","n","false","0",""].includes(v)?false:null};
+function buildPreview(text,fileName){
+  const rows=parseCSV(text);
+  if(!rows.length) return {fileName,error:"The file is empty."};
+  const head=rows[0].map(h=>h.toLowerCase().replace(/[^a-z]/g,""));
+  const idx={};COLS.forEach(([k])=>idx[k]=head.indexOf(k));
+  const missing=COLS.filter(([k])=>idx[k]<0).map(c=>c[1]);
+  if(missing.length) return {fileName,error:"Missing column"+(missing.length>1?"s":"")+": "+missing.join(", ")+". The first row must have: "+COLS.map(c=>c[1]).join(", ")+"."};
+  const seen=new Set(), out=[];
+  rows.slice(1).forEach((r,i)=>{
+    const g=k=>(r[idx[k]]||"").trim();
+    const rec={line:i+2,name:g("teachername"),position:g("position"),placement:g("placement"),email:normEmail(g("email")),dateRaw:g("batchjoindate")};
+    rec.date=parseDate(rec.dateRaw);rec.type=readType(rec.position);if(rec.type)rec.position=POS_LAB[rec.type];rec.empRaw=g("teachertype");rec.emp=readEmp(rec.empRaw);rec.presaleRaw=g("presaleteacher");rec.presale=readYes(rec.presaleRaw);
+    const errs=[];
+    if(!rec.name)errs.push("No name");
+    if(!rec.email)errs.push("No email"); else if(!emailOk(rec.email))errs.push("Invalid email");
+    if(rec.date==null)errs.push("Unreadable date");
+    if(!rec.type)errs.push(rec.position?`Position \u201c${rec.position}\u201d must be Teacher, Senior Teacher, Teacher Leader, International Teacher, Teaching Assistant or Public Speaking Teacher`:"No Position");
+    if(!rec.emp)errs.push(rec.empRaw?`Teacher Type \u201c${rec.empRaw}\u201d must be Full time or Part time`:"No Teacher Type");
+    if(rec.presale==null)errs.push(`Presale Teacher \u201c${rec.presaleRaw}\u201d must be Yes or No`);
+    if(rec.email&&seen.has(rec.email))errs.push("Email repeated in file");
+    if(TRAINERS.some(t=>t.email===rec.email))errs.push("Email belongs to a trainer");
+    const old=USERS.find(u=>(u.prevEmails||[]).includes(rec.email));
+    if(old)errs.push(`Old email of ${old.name}, who now signs in with their Sparks Gmail`);
+    seen.add(rec.email);
+    const ex=USERS.find(u=>u.email===rec.email);
+    rec.status=errs.length?"error":ex?"update":"new"; rec.msg=errs.join("; ")||(ex?"Already registered: details will be updated, progress kept":"New participant");
+    rec.exId=ex?.id; out.push(rec);
+  });
+  return {fileName,rows:out};
+}
+const SAMPLE_CSV=["Batch Join Date\tTeacher Name\tPosition\tPlacement\tEmail\tTeacher Type\tPresale Teacher",
+ "05/10/2026\tSiti Rahmawati\tTeacher\tSE-BINTARO\tsiti.rahmawati@example.com\tFull time\tYes",
+ "05/10/2026\tKevin Santoso\tTeaching Assistant\tSE-TEBET\tkevin.santoso@example.com\tPart time\tNo",
+ "06/10/2026\tOliver Grant\tInternational Teacher\tSE-BSD\toliver.grant@example.com\tFull time\tNo",
+ "06/10/2026\tDewi Anggraini\tTeacher\tSE-PULOMAS\tdewi.anggraini@example.com\tPart time\tYes",
+ "06/10/2026\tHendra Wijaya\tSenior Teacher\tSE-CIBUBUR\thendra.wijaya@example.com\tFull time\tYes",
+ "06/10/2026\tMaya Sari\tTeacher Leader\tSE-SUNTER\tmaya.sari@example.com\tFull time\tNo",
+ "05/10/2026\tAyu Lestari\tTeacher\tSE-KELAPA GADING\tayu.lestari@example.com\tFull time\tYes",
+ "07/10/2026\tBima Saputra\tTeacher\tSE-DEPOK\tbima.saputra@example\tFull time\tNo",
+ "07/10/2026\tGita Maharani\tTrainer\tSE-TEBET\tgita.maharani@example.com\tContract\tMaybe"].join("\n");
+function uploadCard(){
+  const pv=UI.csv;
+  let body=`<p class="muted" style="margin:0">Upload one CSV per batch. The first row must have these columns: <b>${COLS.map(c=>c[1]).join(", ")}</b>. Each participant's email becomes their sign-in. The first time, they sign in with ${esc(PWHOW)}, then create a password.</p>
+   <div class="note"><b>Which courses each participant sees</b><br>Everyone takes <b>Academic Onboarding</b> first.<br><b>Position</b>: Teacher, Senior Teacher, Teacher Leader, International Teacher, Teaching Assistant or Public Speaking Teacher. Everyone \u2192 Academic Onboarding; Senior Teacher \u2192 also Senior Teacher Mastery.<br><b>Teacher Type</b>: Full time or Part time (recorded only; it doesn't change the courses).<br><b>Presale Teacher</b>: Yes \u2192 also Presale Readiness; No \u2192 not shown.<br>Batch: joined Monday or Tuesday \u2192 that week's batch; Wednesday to Sunday \u2192 next week's batch.<br>Senior Teacher Mastery and Presale Readiness open once Academic Onboarding is complete.</div>
+   ${meT()?.master?`<div class="row"><label class="eyebrow" for="uptrainer">Assign new participants to</label><select id="uptrainer" class="inp" style="width:auto;padding:6px 10px">${onbTrainers().map(t=>`<option value="${t.id}" ${(UI.upTrainer||meT().id)===t.id?"selected":""}>${esc(t.name)}${t.master?" (master)":""}</option>`).join("")}</select></div>`:""}
+   <div class="row"><label class="btn btn-y" for="csvfile" style="cursor:pointer">Choose CSV file</label><input type="file" id="csvfile" accept=".csv,.tsv,.txt,text/csv" style="position:absolute;width:1px;height:1px;opacity:0">
+   <button class="btn btn-g" data-act="samplecsv">Use a sample file</button>${pv?`<span class="muted" style="font-size:12.5px">${esc(pv.fileName)}</span>`:""}</div>`;
+  if(pv&&pv.error) body+=`<div class="rv wrong">${esc(pv.error)}</div>`;
+  if(pv&&pv.rows){
+    const n=pv.rows.filter(r=>r.status==="new").length,u=pv.rows.filter(r=>r.status==="update").length,e=pv.rows.filter(r=>r.status==="error").length;
+    const tag={new:'<span class="chip c-done">New</span>',update:'<span class="chip c-progress">Update</span>',error:'<span class="chip c-bad">Skipped</span>'};
+    body+=`<div class="tbl"><table><thead><tr><th>Row</th><th>Teacher</th><th>Email</th><th>Position \u00b7 Placement</th><th>Teacher Type</th><th>Courses</th><th>Batch join date \u00b7 Batch</th><th>Result</th></tr></thead><tbody>
+     ${pv.rows.map(r=>`<tr><td class="num">${r.line}</td><td>${esc(r.name||"\u2014")}</td><td class="num" style="word-break:break-word;min-width:190px">${esc(r.email||"\u2014")}</td><td>${esc([r.position,r.placement].filter(Boolean).join(" \u00b7 ")||"\u2014")}</td><td>${esc(r.emp||r.empRaw||"\u2014")}</td><td style="min-width:150px">${r.type?esc([COURSE.onb,r.type==="st"?COURSE.stm:"",r.presale?COURSE.psr:""].filter(Boolean).join(" + ")):"\u2014"}</td><td class="num">${r.date!=null?fmtDay(r.date)+`<div class="muted" style="font-size:11.5px">${esc(batchLab(batchStart(r.date)))}</div>`:`<span style="color:var(--bad)">${esc(r.dateRaw||"\u2014")}</span>`}</td><td>${tag[r.status]}<div class="muted" style="font-size:12px">${esc(r.msg)}</div></td></tr>`).join("")}
+     </tbody></table></div>
+     <div class="row"><button class="btn btn-n" data-act="importcsv" ${n+u?"":"disabled"}>Import ${n} new${u?` and update ${u}`:""}</button><button class="link" data-act="cancelcsv">Cancel</button>${e?`<span class="muted" style="font-size:12.5px">${e} row${e>1?"s":""} will be skipped. Fix ${e>1?"them":"it"} in the file and upload again.</span>`:""}</div>
+     <p class="muted" style="margin:0;font-size:12.5px">Dates are read as day/month/year. Check the Batch join date column before importing.</p>`;
+  }
+  return `<section class="card stack"><div class="row"><h2>Upload a batch</h2><button class="link sp" data-act="toggleupload">Close</button></div>${body}</section>`;
+}
+
+const DB={absent:{},progress:{},attempts:{},trainer:{},readiness:{},reflections:{},log:{},gmail:{},questions:{},sim:{}};
+const P=(u,id)=>((DB.progress[u]??={})[id]??={pos:0,furthest:0});
+const ATT=(u,id)=>((DB.attempts[u]??={})[id]??=[]);
+const TR=(u,id)=>(DB.trainer[u]??={})[id];
+function log(u,ev,id,t){const x={t:t??Date.now(),ev,id};(DB.log[u]??=[]).push(x);if(u===UI.uid&&UI.role==="teacher"&&!SERVER_EV.test(ev))SRV.queueLog(x)}
+
+const msTxt=ms=>{const s=Math.max(0,Math.round(ms/1000));return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0")};
+function addAttempt(u,id,correct,total,t,wrong){
+  const a=ATT(u,id), it=BY[id], pct=Math.round(correct/total*100);
+  const rec={no:a.length+1,score:correct,max:total,pct,passed:it.pass?pct>=it.pass:null,at:t,wrong:wrong||[]};
+  rec.dur=t<NOW-36e5?Math.round((3+((total*7+correct*3)%9))*60e3):null; a.push(rec); return rec;
+}
+let QSEQ=10;
+const qWhere=q=>{const it=BY[q.item];return `${it.code} ${short(it)} \u00b7 slide ${q.slide}`};
+function qList(list,trainer){return `<div class="stack" style="gap:8px">${list.slice().sort((a,b)=>a.item.localeCompare(b.item)||a.slide-b.slide).map(q=>`<div class="qrow"><div style="min-width:0"><div class="muted" style="font-size:12px">${trainer&&q.u?`<b style="color:var(--fg)">${esc(UBY[q.u].name)}</b> \u00b7 `:""}${esc(qWhere(q))} \u00b7 ${fmt(q.at)}</div><div>${esc(q.text)}</div></div>${q.status==="discussed"?`<span class="chip c-done">Discussed</span>`:trainer?`<button class="btn btn-g" data-act="qdone" data-u="${q.u}" data-v="${q.id}" style="padding:6px 12px">Mark discussed</button>`:`<span class="chip">Open</span>`}</div>`).join("")}</div>`}
+/* ---------- Rules ---------- */
+function isDone(u,it){
+  if(aoP(u)&&cOf(it)==="onb") return true;
+  if(it.rule==="optional") return !!((DB.reflections[u]||{})[it.id]);
+  if(it.rule==="submitted_task") return !!taskSub(u,it.id);
+  if(it.rule==="reflected") return !!((DB.reflections[u]||{})[it.id])||!!(((DB.rwaived||{})[u]||{})[it.id]);
+  if(it.rule==="self_confirmed") return !!((DB.joined||{})[u]||{})[it.id]||!!TR(u,it.id);
+  if(it.rule==="trainer_marked") return !!TR(u,it.id);
+  if(it.rule==="audio_complete") return !!P(u,it.id).done;
+  const a=ATT(u,it.id);
+  if(it.rule==="submitted") return a.length>0;
+  return a.some(x=>x.passed);
+}
+/* Attendance (live sessions and Meet discussions) is a record only: it never locks anything.
+   A prerequisite that is an attendance item is replaced by that item's own prerequisites. */
+const isAttIt=it=>it.rule==="trainer_marked"&&it.type!=="sim";
+const isSkipIt=it=>isAttIt(it)||it.rule==="optional";   /* attendance records and optional reflections */
+const effPre=it=>it.pre.flatMap(p=>isSkipIt(BY[p])?effPre(BY[p]):[p]);
+const lmsItems=c=>cItems(c).filter(i=>!isSkipIt(i));
+const blockers=(u,it)=>u==="PV"||isAttIt(it)?[]:effPre(it).filter(p=>myCourses(u).includes(cOf(BY[p]))&&!isDone(u,BY[p]));
+const courseDone=(u,c)=>u!=="PV"&&!!UBY[u]&&cOpen(u,c)&&!nextItem(u,c)&&(c!=="onb"||tasksDone(u));
+function canAttempt(u,it){const a=ATT(u,it.id);if(courseDone(u,cOf(it)))return false;if(it.retake==="none")return a.length===0;if(it.retake==="until_pass")return !a.some(x=>x.passed);return true}
+function state(u,it){
+  if(aoP(u)&&cOf(it)==="onb") return "done";
+  if(isAttIt(it)){const r=TR(u,it.id);return r?"attended":(DB.absent[u]||{})[it.id]?"absent":"unmarked"}
+  if(!isDone(u,it)&&timeLock(u,it)) return "locked";
+  if(it.rule==="self_confirmed"&&!isDone(u,it)&&!blockers(u,it).length) return "join";
+  if(isDone(u,it)) return "done";
+  if(timeLock(u,it)) return "locked";
+  if(blockers(u,it).length) return "locked";
+  if(it.rule==="trainer_marked") return "wait";
+  const a=ATT(u,it.id);
+  if(a.length&&!a.some(x=>x.passed)&&it.pass) return "retake";
+  if(it.type==="module"&&P(u,it.id).started) return "progress";
+  return "new";
+}
+const CHIP={joined:["c-done","Joined"],join:["c-wait","Open to join"],attended:["c-done","Attended"],absent:["c-bad","Absent"],unmarked:["","Attendance not marked"],done:["c-done","Completed"],locked:["","Locked"],wait:["c-wait","Waiting for trainer"],retake:["c-bad","Retake needed"],progress:["c-progress","In progress"],new:["","Not started"]};
+const nextItem=(u,c)=>(c?cItems(c):ownItems(u)).find(it=>!isSkipIt(it)&&!isDone(u,it));
+const doneCount=(u,c)=>(c?cItems(c):ownItems(u)).filter(it=>!isSkipIt(it)&&isDone(u,it)).length;
+const onbDone=u=>tcSee("onb")?!nextItem(u,"onb")&&tasksDone(u):!!(DB.onbOK&&DB.onbOK[u]);   /* without onboarding records: the server's yes/no */
+const psrDone=u=>!nextItem(u,"psr");
+const psrOpen=u=>u==="PV"||(isPresale(u)&&onbDone(u));
+const stmOpen=u=>u==="PV"||(isST(u)&&onbDone(u));
+/* Academic Onboarding opens on the batch's Monday: Sessions 1\u20132 on Monday, Sessions 3\u20134 on Tuesday.
+   Presale Readiness and Senior Teacher Mastery open once Academic Onboarding is complete. */
+const openAt=(u,it)=>u==="PV"||cOf(it)!=="onb"?0:UBY[u].batch+(it.s>=3?DAY:0);
+const timeLock=(u,it)=>Date.now()<openAt(u,it);
+const dayTxt=t=>new Date(t).toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"short"});
+const onbStarted=u=>u==="PV"||aoP(u)||Date.now()>=UBY[u].batch;
+const cOpen=(u,c)=>c==="psr"?psrOpen(u):c==="stm"?stmOpen(u):onbStarted(u);
+const best=(u,id)=>{const a=ATT(u,id);return a.length?Math.max(...a.map(x=>x.pct)):null};
+const latest=(u,id)=>{const a=ATT(u,id);return a.length?a[a.length-1]:null};
+const lastAct=u=>{const l=DB.log[u];return l&&l.length?Math.max(...l.map(x=>x.t)):null};
+const req=it=>it.rule==="self_confirmed"?"Google Meet \u00b7 open it to join, then confirm":REQ[it.type];
+const REQ={sim:"Role-play \u00b7 outcome recorded by trainer",live:"Google Meet \u00b7 attendance recorded, doesn't lock the LMS",discussion:"Google Meet \u00b7 attendance recorded, doesn't lock the LMS",module:"Listen to the end",pre_test:"One attempt \u00b7 no pass mark",post_test:"Pass 80% \u00b7 retake only if below",check:"Pass 80% \u00b7 unlimited retakes"};
+const KN=x=>x&&x.reading?"Reading slides":KIND[x&&x.type];
+const KIND={task:"Task",reflection:"Reflection",sim:"Simulation",live:"Live session",discussion:"Trainer discussion",module:"Slides with audio",pre_test:"Pre-test",post_test:"Post-test",check:"Quiz"};
+
+function flags(u){
+  const f=[], n=nextItem(u), user=UBY[u];
+  if(u!=="PV"&&tcSee("onb")&&!aoP(u)&&Date.now()>taskDue(u)) for(const t of TASKS) if(!taskSub(u,t.id)) f.push("Onboarding task overdue: "+t.title);
+  if(u!=="PV"&&typeof cpFlags==="function") f.push(...cpFlags(u));   /* Presale checkpoint hand-ins past their due date */
+  if(!n) return f;
+  for(const it of ITEMS){if(aoP(u)&&cOf(it)==="onb")continue;const a=ATT(u,it.id);if(it.pass&&a.length&&!a.some(x=>x.passed))f.push("Below the pass mark on "+short(it))}
+  for(const id in (DB.absent[u]||{})) if(BY[id]) f.push("Absent: "+short(BY[id]));
+  const sm=DB.sim[u]||[];
+  if(sm.length&&sm[sm.length-1].o==="notyet"&&!isDone(u,BY["PSR-5.2"])) f.push(CPMODE?"Demo: Not Yet Ready":"Presale simulation: not yet cleared");
+  if(n.id===(lmsItems("psr")[0]||{}).id) return f;
+  if(Date.now()<user.batch) return f;
+  const la=lastAct(u)??Math.max(user.enroll,user.batch), idle=Math.floor((Date.now()-la)/DAY);
+  if(idle>=3) f.push(lastAct(u)?"No activity for "+idle+" days":"Not started, enrolled "+idle+" days ago");
+  if(cOf(n)==="onb"&&Date.now()>taskDue(u)) f.push("Behind: Academic Onboarding not finished by "+dayTxt(taskDue(u))+" (still on "+sLab(n.s)+")");
+  return f;
+}
+const simLab=o=>(SIM.outcomes.find(x=>x[0]===o)||[,""])[1];
+function status(u){
+  if(!tcSee("onb")){   /* a trainer without Academic Onboarding: the status of their own course only */
+    const c=myCourses(u).find(x=>x!=="onb"), nm=c==="stm"?"ST Mastery":"Presale";
+    if(!c) return ["",""];
+    if(!onbDone(u)) return ["",nm+" not open yet"];
+    if(c==="psr"&&psrDone(u)) return ["c-done",TR(u,"PSR-5.2")?.o==="support"?"Presale: cleared with support":"Cleared for presale"];
+    if(c==="stm"&&!nextItem(u,"stm")) return ["c-done","ST Mastery complete"];
+    if(flags(u).length) return ["c-bad","Needs attention"];
+    return doneCount(u,c)?["c-progress",nm+" in progress"]:["","Not started"];
+  }
+  if(onbDone(u)){
+    if(!DB.readiness[u]) return ["c-warn","Awaiting readiness decision"];
+    if(isST(u)){if(!nextItem(u))return ["c-done","ST Mastery complete"];if(flags(u).length)return ["c-bad","Needs attention"];return doneCount(u,"stm")?["c-progress","ST Mastery in progress"]:["c-progress","ST Mastery not started"]}
+    if(psrDone(u)) return ["c-done",TR(u,"PSR-5.2")?.o==="support"?"Presale: cleared with support":"Cleared for presale"];
+    if(flags(u).length) return ["c-bad","Needs attention"];
+    if(doneCount(u,"psr")) return ["c-progress","Presale in progress"];
+    return DB.readiness[u].decision==="Ready"?["c-done","Ready"]:["c-warn",DB.readiness[u].decision];
+  }
+  if(flags(u).length) return ["c-bad","Needs attention"];
+  if(doneCount(u)===0) return ["","Not started"];
+  return ["c-progress","In progress"];
+}
+
+/* ---------- Helpers ---------- */
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const short=it=>it.title.replace(/ & Readiness (Discussion|Check)$/,"");
+const fmt=t=>t?new Date(t).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):"\u2014";
+const ago=t=>{if(!t)return "Never";const d=Math.floor((NOW-t)/DAY);return d<=0?"Today":d===1?"Yesterday":d+" days ago"};
+const mmss=s=>{s=Math.max(0,Math.floor(s));return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0")};
+function toast(m){const el=document.getElementById("toast");el.textContent=m;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,/ code: E\w{4}/.test(m)?10000:2400)}
+
+/* ---------- UI state ---------- */
+const UI={auth:null,loginErr:"",loginDraft:"",upload:false,csv:null,batch:"all",role:"teacher",uid:"U101",tab:"journey",session:null,open:null,quiz:null,result:null,sel:null,filter:"all",markOpen:null,seekMsg:"",ccqFb:null,justCleared:null,gmErr:"",gmDraft:""};
+
+/* end of AppCore */

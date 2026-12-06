@@ -1,0 +1,38 @@
+/* STAR app file AppStart */
+/* ---------- Signed-in person and their saved records ---------- */
+(function hydrate(){
+  window.TOKEN=B.token;
+  const me=B.me,S=B.state||{};
+  const fill=(u,R)=>{R=R||{};
+    for(const id in R.progress||{}){const x=R.progress[id];DB.progress[u]??={};DB.progress[u][id]={pos:0,furthest:x.done?0:(x.furthest||0),started:x.started||null,done:x.done||null,heard:x.heard||0,part:x.part||0}}
+    DB.attempts[u]=R.attempts||{};DB.trainer[u]=R.trainer||{};DB.absent[u]=R.absent||{};
+    (DB.joined??={})[u]=R.joined||{};(DB.tasks??={})[u]=R.tasks||{};DB.questions[u]=(R.questions||[]).map(q=>({...q,u}));DB.sim[u]=R.sim||[];(DB.book??={})[u]=R.bookings||[];
+    DB.reflections[u]={};for(const id in R.reflections||{}){const r=R.reflections[id];DB.reflections[u][id]={text:r.text,at:r.at,fb:r.fb,fbBy:r.fbBy,fbAt:r.fbAt,data:r.data||null}}
+    (DB.rwaived??={})[u]=R.rwaived||{};
+    (DB.chk??={})[u]=R.chk||{};(DB.fups??={})[u]=R.fups||[];
+    if(R.gmail)DB.gmail[u]=R.gmail;if(R.readiness)DB.readiness[u]=R.readiness;
+    if(R.onbDone!==undefined)(DB.onbOK??={})[u]=!!R.onbDone;   /* sent instead of the onboarding records to trainers without Academic Onboarding */
+    DB.log[u]=R.lastAct?[{t:R.lastAct,ev:"",id:null}]:[]};
+  const addUser=x=>{x.batch=batchStart(x.enroll||Date.now());x.prevEmails=x.prevEmails||[];USERS.push(x);UBY[x.id]=x};
+  if(B.kind==="teacher"){
+    addUser(me);fill(me.id,S);DB.cpDays=S.days||[];   /* Presale days the teacher may book */
+    UI.auth={kind:"teacher",id:me.id};UI.role="teacher";UI.uid=me.id;
+  }else{
+    for(const t of S.trainers||[])TRAINERS.push(t);
+    if(!TRAINERS.some(t=>t.id===me.id))TRAINERS.push(me);
+    for(const x of S.users||[]){addUser(x);fill(x.id,(S.records||{})[x.id])}
+    DB.repNotes={};DB.repDocs={};
+    for(const k in S.reports||{}){const r=S.reports[k];Object.assign(DB.repNotes,r.notes||{});if(r.url)DB.repDocs[k]={url:r.url,at:fmt(r.at),by:trName(r.by)}}
+    DB.cpKeys=S.cpKeys||{};   /* trainer keys for Presale forms: L&D only */
+    const ST=S.settings||{};DB.cpDays=S.bookDays||[];   /* Presale booking days (L&D) */
+    DB.settings={remind:Object.assign({digest:false,sat:false,inactive:false,psr:false},ST.remind||{}),inactiveDays:ST.inactiveDays||3};
+    UI.auth={kind:"trainer",id:me.id};UI.role="trainer";UI.tTab="home";UI.uid="PV";
+    if(B.kind==="center"){UI.center=me.center||"-";UI.tTab="courses";document.body.classList.add("center")}
+  }
+  UI.pwMust=!!B.mustPw;UI.pwOpen=false;UI.pwErr="";UI.tab="journey";UI.course=null;UI.open=null;
+  if(window.__STAR_TEST)window.__STAR_TEST({ACT,UI,ctx,tick,partEnded,DB,BY,P,partsOf,render,SRV,MEDIA,questions,TASKS,ccqFor,nextItem,isDone,USERS,UBY,TRAINERS,REPQ,mineFor,meT,chkSum,chkSt,CHK});
+})();
+
+render();
+
+/* end of AppStart */

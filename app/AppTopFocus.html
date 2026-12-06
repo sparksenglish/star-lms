@@ -1,0 +1,170 @@
+/* STAR app file AppTopFocus */
+/* ---------- Trainer Top Focus (trainer redesign, stage 1, 10 Nov 2026) ----------
+   Replaces the trainer Home with "Top Focus": totals, course pills and the lists that need the trainer,
+   most urgent first. Each list opens with +. "Tasks to review" opens with the review panel inside.
+   Loads after AppActions and before AppStart. It redefines trainerHome() and navMount() and adds actions to ACT;
+   no other file changes and the server is unchanged (reviews use the existing taskReview action). */
+(function tfCss(){if(document.getElementById("tfcss"))return;const s=document.createElement("style");s.id="tfcss";s.textContent=`
+.tf{display:grid;gap:18px}
+.tf-head h1{font-size:28px;font-weight:700;margin-top:4px}
+.tf-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.tf-tile{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 18px}
+.tf-tile b{display:block;font-size:26px;font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums}
+.tf-card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:20px 16px 16px;display:grid;gap:10px}
+.tf-card>header{padding:0 4px 6px}.tf-card>header h2{font-size:20px;font-weight:700}
+.tf-card>header p{margin:2px 0 0;color:var(--muted);font-size:13px}
+.tf-row{border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.tf-rowbtn{display:flex;align-items:center;gap:14px;width:100%;border:0;background:none;text-align:left;font:inherit;color:var(--fg);padding:14px 18px;cursor:pointer;border-radius:12px}
+.tf-rowbtn:hover{background:var(--surface-2)}
+.tf-plus{flex:none;width:26px;height:26px;border-radius:50%;background:var(--yellow);color:var(--on-yellow);display:grid;place-items:center;font-weight:700;font-size:16px;line-height:1}
+.tf-rowt{flex:1;min-width:0}.tf-rowt b{display:block;font-weight:600;font-size:15px}.tf-rowt span{font-size:13px;color:var(--muted)}
+.tf-n{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}
+.tf-body{border-top:1px solid var(--line);padding:6px 18px 12px}
+.tf-it{display:flex;gap:16px;align-items:center;flex-wrap:wrap;width:100%;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;font:inherit;color:var(--fg);padding:10px 0;cursor:pointer}
+.tf-it:last-child{border-bottom:0}.tf-it:hover b{text-decoration:underline}
+.tf-it>b{font-weight:600;flex:1 1 200px;min-width:0}.tf-it>span{flex:1 1 260px;min-width:0;font-size:13px;color:var(--muted)}
+.tf-it>em{font-style:normal;font-size:13px;font-weight:600}
+.tf-q{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--line)}
+.tf-q:last-child{border-bottom:0}.tf-q>div{flex:1 1 360px;min-width:0}
+.tf-amber{color:var(--warn)!important;font-weight:600}.tf-red{color:var(--bad)!important;font-weight:600}
+.tf-rev{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start;padding:16px 0 6px}
+.tf-list{flex:1 1 300px;min-width:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;max-height:520px;overflow-y:auto}
+.tf-pick{display:flex;gap:12px;align-items:center;width:100%;border:0;border-left:3px solid transparent;border-top:1px solid var(--line);background:var(--surface);text-align:left;font:inherit;color:var(--fg);padding:12px 16px;cursor:pointer}
+.tf-pick:first-child{border-top:0}.tf-pick:hover{background:var(--surface-2)}
+.tf-pick[aria-current="true"]{border-left-color:var(--navy);background:var(--info-bg)}
+.tf-pick>span{flex:1;min-width:0}.tf-pick b{display:block;font-weight:600}.tf-pick small{font-size:12.5px;color:var(--muted)}
+.tf-panel{flex:999 1 460px;min-width:0;border:1px solid var(--line);border-radius:12px;padding:20px 22px;display:grid;gap:14px}
+.tf-panel h3{font-size:18px;font-weight:700;margin-top:4px}
+.tf-panel label{display:grid;gap:6px;font-weight:600;font-size:13px}
+.tf-panel textarea,.tf-panel input{font:inherit;font-weight:400;border:1px solid var(--line);border-radius:12px;padding:10px 14px;background:var(--surface);color:var(--fg)}
+.tf-panel input{max-width:180px}
+.tf-acts{display:flex;gap:12px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:14px}
+.tf-acts .btn-g{background:var(--surface)}
+.tf-prev{background:var(--surface-2);border-radius:10px;padding:10px 12px;font-size:13px}
+.tf-done{padding:18px 4px;color:var(--muted)}
+.tf-batch{display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--line)}
+.tf-batch:last-child{border-bottom:0}.tf-batch>button.tf-bt{flex:1 1 260px;min-width:0;border:0;background:none;text-align:left;font:inherit;color:var(--fg);cursor:pointer;padding:0}
+.tf-batch>button.tf-bt b{display:block;font-weight:600}.tf-batch>button.tf-bt small{font-size:13px;color:var(--muted)}
+.tf-bar{flex:0 1 180px;height:6px;border-radius:99px;background:var(--line);overflow:hidden}.tf-bar i{display:block;height:100%;background:var(--navy)}
+:root[data-theme="dark"] .tf-bar i{background:var(--yellow)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .tf-bar i{background:var(--yellow)}}
+@media (max-width:700px){.tf-head h1{font-size:24px}.tf-rowbtn{padding:12px 14px}.tf-body{padding:6px 14px 12px}}
+`;document.head.appendChild(s)})();
+
+const TF_LISTS=["rev","att","wait","bk","fu","attend","q","ready","chk"];
+const tfAgo=t=>{if(!t)return "";const d=Math.floor((Date.now()-t)/DAY);return d<=0?"today":d===1?"yesterday":d+" days"};
+const tfBatch=b=>"Batch "+isoWeek(+b);
+const tfCourses=(me,mine)=>ALLC.filter(c=>trC(me).includes(c)&&enrolled(mine,c).length);
+/* Everything Top Focus shows, for the courses picked in the pills. Scope rules are the same as everywhere else (enrolled/canSee). */
+function tfData(){
+  const me=meT(),mine=mineFor(me),cs=tfCourses(me,mine),f=cs.includes(UI.tfc)?UI.tfc:"all",use=f==="all"?cs:[f],now=Date.now();
+  const pm=new Map();for(const c of use)for(const u of enrolled(mine,c))pm.set(u.id,u);const people=[...pm.values()];
+  const inC=(u,c)=>use.includes(c)&&myCourses(u.id).includes(c)&&canSee(me,u,c);
+  const rev=[],seen=new Set();
+  for(const c of use)for(const r of revRows(mine,c))if(revWaiting(r.x)){const key=r.u.id+"|"+r.t.id;if(seen.has(key))continue;seen.add(key);rev.push({u:r.u,t:r.t,x:r.x,c,key})}
+  rev.sort((a,b)=>(a.x.at||0)-(b.x.at||0));
+  const att=people.filter(u=>use.some(c=>inC(u,c)&&cStatus(u.id,c)[2]==="attention")).map(u=>({u,why:flags(u.id)}));
+  const wait=[];for(const u of people)for(const c of use)if(inC(u,c)&&cStatus(u.id,c)[2]==="wait"){const n=nextItem(u.id,c);if(n)wait.push({u,c,it:n})}
+  const attend=[];
+  if(use.includes("onb"))for(const t of trainings(mine))if(t.c==="onb"&&now>=t.b&&now<t.b+14*DAY)for(const id of ["ONB-2.4","ONB-4.4"]){const it=BY[id];if(!it)continue;
+    if(now<t.b+(id==="ONB-4.4"?DAY:0)+15*3600e3)continue;
+    const un=t.l.filter(u=>!TR(u.id,id)&&!(DB.absent[u.id]||{})[id]).length;if(un)attend.push({b:t.b,it,un,n:t.l.length})}
+  const q=people.flatMap(u=>(DB.questions[u.id]||[]).filter(x=>x.status!=="discussed"&&BY[x.item]&&inC(u,cOf(BY[x.item]))).map(x=>({...x,u:u.id}))).sort((a,b)=>(a.at||0)-(b.at||0));
+  const onbP=use.includes("onb")?people.filter(u=>inC(u,"onb")):[];
+  const ready=onbP.filter(u=>!aoP(u.id)&&onbDone(u.id)&&!DB.readiness[u.id]);
+  const chk=typeof chkSum==="function"?onbP.map(u=>({u,s:chkSum(u.id)})).filter(x=>x.s&&x.s.waitOld):[];
+  const st=u=>use.filter(c=>inC(u,c)).map(c=>cStatus(u.id,c)[2]);
+  const inTr=people.filter(u=>st(u).some(k=>["progress","attention","wait"].includes(k))).length, notSt=people.filter(u=>{const k=st(u);return k.length&&k.every(x=>x==="new")}).length;
+  const psP=use.includes("psr")?people.filter(u=>inC(u,"psr")):[];   /* Presale bookings and Weak Pass follow-ups (AppCheckpoints) */
+  const bk=typeof cpBookList==="function"?cpBookList(psP):[],fu=typeof cpFuList==="function"?cpFuList(psP):[];
+  return {me,mine,cs,f,use,people,rev,att,wait,bk,fu,attend,q,ready,chk,inTr,notSt}}
+function tfReview(D){
+  const cur=D.rev.find(r=>r.key===UI.tfo)||D.rev[0];if(!cur)return "";
+  const i=D.rev.indexOf(cur),nx=D.rev[i+1]||(i>0?D.rev[0]:null),u=cur.u,x=cur.x,age=x.at?Math.floor((Date.now()-x.at)/DAY):0;
+  const list=D.rev.map(r=>{const a=r.x.at?Math.floor((Date.now()-r.x.at)/DAY):0;return `<button type="button" class="tf-pick" aria-current="${r.key===cur.key}" data-act="tfpick" data-v="${esc(r.key)}"><span><b>${esc(r.u.name)}</b><small>${esc(r.t.title)} \u00b7 ${esc(COURSE[r.c])} \u00b7 ${esc(tfBatch(r.u.batch))}</small></span><small class="${a>=3?"tf-amber":""}">${esc(tfAgo(r.x.at))}</small></button>`}).join("");
+  const resub=x.status==="Resubmitted"||(!!x.fb&&revWaiting(x));
+  return `<div class="tf-rev"><div class="tf-list" role="list" aria-label="Tasks waiting">${list}</div>
+   <div class="tf-panel" id="tfpanel"><div class="row" style="align-items:flex-start;gap:12px;flex-wrap:wrap"><div style="flex:1 1 260px;min-width:0"><div class="eyebrow">${esc(COURSE[cur.c])} \u00b7 Task</div><h3>${esc(cur.t.title)}</h3>
+     <p class="muted" style="margin:2px 0 0;font-size:13px"><button class="link" style="font-size:13px;color:var(--navy)" data-act="sel" data-v="${esc(u.id)}">${esc(u.name)}</button> \u00b7 ${esc(u.path||"")}${u.center?" \u00b7 "+esc(u.center):""} \u00b7 ${esc(tfBatch(u.batch))} \u00b7 submitted ${esc(fmt(x.at))}${age>=3?` <span class="tf-amber">(${age} days ago)</span>`:""}</p></div>
+     ${x.link?`<a class="btn btn-g" href="${esc(x.link)}" target="_blank" rel="noopener">Open submission \u2197</a>`:""}</div>
+    ${hiAnswersHtml(cur.t.id,x)}
+    ${x.note||x.colleague?`<p class="muted" style="margin:0;font-size:13px">${x.colleague?"With "+esc(x.colleague):""}${x.colleague&&x.note?" \u00b7 ":""}${x.note?esc(x.note):""}</p>`:""}
+    ${resub&&x.fb?`<div class="tf-prev"><b style="font-weight:600">Resubmitted after your earlier feedback:</b> ${esc(x.fb)}</div>`:""}
+    <label for="tfrt">Feedback to ${esc(String(u.name||"").split(" ")[0])}<textarea id="tfrt" rows="4" placeholder="What went well, and what to change if you ask for a revision."></textarea></label>
+    <label for="tfrsc"><span>Score <span class="muted" style="font-weight:400">(optional, 0\u2013100; empty = 100 when approved)</span></span><input id="tfrsc" inputmode="numeric" maxlength="3" autocomplete="off"></label>
+    <div class="tf-acts"><button class="btn btn-y" data-act="tfrev" data-st="Approved" data-v="${esc(cur.key)}" data-next="${esc(nx?nx.key:"")}">Approve</button><button class="btn btn-g" data-act="tfrev" data-st="Needs revision" data-v="${esc(cur.key)}" data-next="${esc(nx?nx.key:"")}">Ask for a revision</button>
+     <span class="muted sp" style="font-size:13px">${nx?"Next: "+esc(nx.u.name)+" \u00b7 "+esc(nx.t.title):"Last task in the list"}</span></div></div></div>`}
+function tfItem(u,meta,right,cls){return `<button type="button" class="tf-it" data-act="sel" data-v="${esc(u.id)}"><b>${esc(u.name)}</b><span>${meta}</span>${right?`<em class="${cls||""}">${right}</em>`:""}</button>`}
+function tfRows(D){
+  const L=[
+    {k:"rev",t:"Tasks to review",d:"Onboarding and course tasks waiting for your feedback. Oldest first.",n:D.rev.length,cls:D.rev.some(r=>r.x.at&&Date.now()-r.x.at>=3*DAY)?"tf-amber":"",body:()=>tfReview(D)},
+    {k:"att",t:"Needs attention",d:"Behind, a task overdue, below 80%, absent or no activity for 3 days.",n:D.att.length,cls:D.att.length?"tf-red":"",
+     body:()=>D.att.map(({u,why})=>tfItem(u,esc(tfBatch(u.batch))+(u.center?" \u00b7 "+esc(u.center):""),esc(why[0]||"Needs attention"),"tf-red")).join("")},
+    {k:"wait",t:"Waiting for you to record",d:"Demo results and other steps only a trainer can record.",n:D.wait.length,
+     body:()=>D.wait.map(({u,c,it})=>tfItem(u,esc(COURSE[c])+" \u00b7 "+esc(short(it)),"Record \u2192")).join("")},
+    {k:"bk",t:"Presale bookings",d:"Hands-on session and demo requests to approve, bookings that need a slot, and sessions to mark.",n:D.bk.length,cls:D.bk.length?"tf-amber":"",
+     body:()=>D.bk.map(({u,b,why})=>`<button type="button" class="tf-it" data-act="tpgo" data-v="${esc(u.id)}" data-tab="presale"><b>${esc(u.name)}</b><span>${esc(bkWhat(b))} \u00b7 ${esc(b.st==="Requested"?bkPrefs(b):bkWhen(b))}</span><em class="tf-amber">${esc(why)} \u2192</em></button>`).join("")},
+    {k:"fu",t:"Weak Pass follow-ups",d:"Cleared with a Weak Pass. Coach them on the areas for improvement, then mark the follow-up done.",n:D.fu.length,
+     body:()=>D.fu.map(({u,h})=>`<button type="button" class="tf-it" data-act="tpgo" data-v="${esc(u.id)}" data-tab="presale"><b>${esc(u.name)}</b><span>Demo ${esc(dayOf(h.d.date))} \u00b7 ${esc(numT(h.d.pct))}%</span><em>Follow up \u2192</em></button>`).join("")},
+    {k:"attend",t:"Attendance to mark",d:"Trainer discussions that have happened, with teachers not marked yet.",n:D.attend.length,
+     body:()=>D.attend.map(a=>`<button type="button" class="tf-it" data-act="gobatch" data-c="onb" data-b="${a.b}" data-att="${esc(a.it.id)}"><b>${esc(a.it.code+" "+short(a.it))}</b><span>${esc(tfBatch(a.b))} \u00b7 ${a.un} of ${a.n} not marked</span><em>Mark \u2192</em></button>`).join("")},
+    {k:"q",t:"Questions to discuss",d:"Asked on module slides, not yet marked discussed.",n:D.q.length,
+     body:()=>D.q.slice(0,30).map(x=>`<div class="tf-q"><div><div>${esc(x.text)}</div><div class="muted" style="font-size:12.5px">${esc(UBY[x.u].name)} \u00b7 ${esc(qWhere(x))} \u00b7 ${esc(fmt(x.at))}</div></div><button class="btn btn-g" style="padding:6px 12px" data-act="qdone" data-u="${esc(x.u)}" data-v="${esc(x.id)}">Mark discussed</button></div>`).join("")+(D.q.length>30?`<p class="muted" style="margin:8px 0 0;font-size:13px">and ${D.q.length-30} more</p>`:"")},
+    {k:"ready",t:"Readiness decisions",d:"Academic Onboarding and all tasks complete, no readiness decision yet.",n:D.ready.length,
+     body:()=>D.ready.map(u=>tfItem(u,esc(tfBatch(u.batch))+(u.center?" \u00b7 "+esc(u.center):""),"Decide \u2192")).join("")},
+    {k:"chk",t:"Checklist items waiting on a center",d:"Submitted more than 3 days ago. Open the teacher to send a follow-up.",n:D.chk.length,
+     body:()=>D.chk.map(({u,s})=>tfItem(u,esc(u.center||"")+" \u00b7 "+s.waitOld+" item"+(s.waitOld>1?"s":"")+" waiting","Follow up \u2192")).join("")}
+  ].filter(r=>r.n);
+  if(!L.length)return `<p class="tf-done">You're up to date. Nothing needs you right now.</p>`;
+  const O=Object.assign({rev:true},UI.tfOpen||{});
+  return L.map(r=>`<div class="tf-row"><button type="button" class="tf-rowbtn" data-act="tfx" data-v="${r.k}" aria-expanded="${!!O[r.k]}"><span class="tf-plus" aria-hidden="true">${O[r.k]?"\u2212":"+"}</span><span class="tf-rowt"><b>${esc(r.t)}</b><span>${esc(r.d)}</span></span><span class="tf-n ${r.cls||""}">${r.n}</span></button>${O[r.k]?`<div class="tf-body">${r.body()}</div>`:""}</div>`).join("")}
+function tfBatches(D){
+  const now=Date.now(),T=trainings(D.mine).filter(t=>D.use.includes(t.c)&&(t.c==="onb"?now>=t.b-7*DAY&&now<t.b+21*DAY:t.s.n>t.s.done+t.s.locked));
+  if(!T.length)return "";
+  const meet=t=>{if(t.c!=="onb"||now<t.b)return "";const day=Math.floor((now-t.b)/DAY),it=BY[day===0?"ONB-1.0":day===1?"ONB-3.0":""];return it&&it.meet?`<a class="btn btn-g" style="padding:6px 12px" href="${esc(it.meet)}" target="_blank" rel="noopener">Join ${esc(short(it))} \u2197</a>`:""};
+  const line=t=>{const bits=[t.s.n+" teacher"+(t.s.n===1?"":"s"),"average "+t.s.avg+"%"];if(t.s.attention)bits.push(`<span class="tf-red">${t.s.attention} ${t.s.attention===1?"needs":"need"} attention</span>`);if(t.s.wait)bits.push(`<span class="tf-amber">${t.s.wait} waiting for you</span>`);if(t.c==="onb"&&now<t.b)bits.unshift("starts "+esc(fmtDay(t.b)));return bits.join(" \u00b7 ")};
+  return `<section class="tf-card"><header><h2>Batches now</h2><p>Open a batch for its teachers, attendance, questions and report.</p></header><div style="padding:0 4px">${T.map(t=>`<div class="tf-batch"><button class="tf-bt" data-act="gobatch" data-c="${t.c}" data-b="${t.b}"><b>${esc(COURSE[t.c])} \u00b7 ${esc(tfBatch(t.b))}</b><small>${line(t)}</small></button><div class="tf-bar" aria-hidden="true"><i style="width:${t.s.avg}%"></i></div>${meet(t)}</div>`).join("")}</div></section>`}
+/* Trainer Home = Top Focus. */
+function trainerHome(){
+  const D=tfData(),now=Date.now();
+  const waiting=D.rev.length+D.wait.length+D.bk.length+D.attend.length+D.ready.length;
+  const pills=D.cs.length>1?`<div class="filters" role="group" aria-label="Course"><button aria-pressed="${D.f==="all"}" data-act="tfc" data-v="all">All courses</button>${D.cs.map(c=>`<button aria-pressed="${D.f===c}" data-act="tfc" data-v="${c}">${esc(COURSE[c])}</button>`).join("")}</div>`:"";
+  const tile=(l,v,cls)=>`<div class="tf-tile"><span class="eyebrow">${l}</span><b class="${cls||""}">${v}</b></div>`;
+  return `<div class="tf"><section class="tf-head"><div class="eyebrow">${esc(DOW[new Date(now).getDay()])} ${esc(new Date(now).toLocaleDateString("en-GB",{day:"numeric",month:"long"}))} \u00b7 Week ${isoWeek(now)}</div><h1>My Teachers</h1></section>
+   ${pills}
+   <section class="tf-tiles" aria-label="Totals">${tile("Teachers",D.people.length)}${tile("In training",D.inTr)}${tile("Not started",D.notSt)}${tile("Waiting for you",waiting,waiting?"tf-amber":"")}${tile("Needs attention",D.att.length,D.att.length?"tf-red":"")}</section>
+   <section class="tf-card" aria-labelledby="tfh"><header><h2 id="tfh">Top Focus</h2><p>What needs you now, most urgent first. Each list opens with +. A list disappears when you're up to date.</p></header>${tfRows(D)}</section>
+   ${typeof cpDaysCard==="function"?cpDaysCard():""}${tfBatches(D)}</div>`}
+/* Header tabs: Top Focus, Courses, Teachers, Settings (trainers); Home, Settings (participants). Same behaviour as before, new names. */
+function navMount(){let n=document.getElementById("tnav");const show=!!UI.auth&&!UI.pwMust&&!UI.pwOpen&&!UI.center;
+  if(!n){const b=document.querySelector(".top-in .brand");if(!b)return;n=document.createElement("nav");n.id="tnav";n.className="tnav";n.setAttribute("aria-label","Main");b.after(n)}
+  n.hidden=!show;if(!show){n.innerHTML="";return}
+  const tr=UI.auth.kind==="trainer",cur=tr?(UI.tTab||"home"):(UI.acct?"settings":"home");
+  const L=tr?[["home","Top Focus"],["courses","Courses"],["users","Teachers"],["settings","Settings"]]:[["home","Home"],["settings","Settings"]];
+  const lab=(L.find(x=>x[0]===cur)||L[0])[1];
+  n.innerHTML=`<button class="tnbtn" type="button" data-act="tnav" aria-expanded="${!!UI.navOpen}" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>${lab}</span></button>
+   <div class="tnlist${UI.navOpen?" open":""}">${L.map(([k,l])=>`<button type="button" class="tnl" aria-current="${cur===k?"page":"false"}" ${tr?`data-act="ttab" data-v="${k}"`:`data-act="${k==="home"?"home":"settings"}"`}>${l}</button>`).join("")}</div>`}
+/* Saving a review: one click on Approve or Ask for a revision; the next task opens in place. */
+function tfBusy(on,b){UI.tfBusy=!!on;const p=document.getElementById("tfpanel");if(!p)return;
+  p.querySelectorAll("button,textarea,input").forEach(x=>{x.disabled=!!on});
+  if(on&&b){b.dataset.lab=b.textContent;b.textContent="Saving\u2026"}
+  if(!on)p.querySelectorAll("[data-lab]").forEach(x=>{x.textContent=x.dataset.lab;delete x.dataset.lab});
+  let n=p.querySelector(".chkbusy");
+  if(on&&!n){n=document.createElement("p");n.className="chkbusy";n.setAttribute("role","status");n.innerHTML='<span class="chkspin" aria-hidden="true"></span><span>Saving to STAR LMS\u2026 This can take up to a minute. Please don\u2019t close or reload this tab.</span>';p.querySelector(".tf-acts").before(n)}
+  if(!on&&n)n.remove()}
+addEventListener("beforeunload",e=>{if(UI.tfBusy){e.preventDefault();e.returnValue=""}});
+Object.assign(ACT,{
+  tfx:d=>{UI.tfOpen=Object.assign({rev:true},UI.tfOpen||{});UI.tfOpen[d.v]=!UI.tfOpen[d.v];render()},
+  tfc:d=>{UI.tfc=d.v;UI.tfo=null;render()},
+  tfpick:d=>{if(UI.tfBusy)return;UI.tfo=d.v;render();setTimeout(()=>{const t=document.getElementById("tfrt");if(t)t.focus({preventScroll:true})},30)},
+  tfrev:(d,e)=>{if(UI.tfBusy)return;const k=String(d.v||"").split("|"),u=k[0],id=k[1],st=d.st==="Needs revision"?"Needs revision":"Approved";
+    const tx=((document.getElementById("tfrt")||{}).value||"").trim(),sc=((document.getElementById("tfrsc")||{}).value||"").trim();
+    if(st==="Needs revision"&&!tx){toast("Write what needs to change, so they know what to revise.");document.getElementById("tfrt")?.focus();return}
+    if(st==="Approved"&&sc&&!(/^\d{1,3}$/.test(sc)&&+sc<=100)){toast("The score must be a whole number from 0 to 100, or empty.");return}
+    tfBusy(true,e&&e.target&&e.target.closest("button"));
+    srvDo("taskReview",{u,task:id,status:st,text:tx,score:st==="Approved"?sc:""},r=>{tfBusy(false);
+      Object.assign(((DB.tasks??={})[u]??={})[id]??={},{status:r.status,fb:r.fb,fbBy:r.by,fbAt:r.at,score:r.score??undefined});
+      UI.tfo=d.next||null;toast(r.status==="Approved"?"Approved \u00b7 score "+(r.score??100)+".":"Revision requested. "+String(UBY[u].name||"").split(" ")[0]+" will see your feedback.");render()},
+    x=>{tfBusy(false);toast((x&&x.message)||"Couldn't save. Your feedback is still here: check your connection and try again.")})}
+});
+/* end of AppTopFocus */

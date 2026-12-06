@@ -1,0 +1,363 @@
+/* STAR app file AppActions */
+const ACT={
+  chkopen:d=>{UI.chkF={u:d.u,id:d.v,m:d.m};render();setTimeout(()=>{const x=document.querySelector(".chkf .inp");if(x)x.focus()},0)},
+  chkcancel:()=>{UI.chkF=null;render()},
+  chkshow:d=>{UI.chkShow=d.v;render()},
+  chksub:d=>{const g=id=>((document.getElementById(id)||{}).value||"").trim(),u=UI.uid,id=d.v;
+    const data={item:id,date:g("chkdate"),pic:g("chkpic"),note:g("chknote"),url:g("chkurl")};chkBusy(true,'[data-act="chksub"]',"Submitting\u2026");
+    srvDo("chkSubmit",data,r=>{chkBusy(false);((DB.chk??={})[u]??={})[id]=r;UI.chkF=null;toast(r.st==="Done"?"Marked as done.":"Submitted. Your center will review it.");render()},chkFail)},
+  chkundo:d=>{const u=UI.uid,id=d.v,r=chkRec(u,id);if(!confirm(r&&r.st==="Submitted"?"Withdraw this submission?":"Undo \u201cdone\u201d for this item?"))return;
+    srvDo("chkUndo",{item:id},()=>{delete DB.chk[u][id];render()})},
+  chkrev:d=>{const F=UI.chkF;if(!F)return;const g=id=>((document.getElementById(id)||{}).value||"").trim();
+    const data={u:F.u,item:d.v,action:d.a,approver:g("chkappr"),comment:g("chkcmt")};chkBusy(true,`[data-act="chkrev"][data-a="${d.a}"]`,"Saving\u2026");
+    srvDo("chkReview",data,r=>{chkBusy(false);((DB.chk??={})[F.u]??={})[d.v]=r;UI.chkF=null;toast(d.a==="approve"?"Approved.":d.a==="return"?"Returned to the teacher.":"Marked Not applicable.");render()},chkFail)},
+  chkfu:d=>{UI.chkFu=UI.chkFu===d.v?null:d.v;render()},
+  chkfusend:d=>{const u=d.v,items=[...document.querySelectorAll('input[name="chkfi"]:checked')].map(x=>x.value),msg=((document.getElementById("chkfumsg")||{}).value||"").trim();
+    chkBusy(true,'[data-act="chkfusend"]',"Sending\u2026");
+    srvDo("chkFollow",{u,items,msg},r=>{chkBusy(false);((DB.fups??={})[u]??=[]).push(r);UI.chkFu=null;toast(r.to?"Follow-up sent to "+r.to+".":"Follow-up saved. No email was sent.");render()},chkFail)},
+  chkseen:d=>{srvDo("chkSeen",{id:d.v},r=>{for(const k in DB.fups||{}){const f=(DB.fups[k]||[]).find(x=>x.id===r.id);if(f)Object.assign(f,r)}render()})},
+  chkgo:()=>{UI.acct=false;UI.course="onb";UI.tab="chk";UI.session=null;UI.open=null;render();scrollTo(0,0)},
+  slsalater:()=>{UI.slsaLater=true;if(!UBY[UI.uid].slsaSeen)slsaMark("seen");else render()},
+  tnav:()=>{UI.navOpen=!UI.navOpen;navMount()},
+  role:d=>{UI.role=d.v;UI.open=null;UI.quiz=null;UI.result=null;UI.sel=null;render();scrollTo(0,0)},
+  tab:d=>{UI.tab=d.v;UI.open=null;UI.quiz=null;render()},
+  course:d=>{if(!cOpen(UI.uid,d.v))return;UI.acct=false;UI.course=d.v;UI.tab="journey";UI.session=null;UI.open=null;UI.quiz=null;UI.result=null;render();scrollTo(0,0)},
+  home:()=>{UI.acct=false;UI.course=null;UI.tab="journey";UI.open=null;UI.quiz=null;UI.result=null;render();scrollTo(0,0)},
+  session:d=>{UI.mapOpen=false;UI.tab="journey";UI.session=+d.v;if(UI.role==="teacher")UI.course=SB(+d.v).c;UI.open=null;UI.quiz=null;UI.result=null;render()},
+  open:d=>{const it=BY[d.id];if(blockers(UI.uid,it).length||timeLock(UI.uid,it))return;UI.mapOpen=false;UI.tab="journey";if(UI.role==="teacher")UI.course=cOf(it);else UI.cc=cOf(it);UI.open=d.id;UI.session=it.s;UI.quiz=null;UI.result=null;UI.seekMsg="";
+    if(it.type==="module"&&!P(UI.uid,it.id).started&&UI.uid!=="PV"){P(UI.uid,it.id).started=Date.now();log(UI.uid,"Started module",it.id);SRV.progress(it.id)}
+    render();if(it.type==="module")loadPart(false);document.getElementById("app").scrollIntoView({block:"start"})},
+  back:()=>{UI.open=null;UI.quiz=null;UI.result=null;render()},
+  play:()=>{const c=ctx();if(!c)return;if(c.part.src&&!MEDIA.url[c.part.src]){loadPart(true);return}UI.seekMsg="";
+    if(playing()){stopAudio();paintPlayer();return}
+    const d0=pdur(c);if((c.p.pos||0)>=d0-0.3){c.p.pos=0;if(c.part.src)AEL.currentTime=0}
+    if(c.part.src){AEL.play().catch(()=>{UI.seekMsg="Tap play to start the audio.";paintPlayer()})}
+    else{ENG.sim=setInterval(()=>{const k=ctx();if(!k){stopAudio();return}const d=pdur(k),t=Math.min(d,(k.p.pos||0)+(k.part.view?0.1:0.25));if(t>=d){tick(d);partEnded();return}tick(t)},100)}
+    paintPlayer()},
+  rew:()=>{const c=ctx();if(!c)return;const t=Math.max(0,(c.p.pos||0)-10);if(c.part.src)AEL.currentTime=t;c.p.pos=t;UI.seekMsg="";paintPlayer()},
+  jump:()=>{const c=ctx();if(!c||UI.uid!=="PV")return;const d=pdur(c),t=Math.max(0,d-3);if(!c.free)c.p.furthest=Math.max(c.p.furthest,t);if(c.part.src)AEL.currentTime=t;c.p.pos=t;UI.seekMsg="Jumped to the last 3 seconds of this slide (prototype only).";paintPlayer()},
+  seek:(d,e)=>{const c=ctx();if(!c)return;const rc=document.getElementById("track").getBoundingClientRect(),dur=pdur(c),t=Math.max(0,Math.min(1,(e.clientX-rc.left)/rc.width))*dur;
+    if(c.free||t<=c.p.furthest+0.5){if(c.part.src)AEL.currentTime=t;c.p.pos=t;UI.seekMsg=""}else UI.seekMsg="You can't skip ahead. Keep listening, or go back to replay a part.";paintPlayer()},
+  part:d=>{const c=ctx();if(!c)return;UI.askOpen=false;UI.askDraft="";const j=+d.v;if(j>c.p.heard&&!c.p.done)return;stopAudio();c.p.part=j;SRV.progress(c.it.id);UI.ccqFb=null;UI.justCleared=null;render();loadPart(j===c.p.heard&&!c.p.done&&!c.p.ended&&j>c.i)},
+  prev:()=>{const c=ctx();if(c&&c.i>0)ACT.part({v:c.i-1})},
+  next:()=>{const c=ctx();if(c&&c.i<c.L.length-1&&(c.i<c.p.heard||c.p.done))ACT.part({v:c.i+1})},
+  finish:()=>{const c=ctx();if(c&&c.p.heard>=c.L.length)finishModule()},
+  ccqcheck:()=>{const c=ctx();if(!c)return;const q=ccqFor(c.it,c.i),sel=document.querySelector('input[name="ccq"]:checked');
+    if(!sel){toast("Choose an answer first.");return}
+    const ok=+sel.value===q.a;c.p.ccqTries??={};c.p.ccqTries[c.i+1]=(c.p.ccqTries[c.i+1]||0)+1;
+    log(UI.uid,(ok?"Quick check correct":"Quick check incorrect")+" (slide "+(c.i+1)+")",c.it.id);
+    UI.ccqFb={key:c.it.id+":"+c.i,ok,why:q.why,sel:+sel.value};
+    if(ok){clearSlide(c);toast("Correct. Next slide unlocked.")}
+    render();paintPlayer()},
+  startquiz:d=>{UI.quiz={id:d.id,ans:{},start:Date.now()};UI.result=null;log(UI.uid,"Started assessment",d.id);render();
+    clearInterval(UI.qTimer);UI.qTimer=setInterval(()=>{const el=document.getElementById("qtimer");if(!UI.quiz){clearInterval(UI.qTimer);return}if(el)el.textContent=msTxt(Date.now()-UI.quiz.start)},1000)},
+  cancelquiz:()=>{UI.quiz=null;render()},
+  submitquiz:()=>{if(!UI.quiz||UI.quizBusy)return;const it=BY[UI.quiz.id],qs=questions(it.id),q0=UI.quiz;UI.quizBusy=true;
+    const b=document.getElementById("submitq");if(b){b.disabled=true;b.textContent="Submitting\u2026"}
+    SRV.call("attempt",{item:it.id,answers:qs.map((_,i)=>q0.ans[i]),started:q0.start})
+     .then(r=>{const rec=r.rec;ATT(UI.uid,it.id).push(rec);(DB.log[UI.uid]??=[]).push({t:rec.at,ev:"Submitted",id:it.id});clearInterval(UI.qTimer);UI.result={id:it.id,rec,review:r.review};UI.quiz=null;
+       toast(rec.passed==null?"Pre-test recorded.":rec.passed?"Passed. The next item is unlocked.":"Score recorded. You can retake it.")})
+     .catch(e=>toast(e.message||"Couldn't submit. Your answers are still here; try again."))
+     .finally(()=>{UI.quizBusy=false;render()})},
+  reflect:d=>{const v=document.getElementById("refl").value.trim();if(!v){toast("Write your reflection first.");return}
+    srvDo("reflect",{item:d.id,text:v},r=>{(DB.reflections[UI.uid]??={})[d.id]={text:v,at:r.at,fb:"",fbBy:"",fbAt:0};log(UI.uid,"Submitted reflection",d.id);toast("Reflection submitted.");render()})},
+  joined:d=>{const jb=document.querySelector('[data-act="joined"]');if(jb){if(jb.disabled)return;jb.disabled=true;jb.setAttribute("aria-busy","true");jb.innerHTML='<span class="spin" aria-hidden="true"></span> Saving\u2026 unlocking the next item'}
+    srvDo("join",{item:d.id},r=>{const t=r.at||Date.now();((DB.joined??={})[UI.uid]??={})[d.id]=t;if(!TR(UI.uid,d.id))(DB.trainer[UI.uid]??={})[d.id]={att:"Joined (self-reported)",self:true,part:"",notes:"",by:UBY[UI.uid].name,at:t};log(UI.uid,"Confirmed joining",d.id);
+    toast("Thanks for joining. The next item is unlocked.");const nx=nextItem(UI.uid);if(nx)ACT.open({id:nx.id});else render()},
+      e=>{toast((e&&e.message)||"Couldn't save. Check your connection and try again.");render()})},
+  filter:d=>{UI.filter=d.v;render()},
+  tssubmit:d=>{const id=d.id,v=((document.getElementById("ts-link")||{}).value||"").trim();
+    if(!/^https:\/\/\S+$/.test(v)){toast("Paste the full link to your work (it starts with https://).");return}
+    const b=document.querySelector('[data-act="tssubmit"]');if(b){b.disabled=true;b.textContent="Submitting\u2026"}
+    srvDo("task",{task:id,link:v},r=>{const box=((DB.tasks??={})[UI.uid]??={});box[id]={...(box[id]||{}),link:v,at:r.at,status:r.status};UI.taskEdit=null;log(UI.uid,"Submitted task",id);
+      toast(r.status==="Resubmitted"?"Resubmitted. Your trainer will review it again.":"Task submitted.");render()},
+      e=>{if(b){b.disabled=false;b.textContent="Submit"}toast((e&&e.message)||"Couldn't save. Check your connection and try again.")})},
+  trevopen:d=>{UI.trev=d.id;render();setTimeout(()=>document.getElementById("trv")?.focus(),30)},
+  trevcancel:()=>{UI.trev=null;render()},
+  treview:d=>{const u=UI.sel,v=(document.getElementById("trv")||{}).value||"",sc=((document.getElementById("trs")||{}).value||"").trim();
+    if(d.v==="Approved"&&sc&&!(/^\d{1,3}$/.test(sc)&&+sc<=100)){toast("The score must be a whole number from 0 to 100, or empty.");return}
+    if(d.v==="Needs revision"&&!v.trim()){toast("Write what needs to change, so they know what to revise.");return}
+    srvDo("taskReview",{u,task:d.id,status:d.v,text:v.trim(),score:d.v==="Approved"?sc:""},r=>{Object.assign(((DB.tasks??={})[u]??={})[d.id]??={},{status:r.status,fb:r.fb,fbBy:r.by,fbAt:r.at,score:r.score??undefined});UI.trev=null;
+      toast(r.status==="Approved"?"Task approved.":"Revision requested. "+UBY[u].name.split(" ")[0]+" will see your feedback.");render()})},
+  redit:d=>{UI.redit=d.id;render()},
+  rcancel:()=>{UI.redit=null;render()},
+  rsubmit:d=>{const id=d.id,qs=REFQ[id]||[],ans=qs.map((_,i)=>((document.getElementById("rq"+i)||{}).value||"").trim());
+    if(ans.some(a=>!a)){toast("Answer every question.");return}
+    const MIN=BY[id].rule==="optional"?0:REFMIN,w=ans.reduce((n,a)=>n+wcount(a),0);if(w<MIN){toast("Write at least "+MIN+" words in total (you have "+w+").");return}
+    const b=document.querySelector('[data-act="rsubmit"]');if(b){b.disabled=true;b.textContent="Saving\u2026"}
+    srvDo("reflect",{item:id,answers:ans},r=>{const old=(DB.reflections[UI.uid]||{})[id]||{};
+      (DB.reflections[UI.uid]??={})[id]={text:qs.map((q,i)=>q+"\n"+ans[i]).join("\n\n"),at:r.at,fb:old.fb||"",fbBy:old.fbBy||"",fbAt:old.fbAt||0,data:{kind:"session",q:qs,a:ans}};
+      UI.redit=null;if(UI.rdraft)delete UI.rdraft[id];log(UI.uid,"Submitted session reflection",id);toast(BY[id].rule==="optional"?"Reflection saved.":"Reflection submitted. The next session is open.");render()},
+      e=>{if(b){b.disabled=false;b.textContent="Submit reflection"}toast((e&&e.message)||"Couldn't save. Check your connection and try again.")})},
+  jtoggle:d=>{const s=+d.v;(UI.jopen??={})[s]=!mapOpen(SB(s),nextItem(UI.uid));render()},
+  hlclose:()=>{UI.hl=null;document.querySelectorAll(".hlbar").forEach(x=>x.remove());document.querySelectorAll("mark.hl").forEach(m=>m.replaceWith(m.textContent))},
+  stchips:()=>{const v=document.getElementById("st-chips").value;srvDo("searchChips",{chips:v},r=>{SCHIPS=r.chips;SRCH.idx=null;toast("Search suggestions saved.");render()})},
+  jall:()=>{UI.jall=!UI.jall;UI.jopen={};render()},
+  mapopen:()=>{UI.mapOpen=true;render();const m=document.getElementById("mapcol");if(m)m.scrollTop=0},
+  mapclose:()=>{UI.mapOpen=false;render()},
+  taskedit:d=>{UI.taskEdit=d.id;render()},
+  opentask:d=>{const t=TASKS.find(x=>x.id===d.id);if(!taskOpen(UI.uid,t))return;UI.tab="tasks";UI.open=null;render();const el=document.getElementById("task-"+d.id);if(el&&el.scrollIntoView)el.scrollIntoView({block:"start"})},
+  taskcancel:()=>{UI.taskEdit=null;render()},
+  fclear:()=>{UI.batch="all";UI.fCenter="all";UI.fRole="all";UI.fTrainer="all";UI.filter="all";render()},
+  tk:d=>{UI.tk=d.v;render()},
+  tklang:d=>{UI.tkLang=d.v;render()},
+  print:()=>{try{window.print()}catch(e){toast("Printing isn't available here.")}},
+  copyscript:()=>{const t=document.getElementById("scripttxt");if(!t)return;t.focus();t.select();const ok=()=>toast("Script copied.");const fall=()=>{try{document.execCommand("copy")?ok():toast("Select the text and copy it.")}catch(e){toast("Select the text and copy it.")}};
+    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t.value).then(ok,fall);else fall()},
+  simsave:()=>{const o=document.querySelector('input[name="simo"]:checked');if(!o){toast("Choose an outcome first.");return}
+    const got=[...document.querySelectorAll('input[name="simc"]:checked')].map(x=>+x.value),notes=document.getElementById("simnote").value.trim(),u=UI.sel;
+    srvDo("sim",{u,o:o.value,got,notes},r=>{(DB.sim[u]??=[]).push(r.run);if(r.trainer)(DB.trainer[u]??={})["PSR-5.2"]=r.trainer;
+      toast(r.trainer?"Presale clearance saved.":"Saved. The simulation stays open for a re-run.");UI.markOpen=null;render()})},
+  ttab:d=>{stopAudio();UI.tTab=d.v;if(d.v==="content")UI.cc=null;if(d.v==="home"||d.v==="courses"){UI.tc=null;UI.tb=null;UI.trep=false}UI.ctab="batches";UI.uform=null;UI.upload=false;UI.csv=null;UI.att=null;UI.open=null;UI.sel=null;UI.quiz=null;UI.result=null;if(d.v==="content")UI.uid="PV";render();scrollTo(0,0)},
+  ask:()=>{const c=ctx();const el=document.getElementById("askq");const v=(el&&el.value||"").trim();if(!c)return;if(!v){toast("Type your question first.");return}
+    srvDo("ask",{item:c.it.id,slide:c.part.n,text:v},r=>{(DB.questions[UI.uid]??=[]).push({id:r.id,item:c.it.id,slide:c.part.n,text:v,at:r.at,status:"open"});
+    log(UI.uid,"Asked a question (slide "+c.part.n+")",c.it.id);UI.askDraft="";UI.askOpen=true;toast("Question sent to your trainer.");render();paintPlayer()})},
+  qdone:d=>{const q=(DB.questions[d.u]||[]).find(x=>x.id===d.v);if(!q)return;
+    srvDo("qdone",{u:d.u,id:d.v},r=>{q.status="discussed";q.by=r.by;q.dat=r.at;toast("Marked as discussed.");render()})},
+  qfilter:d=>{UI.qfilter=d.v;render()},
+  qdoneall:()=>{const L=(UI.qopen||[]).slice();if(!L.length)return;
+    if(!confirm("Mark "+L.length+" question"+(L.length===1?"":"s")+" from this batch as discussed?"))return;
+    const b=document.querySelector('[data-act="qdoneall"]');if(b){b.disabled=true;b.textContent="Saving\u2026"}
+    srvDo("qdoneAll",{list:L},r=>{L.forEach(x=>{const q=(DB.questions[x.u]||[]).find(y=>y.id===x.id);if(q){q.status="discussed";q.by=r.by;q.dat=r.at}});
+      toast(r.n+" question"+(r.n===1?"":"s")+" marked as discussed.");render()},
+      e=>{if(b){b.disabled=false;b.textContent="Mark all discussed ("+L.length+")"}toast((e&&e.message)||"Couldn't save. Check your connection and try again.")})},
+  fill:d=>{UI.loginDraft=d.v;UI.loginErr="";render();const pw=document.getElementById("lpw");if(pw){pw.value=DEFAULT_PW;pw.focus()}},
+  signout:()=>{stopAudio();signOut();return;UI.tTab="people";const who=UI.auth;UI.auth=null;UI.loginErr="";UI.loginDraft="";UI.open=null;UI.quiz=null;UI.result=null;UI.sel=null;UI.upload=false;UI.csv=null;UI.session=null;UI.tab="journey";UI.course=null;UI.tTab="home";UI.tc=null;UI.tb=null;UI.att=null;
+    if(who&&who.kind==="teacher")log(who.id,"Signed out",null);render();scrollTo(0,0)},
+  sync:()=>{if(UI.syncing)return;UI.syncing=true;render();
+    srvDo("sync",{},r=>{UI.syncing=false;for(const x of r.users||[])mergeUser(x);UI.syncRes=r;UI.uform=null;UI.upload=false;
+      toast(r.added.length||r.updated.length?`Added ${r.added.length}, updated ${r.updated.length}.`+(r.skipped.length?` ${r.skipped.length} skipped.`:""):r.skipped.length?`Nothing new. ${r.skipped.length} row${r.skipped.length>1?"s":""} skipped.`:"Already up to date.");
+      if(UI.tTab!=="users"&&!UI.sel){UI.tTab="users"}render();document.getElementById("synccard")?.scrollIntoView({block:"start"})},
+      e=>{UI.syncing=false;toast(e.message||"The sync didn't work. Try again.");render()})},
+  userdel:d=>{const x=UBY[d.v];if(!x)return;const a=prompt("This deletes "+x.name+" and all their records. It can't be undone.\n\nType DELETE to confirm.");if(a===null)return;
+    if(a.trim()!=="DELETE"){toast("Not deleted. Type DELETE in capitals to confirm.");return}
+    srvDo("deleteUser",{id:x.id,confirm:"DELETE"},()=>{const i=USERS.indexOf(x);if(i>=0)USERS.splice(i,1);delete UBY[x.id];
+      for(const k of ["progress","attempts","trainer","absent","joined","tasks","reflections","questions","sim","log","gmail","readiness"])if(DB[k])delete DB[k][x.id];
+      UI.uform=null;UI.sel=null;UI.tTab="users";toast(x.name+" was deleted.");render();scrollTo(0,0)})},
+  trdel:d=>{const t=TRAINERS.find(x=>x.id===d.v);if(!t||t.id===UI.auth.id)return;const n=USERS.filter(u=>u.trainer===t.id).length;
+    if(n){toast(t.name+" still has "+n+" onboarding participant"+(n>1?"s":"")+". Reassign them first with Edit details.");return}
+    const a=prompt("Delete the trainer account for "+t.name+"? They will no longer be able to sign in.\n\nType DELETE to confirm.");if(a===null)return;
+    if(a.trim()!=="DELETE"){toast("Not deleted. Type DELETE in capitals to confirm.");return}
+    srvDo("deleteTrainer",{id:t.id,confirm:"DELETE"},()=>{TRAINERS.splice(TRAINERS.indexOf(t),1);toast(t.name+" was deleted.");render()})},
+  syncclose:()=>{UI.syncRes=null;render()},
+  toggleupload:()=>{UI.uform=null;UI.upload=!UI.upload;UI.att=null;if(!UI.upload)UI.csv=null;render()},
+  samplecsv:()=>{UI.csv=buildPreview(SAMPLE_CSV,"sample-batch.csv");render()},
+  cancelcsv:()=>{UI.csv=null;render()},
+  importcsv:()=>{const pv=UI.csv;if(!pv||!pv.rows)return;const ok=pv.rows.filter(r=>r.status!=="error");if(!ok.length){toast("No rows to import. Fix the rows marked in red first.");return}
+    const rows=ok.map(r=>({line:r.line,name:r.name,position:r.position,placement:r.placement,email:r.email,date:r.dateRaw,emp:r.empRaw,presale:r.presaleRaw}));
+    const b=document.querySelector('[data-act="importcsv"]');if(b){b.disabled=true;b.textContent="Importing\u2026"}
+    srvDo("importUsers",{rows,file:pv.fileName,trainer:meT()?.master?(UI.upTrainer||meT().id):undefined},r=>{
+      for(const x of r.users||[]){const isNew=!UBY[x.id];mergeUser(x);if(isNew)log(x.id,"Registered by "+meName()+" ("+batchLab(UBY[x.id].batch)+")",null)}
+      const e=r.errors||[];UI.csv=null;UI.upload=false;UI.filter="all";
+      toast(`Imported ${r.added} new participant${r.added===1?"":"s"}${r.updated?`, updated ${r.updated}`:""}.`+(e.length?` ${e.length} row${e.length>1?"s":""} skipped: line ${e.map(x=>x.line).join(", ")} (${e[0].msg}).`:""));render()},
+      e=>{toast(e.message||"The upload didn't go through. Try again.");render()})},
+  sel:d=>{UI.sel=d.v;UI.markOpen=null;render();scrollTo(0,0)},
+  pgq:d=>{const pid=pgOf(d.v),S=pgS(pid);S.open.has(d.v)?S.open.delete(d.v):S.open.add(d.v);delete S.from[d.v];render()},
+  pggo:d=>{pgGo(pgOf(d.v),d.v,d.from)},
+  pgtopic:d=>{pgS(d.p).topic=d.v;render()},
+  pgreset:d=>{const S=pgS(d.v);S.q="";S.topic="all";render();const i=document.getElementById("pgsearch");if(i)i.focus()},
+  pgall:d=>{const S=pgS(d.v),F=pgItems(d.v).filter(f=>f.kind==="faq"&&pgFaqMatch(f,S)),all=F.length&&F.every(f=>S.open.has(f.id));F.forEach(f=>all?S.open.delete(f.id):S.open.add(f.id));render()},
+  pgarea:d=>{const S=pgS(d.p);S.open.has(d.v)?S.open.delete(d.v):S.open.add(d.v);render()},
+  pgareas:d=>{const S=pgS(d.v),A=pgItems(d.v).filter(i=>i.kind==="area"),all=A.every(a=>S.open.has(a.id));A.forEach(a=>all?S.open.delete(a.id):S.open.add(a.id));render()},
+  pgf:d=>{pgS(d.p).f=d.v;render()},
+  cvc:d=>{UI.cvc=d.v;UI.cvb="all";render()},
+  cvb:d=>{UI.cvb=d.v;render()},
+  unsel:()=>{UI.sel=null;render()},
+  markopen:d=>{UI.markOpen=d.id;render()},
+  attopen:()=>{UI.att={item:null,batch:UI.tc&&UI.tb!=null&&UI.tb!=="all"?String(UI.tb):UI.tTab==="teachers"?(UI.batch||"all"):"all"};UI.upload=false;render()},
+  tcourse:d=>{UI.tc=d.v;UI.cc=d.v;UI.tb=null;UI.att=null;UI.upload=false;UI.tTab="courses";UI.ctab="batches";UI.open=null;render();scrollTo(0,0)},
+  tbatch:d=>{UI.tb=d.v;UI.trep=false;UI.att=null;UI.upload=false;render();scrollTo(0,0)},
+  treport:()=>{UI.trep=true;UI.att=null;UI.upload=false;render();scrollTo(0,0)},
+  trepclose:()=>{UI.trep=false;render();scrollTo(0,0)},
+  repgdoc:async d=>{if(UI.repBusy)return;const me=meT(),mine=mineFor(me),R=repData(me,mine,d.c,d.b);
+    (UI.repErr??={})[R.key]=null;UI.repBusy=true;render();
+    try{await REPQ.flush();let D;try{D=await loadDocx()}catch(x){throw{t:"Couldn't load the Word builder.",m:"Check your connection and try again."}}
+      const blob=await buildDocx(D,R),title=`${R.title} - Batch ${R.wk} - ${COURSE[d.c]}`;
+      const r=await SRV.call("reportDoc",{c:d.c,b:d.b,title,name:batchLab(+d.b),b64:b64(await blob.arrayBuffer())});
+      (DB.repDocs??={})[R.key]={id:r.id,url:r.url,at:fmt(r.at),by:r.by};toast("Google Doc created in Batch Reports.")}
+    catch(e){if(!(e&&e.error==="auth"))UI.repErr[R.key]=e&&e.t?e:{t:"The Google Doc wasn't created.",m:(e&&e.message)||"Try again in a moment.",folder:true}}
+    finally{UI.repBusy=false;render()}},
+  repdocx:async d=>{const me=meT(),mine=mineFor(me),R=repData(me,mine,d.c,d.b);toast("Preparing the Word file\u2026");
+    try{const D=await loadDocx(),blob=await buildDocx(D,R),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=`${R.title} - Batch ${R.wk} - ${COURSE[d.c]}.docx`;
+      document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},5000);toast("Word file ready. If it didn't download, use Create Google Doc and download it from Google Docs.")}
+    catch(e){toast("Couldn't create the Word file. Check your connection and try again.")}},
+  ccourse:d=>{UI.cc=d.v;UI.open=null;render();scrollTo(0,0)},
+  chome:()=>{UI.cc=null;UI.open=null;render();scrollTo(0,0)},
+  thome:()=>{stopAudio();UI.tc=null;UI.tb=null;UI.att=null;UI.upload=false;UI.tTab="courses";UI.open=null;render();scrollTo(0,0)},
+  attclose:()=>{UI.att=null;render()},
+  gobatch:d=>{stopAudio();UI.tTab="courses";UI.tc=d.c;UI.cc=d.c;UI.tb=d.b;UI.ctab="batches";UI.sel=null;UI.trep=false;UI.open=null;UI.upload=false;UI.att=d.att?{item:d.att==="1"?null:d.att,batch:String(d.b)}:null;render();scrollTo(0,0)},
+  rvf:d=>{UI.rvf=d.v;UI.rvo=null;render()},
+  rvopen:d=>{UI.rvo=d.v;render();setTimeout(()=>document.getElementById("rvt")?.focus(),30)},
+  rvcancel:()=>{UI.rvo=null;render()},
+  rvsave:d=>{const st=(document.getElementById("rvs")||{}).value||"Approved",sc=((document.getElementById("rvsc")||{}).value||"").trim(),tx=((document.getElementById("rvt")||{}).value||"").trim();
+    if(st==="Needs revision"&&!tx){toast("Write what needs to change, so they know what to revise.");return}
+    if(sc&&!(/^\d{1,3}$/.test(sc)&&+sc<=100)){toast("The score must be a whole number from 0 to 100, or empty.");return}
+    srvDo("taskReview",{u:d.u,task:d.id,status:st,text:tx,score:st==="Approved"?sc:""},r=>{Object.assign(((DB.tasks??={})[d.u]??={})[d.id]??={},{status:r.status,fb:r.fb,fbBy:r.by,fbAt:r.at,score:r.score??undefined});UI.rvo=null;
+      toast(r.status==="Approved"?"Approved \u00b7 score "+(r.score??100)+".":"Revision requested. "+UBY[d.u].name.split(" ")[0]+" will see your feedback.");render()})},
+  revgo:d=>{ACT.tcourse({v:d.v});UI.ctab="review";render()},
+  ctab:d=>{stopAudio();UI.ctab=d.v;UI.rvo=null;UI.open=null;UI.quiz=null;UI.result=null;UI.att=null;UI.tb=null;UI.trep=false;if(d.v==="content"){UI.uid="PV";UI.cc=UI.tc}render()},
+  useradd:()=>{UI.upload=false;UI.csv=null;UI.uform={id:null};render();document.getElementById("uform")?.scrollIntoView({block:"start"})},
+  useredit:d=>{UI.uform={id:d.v};render();document.getElementById("uform")?.scrollIntoView({block:"start"})},
+  uformclose:()=>{UI.uform=null;render()},
+  usersave:()=>{const me=meT(),f=UI.uform,g=id=>(document.getElementById(id)?.value||"").trim();
+    const v={name:g("uf-name"),email:normEmail(g("uf-email")),pos:g("uf-pos"),center:g("uf-center"),date:g("uf-date"),emp:g("uf-emp"),presale:g("uf-presale"),trainer:me.master?g("uf-trainer"):(f.id?UBY[f.id].trainer:me.id)};
+    const bad=m=>{UI.uform={...f,v,err:m};render()};const t=parseDate(v.date);
+    if(!v.name)return bad("Add the teacher's name.");
+    if(!emailOk(v.email))return bad("Enter a valid email address.");
+    if(!v.center)return bad("Add the placement (center).");
+    if(t==null)return bad("Pick a valid batch join date.");
+    const reset=!!document.getElementById("uf-reset")?.checked,ob=f.id?UBY[f.id].batch:null;
+    const b=document.querySelector('[data-act="usersave"]');if(b){b.disabled=true;b.textContent="Saving\u2026"}
+    srvDo("userSave",{id:f.id||"",name:v.name,email:v.email,pos:v.pos,center:v.center,date:v.date,emp:v.emp,presale:v.presale,trainer:me.master?v.trainer:"",reset},r=>{
+      const x=mergeUser(r.user);UI.uform=null;
+      if(f.id){log(x.id,"Details updated by "+me.name,null);toast((ob!==x.batch?"Saved. Moved to "+batchLab(x.batch)+".":"Saved.")+(reset?" Their password is "+PWBACK+".":""))}
+      else{log(x.id,"Added by "+me.name+" ("+batchLab(x.batch)+")",null);toast("Added "+x.name+" to "+batchLab(x.batch)+".")}
+      render()},e=>bad(e.message||"Couldn't save. Try again."))},
+  stprofile:()=>{const me=meT(),n=(document.getElementById("st-name").value||"").trim(),pb=(document.getElementById("st-prep").value||"").trim();if(!n){toast("Your name can't be empty.");return}
+    srvDo("profile",{name:n,prepBy:pb},r=>{me.name=r.trainer.name;me.prepBy=r.trainer.prepBy||"";toast("Profile saved.");render()})},
+  settings:()=>{if(UI.auth&&UI.auth.kind==="trainer"){UI.sel=null;UI.tTab="settings"}else{UI.acct=true;UI.open=null;UI.quiz=null}render();scrollTo(0,0)},
+  pwopen:()=>{UI.pwOpen=true;UI.pwErr="";render();scrollTo(0,0);setTimeout(()=>document.getElementById("pw0")?.focus(),0)},
+  pwlater:()=>{if(UI.pwMust&&B.viaCode)return;UI.pwMust=false;UI.pwOpen=false;UI.pwErr="";render()},
+  trreset:d=>{const t=TRAINERS.find(x=>x.id===d.v);if(!t||t.id===UI.auth.id)return;if(!confirm(DEFAULT_PW?"Reset "+t.name+"'s password to the default ("+DEFAULT_PW+")?":"Reset "+t.name+"'s password? They'll sign in with an emailed code next time and create a new one."))return;
+    srvDo("trainerReset",{id:t.id},()=>{t.pwChanged=null;toast(t.name+"'s password is "+PWBACK+". They'll be asked to set a new one.");render()})},
+  stpw:()=>{const me=meT(),a=document.getElementById("st-pw1").value,b=document.getElementById("st-pw2").value;if(a.length<6){toast("Use at least 6 characters.");return}if(a!==b){toast("The two passwords don't match.");return}me.pw=a;toast("Password changed.");render()},
+  utab:d=>{UI.uTab=d.v;UI.uform=null;UI.upload=false;UI.csv=null;UI.tform=null;UI.stErr="";render()},
+  gotrainers:()=>{UI.tTab="users";UI.uTab="trainers";UI.sel=null;UI.uform=null;UI.upload=false;UI.tform=null;render();scrollTo(0,0)},
+  tformopen:()=>{UI.tform={};UI.stErr="";render();document.getElementById("tform")?.scrollIntoView({block:"start"})},
+  tformclose:()=>{UI.tform=null;UI.stErr="";render()},
+  staddtr:()=>{const g=id=>(document.getElementById(id)?.value||"").trim(),n=g("nt-name"),e=normEmail(g("nt-email")),m=g("nt-role")==="1",cs=ALLC.filter(c=>document.getElementById("nt-c-"+c)?.checked);
+    UI.stErr=!n?"Add the trainer's name.":!emailOk(e)?"Enter a valid email address.":TRAINERS.some(t=>t.email===e)||USERS.some(u=>u.email===e)?"That email is already in use.":!m&&!cs.length?"Choose at least one course they are responsible for.":"";
+    if(UI.stErr){UI.tform={n,e,m,c:cs};render();return}
+    srvDo("trainerAdd",{name:n,email:e,master:m,courses:cs},r=>{mergeTrainer(r.trainer);UI.tform=null;
+      toast(n+" added as "+(m?"master trainer":"trainer for "+r.trainer.courses.map(c=>COURSE[c]).join(", "))+". They sign in with "+PWHOW+".");render()},
+      x=>{UI.stErr=x.message||"Couldn't add the trainer.";UI.tform={n,e,m,c:cs};render()})},
+  strole:d=>{const t=TRAINERS.find(x=>x.id===d.v);if(!t||t.id===UI.auth.id)return;
+    if(!confirm((t.master?"Make "+t.name+" a trainer? They will keep only the courses ticked for them.":"Make "+t.name+" a master trainer? They will see every training and manage trainers.")))return;
+    srvDo("trainerUpdate",{id:t.id,master:!t.master,...(t.master?{courses:t.courses&&t.courses.length?t.courses:["onb"]}:{})},r=>{mergeTrainer(r.trainer);toast(t.name+" is now "+(r.trainer.master?"a master trainer":"a trainer")+".");render()})},
+  trcourse:(d,e)=>{const t=TRAINERS.find(x=>x.id===d.v);if(!t||t.master)return;const cs=trC(t).slice(),on=e.target.checked;
+    if(!on&&cs.length===1&&cs[0]===d.c){e.target.checked=true;toast("A trainer needs at least one course.");return}
+    if(!on&&d.c==="onb"&&USERS.some(u=>u.trainer===t.id)){const k=USERS.filter(u=>u.trainer===t.id).length;if(!confirm(t.name+" has "+k+" onboarding participant"+(k>1?"s":"")+". Remove Academic Onboarding anyway? Reassign them in Participants afterwards.")){e.target.checked=true;return}}
+    const next=on?ALLC.filter(c=>cs.includes(c)||c===d.c):cs.filter(c=>c!==d.c);
+    srvDo("trainerUpdate",{id:t.id,courses:next},r=>{mergeTrainer(r.trainer);toast(t.name+": "+r.trainer.courses.map(c=>COURSE[c]).join(", ")+".");render()},x=>{toast(x.message||"Couldn't save.");render()})},
+  stmeet:()=>{let bad=0;const links={};for(const it of ITEMS.filter(i=>i.meet)){const el=document.getElementById("mt-"+it.id);if(!el)continue;const v=el.value.trim();if(!/^https:\/\/meet\.google\.com\/\S+$/.test(v)){bad++;continue}if(v!==it.meet)links[it.id]=v}
+    if(bad){toast(bad+" link"+(bad>1?"s are":" is")+" not a Google Meet link. Nothing was saved.");return}
+    if(!Object.keys(links).length){toast("No changes.");return}
+    srvDo("meetLinks",{links},r=>{for(const id in r.saved)BY[id].meet=r.saved[id];toast("Saved "+r.n+" link"+(r.n>1?"s":"")+". Participants see them from their next sign-in.");render()})},
+  stremind:(d,e)=>{const S=DB.settings??={remind:{}},on=!!e.target.checked;e.target.disabled=true;
+    srvDo("reminders",{key:d.v,on},r=>{S.remind=r.remind;toast(on?(r.scheduled?"On. Emails go out from the next run.":"Saved, but the daily run couldn't be scheduled. Use STAR LMS \u2192 Reminders in the Sheet."):"Off.");render()},
+      x=>{e.target.checked=!on;e.target.disabled=false;toast(x.message||"Couldn't save.")})},
+  attall:d=>{document.querySelectorAll('input[name="attu"]').forEach(x=>x.checked=d.v==="1")},
+  attsave:()=>{const it=BY[UI.att.item],boxes=[...document.querySelectorAll('input[name="attu"]')],abs=!!document.getElementById("attabs")?.checked;
+    const v=id=>(document.getElementById(id)||{}).value||"";
+    const marks=boxes.map(x=>({u:x.value,att:x.checked,absent:!x.checked&&abs,part:v("attp-"+x.value),notes:v("attn-"+x.value).trim()}));
+    const b=document.querySelector('[data-act="attsave"]');if(b){b.disabled=true;b.textContent="Saving\u2026"}
+    srvDo("attendance",{item:it.id,marks},r=>{applyRecs(r.item,r.recs);const a=marks.filter(m=>m.att).length,ab=marks.filter(m=>m.absent).length;toast(`Saved: ${a} attended${ab?`, ${ab} absent`:""}.`);render()},e=>{toast(e.message||"Couldn't save attendance.");render()})},
+  markcancel:()=>{UI.markOpen=null;render()},
+  mark:d=>{const part=(document.querySelector('input[name="part"]:checked')||{value:""}).value,notes=(document.getElementById("mnote")||{value:""}).value.trim(),v=(document.querySelector('input[name="attv"]:checked')||{value:"att"}).value,u=UI.sel;
+    srvDo("attendance",{item:d.id,marks:[{u,att:v==="att",absent:v==="abs",part,notes}]},r=>{applyRecs(r.item,r.recs);UI.markOpen=null;toast("Attendance saved.");render()})},
+  aopass:d=>{const u=d.v,on=d.on==="1",nm=UBY[u].name;
+    if(!confirm(on?`Mark ${nm} as having passed Academic Onboarding before STAR LMS?\n\nAcademic Onboarding will count as complete (100%), the readiness decision is saved as Ready, and ${isPresale(u)||isST(u)?"their next course opens":"any next course opens"} straight away.`
+      :`Undo "onboarding passed" for ${nm}?\n\nAcademic Onboarding goes back to their real progress. The readiness decision stays as it is.`))return;
+    srvDo("aoPass",{u,on},r=>{UBY[u].aoPassed=r.at||null;if(r.rec)DB.readiness[u]=r.rec;toast(on?"Marked as passed. Academic Onboarding counts as complete.":"Undone.");render()})},
+  decide:()=>{const sel=document.querySelector('input[name="dec"]:checked');if(!sel){toast("Choose a decision first.");return}const u=UI.sel;
+    srvDo("readiness",{u,decision:sel.value,reason:document.getElementById("reason").value.trim()},r=>{DB.readiness[u]=r.rec;toast("Decision saved.");render()})},
+  feedback:d=>{const el=document.getElementById("fb-"+d.id),v=el.value.trim();if(!v){toast("Write feedback first.");return}const u=UI.sel;
+    srvDo("feedback",{u,item:d.id,text:v},r=>{const x=DB.reflections[u][d.id];x.fb=v;x.fbBy=r.by;x.fbAt=r.at;toast("Feedback saved.");render()})},
+};
+const CENTER_ACTS=new Set(["sel","unsel","signout","cvc","cvb","pwlater","chkopen","chkcancel","chkrev","chkseen"]);
+document.addEventListener("click",e=>{const a=e.target.closest("[data-act]");if(!a||a.disabled)return;if(a.tagName==="A")return;if(UI.center&&!CENTER_ACTS.has(a.dataset.act))return;ACT[a.dataset.act]?.(a.dataset,e)});
+document.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.matches("tr.click")){e.preventDefault();ACT.sel(e.target.dataset)}});
+document.addEventListener("click",e=>{
+  const a=e.target.closest("a[data-gateopen]"); if(!a) return;
+  const c=ctx(); if(!c) return; const g=ccqFor(c.it,c.i); if(!g||g.type!=="confirm") return;
+  const k=c.it.id+":"+c.i, j=+a.dataset.gateopen, need=[].concat(g.needOpen??0), got=((UI.gateOpen??={})[k]??=[]);
+  if(!got.includes(j)){got.push(j);log(UI.uid,"Opened "+a.textContent.replace(" \u2197","").replace("\u2713 ","")+" (slide "+(c.i+1)+")",c.it.id)}
+  if(need.every(x=>got.includes(x))){const chk=document.getElementById("cfchk"),btn=document.getElementById("cfbtn"),h=document.getElementById("cfhint");
+    if(chk){chk.disabled=false;chk.closest("label").style.opacity="";btn.disabled=false;h.textContent="Tick the box once you're done."}}
+  setTimeout(()=>{if(!document.getElementById("cfchk")?.checked){const keep=document.getElementById("cfchk")?.checked;render();paintPlayer()}},0);
+});
+document.addEventListener("submit",e=>{
+  if(e.target.id==="loginform"){e.preventDefault();
+    const em=normEmail(document.getElementById("lemail").value),pw=document.getElementById("lpw").value;UI.loginDraft=em;
+    const show=m=>{UI.loginErr=m;const el=document.getElementById("lerr");el.textContent=m;el.hidden=false};
+    if(!em||!pw) return show("Enter your email and password.");
+    const f=findAccount(em);
+    if(!f){const old=USERS.find(u=>(u.prevEmails||[]).includes(em));
+      return show(old?`This email was replaced by your Sparks Gmail (${maskEmail(old.email)}). Sign in with your Sparks Gmail instead.`:"We can't find an account with that email. Ask your trainer to check that you're registered in your batch.")}
+    if(f.acc.pw!==pw) return show("That password isn't right. Try again, or ask your trainer to reset it.");
+    UI.auth={kind:f.kind,id:f.acc.id};UI.loginErr="";UI.loginDraft="";UI.open=null;UI.quiz=null;UI.result=null;UI.sel=null;UI.session=null;UI.tab="journey";UI.course=null;UI.tTab="home";UI.tc=null;UI.tb=null;UI.att=null;
+    if(f.kind==="teacher"){UI.role="teacher";UI.uid=f.acc.id;const t=Date.now();f.acc.firstLogin??=t;f.acc.lastLogin=t;log(f.acc.id,"Signed in",null,t)}
+    else UI.role="trainer";
+    UI.pwMust=pw===DEFAULT_PW;UI.pwOpen=false;UI.pwErr="";
+    render();scrollTo(0,0);return}
+  if(e.target.id==="pwform"){e.preventDefault();const acc=meAcc();if(!acc)return;const v=id=>document.getElementById(id)?.value||"";
+    const show=m=>{UI.pwErr=m;const el=document.getElementById("pwerr");el.textContent=m;el.hidden=false};
+    if(!UI.pwMust&&!v("pw0"))return show("Enter your current password.");
+    const a=v("pw1"),b=v("pw2");
+    if(a.length<6)return show("Use at least 6 characters.");
+    if(DEFAULT_PW&&a===DEFAULT_PW)return show("Choose something other than the default password.");
+    if(a!==b)return show("The two passwords don't match.");
+    srvDo("changePassword",{current:v("pw0"),next:a},r=>{acc.pwChanged=r.at;UI.pwMust=false;UI.pwOpen=false;UI.pwErr="";toast("Password saved. Use it next time you sign in.");render();scrollTo(0,0)},e=>show(e.message||"Couldn't save the password. Try again."));return}
+  if(e.target.id==="spform"){e.preventDefault();const c=ctx();if(!c)return;const g=ccqFor(c.it,c.i);
+    const raw=document.getElementById("sptxt").value||"";UI.spDraft=raw;
+    const items=raw.split(/\n+/).map(x=>x.replace(/^\s*(\d+[.)]|[-*\u2022])\s*/,"").trim()).filter(Boolean);
+    if(items.length<g.min){toast(`You have ${items.length}. Write at least ${g.min}, one per line.`);return}
+    const txt=`Look and find (${items.length} spotted): `+items.join("; ");
+    srvDo("reflect",{item:c.it.id,text:txt,data:{kind:"spot",slide:c.i,items},event:`Look and find: spotted ${items.length}`},r=>{
+    ((DB.spot??={})[UI.uid]??={})[c.it.id+":"+c.i]={items,at:r.at};UI.spDraft="";
+    (DB.reflections[UI.uid]??={})[c.it.id]={text:txt,at:r.at,fb:"",fbBy:"",fbAt:0};
+    log(UI.uid,`Look and find: spotted ${items.length}`,c.it.id);clearSlide(c);toast(`Saved ${items.length} answers. Next slide unlocked.`);render();paintPlayer()});return}
+  if(e.target.dataset&&e.target.dataset.task){e.preventDefault();const id=e.target.dataset.task,t=TASKS.find(x=>x.id===id);let rec;
+    if(t.kind==="link"){const v=(document.getElementById("tl-"+id).value||"").trim();const okUrl=/^https:\/\/(docs|drive)\.google\.com\/\S+/.test(v), tmpl=t.links.some(x=>{const m=x.u.match(/\/d\/([\w-]{20,})/);return m&&v.includes(m[1])});
+      if(!okUrl){toast("Paste a working Google Docs or Google Drive link (it starts with https://docs.google.com or https://drive.google.com).");return}
+      if(tmpl){toast("That's the original template. Make your own copy, complete it, and paste the link to your copy.");return}rec={link:v}}
+    else{const c=(document.getElementById("tc-"+id).value||"").trim(),nt=(document.getElementById("tn-"+id).value||"").trim();if(!c){toast("Add the name of the colleague you discussed with.");return}if(!document.getElementById("tk-"+id).checked){toast("Tick the box to confirm you completed the discussion.");return}rec={colleague:c,note:nt}}
+    srvDo("task",{task:id,...rec},r=>{((DB.tasks??={})[UI.uid]??={})[id]={...(((DB.tasks||{})[UI.uid]||{})[id]||{}),...rec,at:r.at,status:r.status};UI.taskEdit=null;log(UI.uid,"Submitted onboarding task: "+t.title,null);
+    toast(tasksDone(UI.uid)?"All onboarding tasks submitted.":"Task submitted.");render()});return}
+  if(e.target.id==="trform"){e.preventDefault();const c=ctx();if(!c)return;
+    const dom=document.querySelector('input[name="tdom"]:checked'),str=document.querySelector('input[name="tstr"]:checked');
+    if(!dom||!str){toast("Choose a trait for both questions.");return}
+    const note=(document.getElementById("tnote").value||"").trim();
+    const txt=`Dominant trait: ${dom.value}. Want to strengthen: ${str.value}.`+(note?` Plan: ${note}`:"");
+    srvDo("reflect",{item:c.it.id,text:txt,data:{kind:"traits",dom:dom.value,str:str.value,note},event:`Self-reflection: dominant ${dom.value}, strengthen ${str.value}`},r=>{
+    (DB.traits??={})[UI.uid]={dom:dom.value,str:str.value,note,at:r.at};
+    (DB.reflections[UI.uid]??={})[c.it.id]={text:txt,at:r.at,fb:"",fbBy:"",fbAt:0};
+    log(UI.uid,`Self-reflection: dominant ${dom.value}, strengthen ${str.value}`,c.it.id);clearSlide(c);toast(c.i===c.L.length-1?"Reflection saved. You can complete the module now.":"Reflection saved. Next slide unlocked.");render();paintPlayer()});return}
+  if(e.target.id==="cfform"){e.preventDefault();const c=ctx();if(!c)return;const g=ccqFor(c.it,c.i);
+    {const need=[].concat(g.needOpen??0),got=(UI.gateOpen||{})[c.it.id+":"+c.i]||[];if(!need.every(x=>got.includes(x))){toast(need.length>1?"Open each link first.":"Open the link first.");return}}
+    if(!document.getElementById("cfchk").checked){toast("Tick the box to confirm first.");return}
+    log(UI.uid,"Confirmed: "+g.check,c.it.id);clearSlide(c);toast("Confirmed. Next slide unlocked.");render();paintPlayer();return}
+
+  if(e.target.id!=="gmform")return; e.preventDefault();
+  const c=ctx(); if(!c)return;
+  const a=document.getElementById("gm1").value, b=document.getElementById("gm2").value;
+  let err=gmailErr(a);
+  if(!err&&a.trim().toLowerCase()!==b.trim().toLowerCase()) err="The two addresses don't match.";
+  UI.gmDraft=a;
+  if(err){UI.gmErr=err;const el=document.getElementById("gmerr");el.textContent=err;el.hidden=false;document.getElementById(err.includes("match")?"gm2":"gm1").focus();return}
+  const email=a.trim().toLowerCase(), me=UBY[UI.uid];
+  srvDo("gmail",{email,item:c.it.id},r=>{DB.gmail[UI.uid]={email:r.email,at:r.at};UI.gmErr="";UI.gmDraft="";
+    if(r.changed){me.prevEmails.push(me.email);me.email=r.email}
+    clearSlide(c);toast("Gmail saved. Use it to sign in from now on.");render();paintPlayer()},
+    e=>{UI.gmErr=e.message||"Couldn't save. Try again.";const el=document.getElementById("gmerr");if(el){el.textContent=UI.gmErr;el.hidden=false}});
+});
+document.addEventListener("input",e=>{if(e.target.id==="askq")UI.askDraft=e.target.value});
+document.addEventListener("toggle",e=>{if(e.target.classList&&e.target.classList.contains("askq"))UI.askOpen=e.target.open},true);
+document.addEventListener("change",e=>{
+  if(e.target.id==="uptrainer"){UI.upTrainer=e.target.value;return}
+  if(e.target.id==="tsel"){UI.fTrainer=e.target.value;render();return}
+  if(e.target.id==="csvfile"&&e.target.files[0]){const f=e.target.files[0];const r=new FileReader();r.onload=()=>{UI.csv=buildPreview(String(r.result),f.name);render()};r.onerror=()=>{UI.csv={fileName:f.name,error:"The file couldn't be read. Try saving it again as CSV."};render()};r.readAsText(f);return}
+  if(e.target.id==="bsel"){UI.batch=e.target.value;render();return}
+  if(e.target.id==="csel"){UI.fCenter=e.target.value;render();return}
+  if(e.target.id==="rsel"){UI.fRole=e.target.value;render();return}
+  if(e.target.id==="attitem"&&UI.att){UI.att.item=e.target.value;render();return}
+  if(e.target.id==="attbatch"&&UI.att){UI.att.batch=e.target.value;UI.att.item=null;render();return}
+  const m=e.target.name&&e.target.name.match(/^q(\d+)$/);
+  if(m&&UI.quiz){UI.quiz.ans[+m[1]]=+e.target.value;const n=questions(UI.quiz.id).length,k=Object.keys(UI.quiz.ans).length;
+    document.getElementById("qcount").textContent=k+" of "+n+" answered";document.getElementById("submitq").disabled=k<n}
+});
+document.addEventListener("input",e=>{const m=e.target.name&&e.target.name.match(/^qs(\d+)$/);if(!m||!UI.quiz)return;
+  const v=e.target.value;if(v.trim())UI.quiz.ans[+m[1]]=v;else delete UI.quiz.ans[+m[1]];
+  const n=questions(UI.quiz.id).length,k=Object.keys(UI.quiz.ans).length,c=document.getElementById("qcount"),b=document.getElementById("submitq");if(c)c.textContent=k+" of "+n+" answered";if(b)b.disabled=k<n});
+
+/* end of AppActions */

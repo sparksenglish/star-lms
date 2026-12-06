@@ -1,0 +1,260 @@
+/* STAR app file AppTrainerPages */
+/* ---------- Trainer redesign, stages 2 and 3 (10 Nov 2026) ----------
+   Stage 2: the course Batches page (batch pills, one summary line, tabs Teachers / Attendance / Questions / Report,
+   a quiet table with a "Needs you" column) and the teacher page (header, one "Your next step" bar, More menu, tabs).
+   Stage 3: Presale Readiness grouped by the center each teacher will open (Users.Placement), with opening dates from the
+   PresaleCenters tab and Settings PresaleReadyDays (sent in the trainer's state), a "Top Focus - Presale" card,
+   the center page and Presale dates on the teacher page.
+   Loads after AppTopFocus (uses tfData/tfReview/tfItem) and before AppStart. Redefines courseView, batchView and
+   trainerDetail; reuses the existing attendance card, batch report, task review, checklist and simulation pieces. */
+(function tpCss(){if(document.getElementById("tpcss"))return;const s=document.createElement("style");s.id="tpcss";s.textContent=`
+.tp{display:grid;gap:18px}
+.tp-head h1{font-size:26px;font-weight:800;margin-top:4px}
+.tp-line{margin:4px 0 0;color:var(--muted)}.tp-line b{color:var(--fg);font-weight:600}
+.tp-sub{display:flex;gap:4px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.tp-sub button{border:0;border-bottom:2px solid transparent;background:none;font:inherit;color:var(--muted);padding:10px 14px;cursor:pointer;font-weight:500}
+.tp-sub button[aria-selected="true"]{border-bottom-color:var(--navy);color:var(--fg);font-weight:600}
+.tp-tbl{background:var(--surface);border:1px solid var(--line);border-radius:16px;overflow-x:auto}
+.tp-tbl table{width:100%;border-collapse:collapse;min-width:760px}
+.tp-tbl th{text-align:left;font-size:12px;font-weight:600;color:var(--muted);padding:14px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+.tp-tbl td{padding:14px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+.tp-tbl tr:last-child td{border-bottom:0}.tp-tbl th:first-child,.tp-tbl td:first-child{padding-left:20px}.tp-tbl th:last-child,.tp-tbl td:last-child{padding-right:20px}
+.tp-tbl tbody tr{cursor:pointer}.tp-tbl tbody tr:hover td{background:var(--surface-2)}
+.tp-tbl td small{display:block;font-size:12px;color:var(--muted)}
+.tp-pb{display:flex;align-items:center;gap:8px;min-width:120px}.tp-pb>span{flex:1;height:6px;border-radius:99px;background:var(--line);overflow:hidden}.tp-pb>span>i{display:block;height:100%;background:var(--navy)}
+.tp-pb>span>i.bad{background:var(--bad)}
+:root[data-theme="dark"] .tp-pb>span>i:not(.bad){background:var(--yellow)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .tp-pb>span>i:not(.bad){background:var(--yellow)}}
+.tp-alert{border-radius:12px;padding:12px 16px;font-weight:500;background:var(--bad-bg);color:var(--bad)}
+.tp-alert.warn{background:var(--warn-bg);color:var(--warn)}
+.tp-more{position:relative}.tp-more>summary{list-style:none;cursor:pointer;border:1px solid var(--line);border-radius:999px;padding:8px 16px;font-weight:600;background:var(--surface)}
+.tp-more>summary::-webkit-details-marker{display:none}
+.tp-more[open]>div{position:absolute;right:0;top:calc(100% + 6px);z-index:20;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:6px;display:grid;gap:2px;min-width:240px;box-shadow:0 12px 32px rgba(20,40,29,.14)}
+.tp-more>div>button{justify-self:stretch;text-align:left;border:0;background:none;font:inherit;color:var(--fg);padding:9px 12px;border-radius:8px;cursor:pointer}
+.tp-more>div>button:hover{background:var(--surface-2)}
+.tp-hcard{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:22px 26px;display:grid;gap:14px}
+.tp-hcard h1{font-size:26px;font-weight:800;margin-top:4px}
+.tp-next{display:flex;gap:16px;align-items:center;flex-wrap:wrap;background:var(--warn-bg);border-radius:12px;padding:12px 16px}
+.tp-next>span{flex:1 1 300px;min-width:0}
+.tp-dates{display:flex;gap:28px;flex-wrap:wrap;font-size:13px}.tp-dates span{color:var(--muted)}.tp-dates b{display:block;font-weight:600;color:var(--fg);font-size:14px}
+.tp-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.tp-tile{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 18px}.tp-tile b{display:block;font-size:24px;font-weight:700;line-height:1.25}.tp-tile small{font-size:12px;color:var(--muted)}
+.tp-c{display:flex;align-items:center;gap:24px;flex-wrap:wrap;width:100%;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;font:inherit;color:var(--fg);padding:16px 22px;cursor:pointer}
+.tp-c:last-child{border-bottom:0}.tp-c:hover{background:var(--surface-2)}
+.tp-c>span:first-child{flex:1 1 260px;min-width:0}.tp-c>span:first-child b{display:block;font-weight:600;font-size:15px}.tp-c small{font-size:13px;color:var(--muted)}
+.tp-c .tp-pb{flex:0 1 220px}.tp-c>em{flex:0 1 280px;font-style:normal;font-size:13px}
+.tp-glab{padding:14px 22px 4px;font-size:12px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.tp-list{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:4px 0}
+@media (max-width:700px){.tp-head h1,.tp-hcard h1{font-size:22px}.tp-hcard{padding:18px}.tp-c{padding:14px 16px;gap:10px}}
+`;document.head.appendChild(s)})();
+
+const tpPct=(u,c)=>coursePct(u,c);
+const tpBar=(p,bad)=>`<span class="tp-pb"><span><i class="${bad?"bad":""}" style="width:${Math.max(0,Math.min(100,p))}%"></i></span><b class="num" style="font-weight:500;font-size:13px">${p}%</b></span>`;
+const tpPlural=(n,w)=>n+" "+w+(n===1?"":"s");
+const tpFlag=f=>String(f||"").replace(/\s*\(.*$/,"").replace(/^Behind: Academic Onboarding not finished by .*$/,"Behind").slice(0,60);
+/* The one thing the trainer should do next for this teacher in this course, or null. [words, colour class, action]. */
+function tpNeeds(u,c){
+  const t=REVTASKS(c).find(k=>revWaiting(taskSub(u,k.id)));if(t)return ["Review "+t.title,"tf-amber",{tab:"tasks"}];
+  const s=cStatus(u,c);
+  if(s[2]==="wait"){const n=nextItem(u,c);return ["Record "+(n?short(n):"the next step"),"tf-amber",{tab:n&&n.type==="sim"?"presale":"overview",mark:n?n.id:""}]}
+  if(c==="onb"&&!aoP(u)&&onbDone(u)&&!DB.readiness[u])return ["Readiness decision","tf-amber",{tab:"ready"}];
+  if(s[2]==="attention"){const f=flags(u);return [tpFlag(f[0])||"Needs attention","tf-red",{tab:"overview"}]}
+  if(c==="onb"&&typeof chkSum==="function"){const k=chkSum(u);if(k&&k.overdue)return ["Checklist overdue","tf-red",{tab:"chk"}];if(k&&k.waitOld)return ["Follow up with the center","tf-amber",{tab:"chk"}]}
+  return null}
+
+/* ---------- Presale by center ---------- */
+const PS=()=>{const S=(B.state&&B.state.settings)||{};return {days:Number.isFinite(+S.presaleReadyDays)?+S.presaleReadyDays:30,list:S.presaleCenters||[]}};
+const tpKey=s=>String(s||"").trim().toLowerCase();
+function psCenter(name){const P=PS(),c=P.list.find(x=>tpKey(x.center)===tpKey(name));if(!c||!c.confirmed||!c.opens)return {name:name||"No placement",known:false};
+  const ready=c.opens-P.days*DAY,left=Math.ceil((ready-Date.now())/DAY),open=Math.ceil((c.opens-Date.now())/DAY);return {name,known:true,opens:c.opens,ready,left,openIn:open}}
+const psCleared=u=>psrDone(u);
+const psStarted=u=>{if(aoP(u)&&UBY[u].aoPassed>1&&!(DB.log[u]||[]).some(x=>x.id&&BY[x.id]&&cOf(BY[x.id])==="psr"))return UBY[u].aoPassed;const t=(DB.log[u]||[]).filter(x=>x.id&&BY[x.id]&&cOf(BY[x.id])==="psr").map(x=>x.t);return t.length?Math.min(...t):null};
+const psRisk=(C,list)=>{if(!C.known)return null;const n=list.filter(u=>!psCleared(u.id)).length;if(!n)return null;if(C.left<=7)return "tf-red";if(C.left<=14)return "tf-amber";return null};
+const psStatus=(C,list)=>{const n=list.filter(u=>!psCleared(u.id)).length;if(!C.known)return ["No warning until the opening date is confirmed",""];
+  if(!n)return ["All cleared",""];
+  if(C.left<0)return [`Ready-by date passed ${-C.left} day${C.left===-1?"":"s"} ago \u00b7 ${n} not cleared`,"tf-red"];
+  if(C.left<=7)return [`Ready by in ${C.left} day${C.left===1?"":"s"} \u00b7 ${n} not cleared`,"tf-red"];
+  if(C.left<=14)return [`Ready by in ${C.left} days \u00b7 ${n} not cleared`,"tf-amber"];
+  return [`On track \u00b7 ${C.left} days to the ready-by date`,""]};
+const psDay=t=>new Date(t).toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short",timeZone:"Asia/Jakarta"});
+function psGroups(mine){const list=enrolled(mine,"psr"),m=new Map();for(const u of list){const k=tpKey(u.center);if(!m.has(k))m.set(k,{name:u.center||"No placement",list:[]});m.get(k).list.push(u)}
+  return [...m.values()].map(g=>({...g,C:psCenter(g.name)})).sort((a,b)=>(a.C.known?0:1)-(b.C.known?0:1)||(a.C.opens||0)-(b.C.opens||0)||a.name.localeCompare(b.name))}
+function psTopFocus(me,mine,G){
+  const keep=UI.tfc;UI.tfc="psr";const D=tfData();UI.tfc=keep;
+  const risk=G.filter(g=>psRisk(g.C,g.list)),nRisk=risk.reduce((a,g)=>a+g.list.filter(u=>!psCleared(u.id)).length,0);
+  const L=[
+    {k:"risk",t:"Teachers at risk for their opening",d:"Not cleared, and their center's ready-by date has passed or is within 14 days.",n:nRisk,cls:nRisk?"tf-red":"",
+     body:()=>risk.map(g=>{const [w,cl]=psStatus(g.C,g.list);return `<button type="button" class="tf-it" data-act="pcen" data-v="${esc(g.name)}"><b>${esc(g.name)} \u00b7 ${tpPlural(g.list.filter(u=>!psCleared(u.id)).length,"teacher")}</b><span>Opens ${esc(psDay(g.C.opens))} \u00b7 ready by ${esc(psDay(g.C.ready))}</span><em class="${cl}">${esc(w.split(" \u00b7 ")[0])}</em></button>`}).join("")},
+    {k:"rev",t:"Presale tasks to review",d:"Presale tasks waiting for your feedback. Oldest first.",n:D.rev.length,cls:D.rev.some(r=>r.x.at&&Date.now()-r.x.at>=3*DAY)?"tf-amber":"",body:()=>tfReview(D)},
+    {k:"wait",t:"Simulations to record",d:"The teacher is ready for the presale simulation, or it happened and the outcome isn't recorded.",n:D.wait.length,
+     body:()=>D.wait.map(({u,it})=>`<button type="button" class="tf-it" data-act="tpgo" data-v="${esc(u.id)}" data-tab="presale" data-mark="${esc(it.id)}"><b>${esc(u.name)}</b><span>Opening ${esc(u.center||"")}${u.ojt?" \u00b7 OJT at "+esc(u.ojt):""}</span><em>Record \u2192</em></button>`).join("")},
+    {k:"q",t:"Presale questions to discuss",d:"Asked on Presale slides, not yet marked discussed.",n:D.q.length,
+     body:()=>D.q.slice(0,30).map(x=>`<div class="tf-q"><div><div>${esc(x.text)}</div><div class="muted" style="font-size:12.5px">${esc(UBY[x.u].name)} \u00b7 ${esc(qWhere(x))} \u00b7 ${esc(fmt(x.at))}</div></div><button class="btn btn-g" style="padding:6px 12px" data-act="qdone" data-u="${esc(x.u)}" data-v="${esc(x.id)}">Mark discussed</button></div>`).join("")}
+  ].filter(r=>r.n);
+  const O=Object.assign({risk:true},UI.ptfOpen||{});
+  return `<section class="tf-card" aria-labelledby="ptfh"><header><h2 id="ptfh">Top Focus \u00b7 Presale</h2><p>What Presale needs from you now, most urgent first. Each list opens with +.</p></header>
+   ${L.length?L.map(r=>`<div class="tf-row"><button type="button" class="tf-rowbtn" data-act="ptx" data-v="${r.k}" aria-expanded="${!!O[r.k]}"><span class="tf-plus" aria-hidden="true">${O[r.k]?"\u2212":"+"}</span><span class="tf-rowt"><b>${esc(r.t)}</b><span>${esc(r.d)}</span></span><span class="tf-n ${r.cls||""}">${r.n}</span></button>${O[r.k]?`<div class="tf-body">${r.body()}</div>`:""}</div>`).join(""):`<p class="tf-done">You're up to date. Nothing in Presale needs you right now.</p>`}</section>`}
+function psCourse(me,mine){
+  const G=psGroups(mine),all=G.flatMap(g=>g.list),cl=all.filter(u=>psCleared(u.id)).length,risk=G.filter(g=>psRisk(g.C,g.list)).reduce((a,g)=>a+g.list.filter(u=>!psCleared(u.id)).length,0),P=PS();
+  const known=G.filter(g=>g.C.known),unk=G.filter(g=>!g.C.known);
+  const row=g=>{const n=g.list.length,c=g.list.filter(u=>psCleared(u.id)).length,[w,wc]=psStatus(g.C,g.list);
+    return `<button type="button" class="tp-c" data-act="pcen" data-v="${esc(g.name)}"><span><b>${esc(g.name)}</b><small>${g.C.known?`Opens ${esc(psDay(g.C.opens))} \u00b7 ready by ${esc(psDay(g.C.ready))}`:"Opening date not confirmed in the PresaleCenters tab"}</small></span>${tpBar(n?Math.round(c/n*100):0).replace(/<b class="num"[^>]*>\d+%<\/b>/,`<b class="num" style="font-weight:500;font-size:13px">${c} of ${n} cleared</b>`)}<em class="${wc}">${esc(w)}</em><span class="muted" aria-hidden="true">\u2192</span></button>`};
+  return `<div class="tp"><nav class="crumb"><button class="backpill" data-act="thome"><span aria-hidden="true">\u2190</span> Courses</button><span class="muted">/</span><b>${COURSE.psr}</b></nav>
+   <section class="tp-head"><div class="eyebrow">${COURSE_INFO.psr.tag}</div><h1>${COURSE.psr}</h1><p class="tp-line">Grouped by the center each teacher will open, nearest opening first. Teachers should be cleared ${P.days} days before opening.</p>
+    <p class="tp-line">${tpPlural(G.length,"center")} \u00b7 ${tpPlural(all.length,"teacher")} \u00b7 <b>${cl} cleared</b>${risk?` \u00b7 <b class="tf-red">${risk} at risk</b>`:""}</p></section>
+   ${courseTabs("psr")}${psTopFocus(me,mine,G)}
+   <h2 style="font-size:18px;font-weight:700;margin-top:4px">All centers</h2>
+   ${G.length?`<section class="tp-list" aria-label="Centers">${known.map(row).join("")}${unk.length?`<div class="tp-glab">Opening date not confirmed</div>${unk.map(row).join("")}`:""}</section>`:`<p class="muted">No Presale teachers yet.</p>`}
+   <p class="muted" style="margin:0;font-size:13px">Red = the ready-by date has passed or is within 7 days. Amber = within 14 days. Opening dates come from the PresaleCenters tab of the backend Sheet; a center counts once DateConfirmed is Yes.</p></div>`}
+function psCenterPage(me,mine,name){
+  const g=psGroups(mine).find(x=>tpKey(x.name)===tpKey(name));
+  const head=`<nav class="crumb"><button class="backpill" data-act="thome"><span aria-hidden="true">\u2190</span> Courses</button><span class="muted">/</span><button class="link" data-act="pcenx">${COURSE.psr}</button><span class="muted">/</span><b>${esc(name)}</b></nav>`;
+  if(!g)return head+`<p class="muted">No Presale teachers at ${esc(name)} any more.</p>`;
+  const C=g.C,n=g.list.length,cl=g.list.filter(u=>psCleared(u.id)).length,[w,wc]=psStatus(C,g.list);
+  const order=u=>psCleared(u.id)?3:tpNeeds(u.id,"psr")?0:cStatus(u.id,"psr")[2]==="locked"?2:1;
+  const rows=g.list.slice().sort((a,b)=>order(a)-order(b)||a.name.localeCompare(b.name)).map(user=>{const u=user.id,n2=nextItem(u,"psr"),sims=DB.sim[u]||[],tr=TR(u,"PSR-5.2"),need=tpNeeds(u,"psr"),st=psStarted(u),days=st?Math.floor((Date.now()-st)/DAY):null;
+    const pt=cItems("psr").filter(i=>i.type==="post_test"),ptd=pt.filter(i=>isDone(u,i)).length,T=REVTASKS("psr"),ts=T.filter(t=>taskSub(u,t.id)).length;
+    const sim=psCleared(u)?(tr&&tr.o?esc(simLab(tr.o)):"Passed"):cStatus(u,"psr")[2]==="wait"?`<span class="tf-amber">Ready to record</span>`:sims.length?"Not yet cleared":`<span class="muted">Not yet</span>`;
+    const notOn=!psCleared(u)&&psRisk(C,[user]);
+    const nd=psCleared(u)?`<span class="muted">Cleared${days!=null?"":""}</span>`:need?`<span class="${need[1]}">${esc(need[0])}</span>`:notOn?`<span class="tf-red">Not on track for the opening</span>`:`<span class="muted">\u2014</span>`;
+    return `<tr data-act="sel" data-v="${esc(u)}" tabindex="0"><td><b style="font-weight:600">${esc(user.name)}</b><small>${esc(user.path||"")}${user.ojt?" \u00b7 OJT at "+esc(user.ojt):""}</small><small>Joined ${esc(fmtDay(user.enroll||user.batch))}${psCleared(u)?"":st?` \u00b7 in Presale since ${esc(psDay(st))} (${tpPlural(days,"day")})`:" \u00b7 Presale not started"}</small></td>
+     <td>${!psrOpen(u)?`<span class="muted">After onboarding</span>`:n2?esc(n2.code+" "+short(n2)):"Done"}</td><td class="num">${ptd} of ${pt.length}</td><td class="num">${ts} of ${T.length}</td><td>${sim}</td><td>${nd}</td></tr>`}).join("");
+  const qs=g.list.flatMap(u=>(DB.questions[u.id]||[]).filter(q=>cOf(BY[q.item])==="psr").map(q=>({...q,u:u.id}))),open=qs.filter(q=>q.status!=="discussed");
+  return `<div class="tp">${head}<section class="tp-head"><div class="eyebrow">${COURSE.psr} \u00b7 new center</div><h1>${esc(g.name)}</h1>
+   <p class="tp-line">${C.known?`Opens ${esc(psDay(C.opens))} \u00b7 ready by ${esc(psDay(C.ready))} \u00b7 `:"Opening date not confirmed \u00b7 "}${tpPlural(n,"teacher")} \u00b7 <b>${cl} cleared</b></p></section>
+   ${wc?`<div class="tp-alert ${wc==="tf-amber"?"warn":""}">${esc(w)}${C.known&&C.openIn>=0?`, and the center opens in ${tpPlural(C.openIn,"day")}`:""}.</div>`:""}
+   <section class="tp-tbl"><table><thead><tr><th>Teacher</th><th>Now on</th><th>Post-tests</th><th>Tasks</th><th>Simulation</th><th>Needs you</th></tr></thead><tbody>${rows}</tbody></table></section>
+   <section class="card stack"><div class="row"><h2>Questions from these teachers</h2>${open.length?`<span class="sp muted" style="font-size:13px">${open.length} open</span>`:""}</div>${open.length?qList(open,true):`<p class="muted" style="margin:0">No open questions.</p>`}</section></div>`}
+
+/* ---------- Course page: Academic Onboarding / ST Mastery batches, Presale by center ---------- */
+/* Course sub-tabs: same as before; Presale's first tab is "Centers" (Presale is grouped by center, not by batch). */
+function courseTabs(c){const ct=UI.ctab||"batches",rc=revCount(mineFor(meT()),c),t=[["batches",c==="psr"?"Centers":"Batches"],["review",`Tasks to review${rc?` (${rc})`:""}`],["content","Course content"],...(c==="psr"?[["toolkit","Presale Toolkit"]]:c==="stm"?[["toolkit","ST Toolkit"]]:[]),...(c==="onb"&&!meT()?.isCenter?[["chk","New Hire Checklist"]]:[]),...pagesOf(c).map(p=>["pg:"+p.id,p.name+(p.status==="trainers"?" \u00b7 trainers only":"")])];
+  return `<div class="filters noprint" role="tablist" aria-label="${esc(COURSE[c])}">${t.map(([k,l])=>`<button role="tab" aria-pressed="${ct===k}" data-act="ctab" data-v="${k}">${l}</button>`).join("")}</div>`}
+function courseView(me,mine,c){
+  const ct=UI.ctab||"batches";
+  if(ct==="batches"){if(c==="psr")return UI.pcenter?psCenterPage(me,mine,UI.pcenter):psCourse(me,mine);
+    const bs=[...new Set(enrolled(mine,c).map(u=>u.batch))].sort((a,b)=>b-a);return tpBatch(me,mine,c,bs.length?bs[0]:"all")}
+  const head=`<nav class="crumb"><button class="backpill" data-act="thome"><span aria-hidden="true">\u2190</span> Courses</button><span class="muted">/</span><b>${COURSE[c]}</b></nav><section class="tp-head"><div class="eyebrow">${COURSE_INFO[c].tag}</div><h1>${COURSE[c]}</h1></section>${courseTabs(c)}`;
+  if(ct==="content"){UI.cc=c;return head+contentView(true)}
+  if(ct==="review")return head+reviewView(me,mine,c);
+  if(ct==="chk")return head+chkTable(mine);
+  if(String(ct).startsWith("pg:"))return head+(pagesOf(c).some(p=>"pg:"+p.id===ct)?pageView(ct.slice(3)):`<p class="muted">This tab was removed.</p>`);
+  return head+`<div class="cols"><div class="stack">${c==="psr"?toolkitView():toolkitView(TOOLKIT_ST,STK_LAB)}</div></div>`}
+function batchView(me,mine,c,b){if(c==="psr"&&b!=="all"&&!UI.trep){UI.tb=null;return UI.pcenter?psCenterPage(me,mine,UI.pcenter):psCourse(me,mine)}return tpBatch(me,mine,c,b)}
+function tpBatch(me,mine,c,b){
+  const all=enrolled(mine,c),bs=[...new Set(all.map(u=>u.batch))].sort((x,y)=>y-x),list=all.filter(u=>b==="all"||String(u.batch)===String(b)),s=cStats(list,c);
+  const sub=UI.att&&b!=="all"?"att":UI.btab&&(UI.btab!=="att")?UI.btab:"teachers";
+  const lab=b==="all"?"All batches":"Batch "+isoWeek(+b);
+  const needs=list.map(u=>[u,tpNeeds(u.id,c)]),nRev=list.filter(u=>REVTASKS(c).some(k=>revWaiting(taskSub(u.id,k.id)))).length,nBad=list.filter(u=>cStatus(u.id,c)[2]==="attention").length;
+  const qs=list.flatMap(u=>(DB.questions[u.id]||[]).filter(q=>cOf(BY[q.item])===c).map(q=>({...q,u:u.id}))),open=qs.filter(q=>q.status!=="discussed");
+  const range=b==="all"?"":`${psDay(+b)} \u2013 ${psDay(+b+6*DAY)} \u00b7 `;
+  const pills=`<div class="filters" role="group" aria-label="Batch">${bs.slice(0,8).map(x=>`<button aria-pressed="${String(b)===String(x)}" data-act="tbatch" data-v="${x}">Batch ${isoWeek(+x)}</button>`).join("")}<button aria-pressed="${b==="all"}" data-act="tbatch" data-v="all">All batches</button></div>`;
+  const order=r=>r[1]?(r[1][1]==="tf-red"?0:1):cStatus(r[0].id,c)[2]==="done"?4:3;
+  const rows=needs.slice().sort((x,y)=>order(x)-order(y)||x[0].name.localeCompare(y[0].name)).map(([user,nd])=>{const u=user.id,k=cStatus(u,c)[2],n=nextItem(u,c),T=REVTASKS(c),ts=T.filter(t=>taskSub(u,t.id)).length,ck=c==="onb"&&typeof chkSum==="function"?chkSum(u):null;
+    return `<tr data-act="sel" data-v="${esc(u)}" tabindex="0"><td><b style="font-weight:600">${esc(user.name)}</b><small>${esc(user.path||"")} \u00b7 ${esc(user.center||"")}${b==="all"?" \u00b7 Batch "+isoWeek(user.batch):""}</small></td>
+     <td>${tpBar(tpPct(u,c),k==="attention")}</td><td>${k==="locked"?`<span class="muted">After onboarding</span>`:n?esc(sLab(n.s)):"Done"}</td>
+     <td class="num">${T.length?`${ts} of ${T.length}`:`<span class="muted">\u2014</span>`}</td>${c==="onb"?`<td>${tpChk(ck)}</td>`:""}
+     <td>${nd?`<span class="${nd[1]}">${esc(nd[0])}</span>`:`<span class="muted">\u2014</span>`}</td></tr>`}).join("");
+  const tabs=[["teachers","Teachers"],...(b!=="all"?[["att","Attendance"]]:[]),["q",`Questions${open.length?" ("+open.length+")":""}`],...(b!=="all"?[["rep","Report"]]:[])];
+  let body="";
+  if(sub==="att")body=attendanceCard(me,mine,[+b],c);
+  else if(sub==="q")body=`<section class="card stack"><div class="row"><div><h2>Questions from this batch</h2><p class="muted" style="margin:4px 0 0">Asked on ${COURSE[c]} slides. Go over them in the ${c==="onb"?"Readiness Discussion":"Teacher Leader check-in"}.</p></div>
+    <div class="row sp" style="gap:8px">${(UI.qopen=open.map(q=>({u:q.u,id:q.id}))).length?`<button class="btn btn-g" data-act="qdoneall" style="padding:6px 12px">Mark all discussed (${open.length})</button>`:""}<div class="filters"><button aria-pressed="${(UI.qfilter||"open")==="open"}" data-act="qfilter" data-v="open">Open<span>${open.length}</span></button><button aria-pressed="${UI.qfilter==="all"}" data-act="qfilter" data-v="all">All<span>${qs.length}</span></button></div></div></div>
+    ${(UI.qfilter==="all"?qs:open).length?qList(UI.qfilter==="all"?qs:open,true):`<p class="muted" style="margin:0">No ${UI.qfilter==="all"?"":"open "}questions.</p>`}</section>`;
+  else if(sub==="rep")body=`<section class="card row noprint" style="padding:16px 20px"><div><b>Batch report</b><div class="muted" style="font-size:13px">Participation, assessment results per module${c==="onb"?", onboarding tasks and readiness decisions":""}. Edit the notes, then print, save as PDF, download Word or create a Google Doc.</div></div><button class="btn btn-y sp" data-act="tprep" data-b="${b}">Open batch report \u2192</button></section>`;
+  else body=`<section class="tp-tbl"><table><thead><tr><th>Teacher</th><th>Progress</th><th>Now on</th><th>Tasks</th>${c==="onb"?"<th>Checklist</th>":""}<th>Needs you</th></tr></thead><tbody>${rows||`<tr><td colspan="6" class="muted">No teachers in this batch.</td></tr>`}</tbody></table></section>
+    <p class="muted" style="margin:0;font-size:13px">Colour only marks what needs you: amber = waiting for you, red = behind or needs attention.</p>`;
+  return `<div class="tp"><nav class="crumb"><button class="backpill" data-act="thome"><span aria-hidden="true">\u2190</span> Courses</button><span class="muted">/</span><b>${COURSE[c]}</b></nav>
+   <section class="tp-head"><div class="eyebrow">${COURSE_INFO[c].tag}</div><h1>${COURSE[c]}</h1></section>${courseTabs(c)}${pills}
+   <section class="tp-head"><h2 style="font-size:22px;font-weight:700">${esc(lab)}</h2><p class="tp-line">${range}${tpPlural(s.n,"teacher")} \u00b7 ${s.avg}% average${nBad?` \u00b7 <b class="tf-red">${nBad} need${nBad===1?"s":""} attention</b>`:""}${nRev?` \u00b7 <b class="tf-amber">${tpPlural(nRev,"task")} to review</b>`:""}${s.wait?` \u00b7 <b class="tf-amber">${s.wait} waiting for you</b>`:""}</p></section>
+   <div class="tp-sub" role="tablist" aria-label="Batch views">${tabs.map(([k,l])=>`<button type="button" role="tab" aria-selected="${sub===k}" data-act="btab" data-v="${k}" data-b="${b}">${l}</button>`).join("")}</div>${body}</div>`}
+
+/* Checklist cell: done / required, plus what the old chips said, in plain words (red only when overdue). */
+const tpChk=k=>{if(!k)return `<span class="muted">Not required</span>`;if(k.complete)return k.aud==="pst"?"Done (self-tracked)":"Complete";
+  return `<span class="num ${k.overdue?"tf-red":""}">${k.done} / ${k.req}${k.overdue?" \u00b7 overdue":""}</span>${k.aud==="pst"?"<small>Self-tracked</small>":""}${k.wait?`<small>${k.wait} waiting for center</small>`:""}${k.ret?`<small class="tf-red">${k.ret} returned</small>`:""}`};
+/* ---------- Teacher page ---------- */
+function tpNext(u){const C=myCourses(u);
+  for(const c of C){const t=REVTASKS(c).find(k=>revWaiting(taskSub(u,k.id)));if(t){const x=taskSub(u,t.id);return {w:`review ${t.title}${x.at?" (submitted "+tfAgo(x.at).replace(/^(\d+) days$/,"$1 days ago")+")":""}`,b:"Review task",d:{v:"tasks",trev:c==="onb"&&TASKS.some(k=>k.id===t.id)?t.id:""}}}}
+  if(C.includes("psr")&&cStatus(u,"psr")[2]==="wait"){const n=nextItem(u,"psr");return {w:CPMODE?"record the Demo day result":"record the presale simulation outcome",b:CPMODE?"Record demo result":"Record simulation",d:{v:"presale",mark:n?n.id:""}}}
+  for(const c of C)if(c!=="psr"&&cStatus(u,c)[2]==="wait"){const n=nextItem(u,c);return {w:"record "+(n?short(n):"the next step"),b:"Open",d:{v:"overview",mark:n?n.id:""}}}
+  if(C.includes("onb")&&!aoP(u)&&onbDone(u)&&!DB.readiness[u])return {w:"record the readiness decision",b:"Decide",d:{v:"ready"}};
+  const k=typeof chkSum==="function"?chkSum(u):null;if(k&&k.waitOld)return {w:`${tpPlural(k.waitOld,"checklist item")} waiting for the center over 3 days`,b:"Follow up",d:{v:"chk"}};
+  const q=(DB.questions[u]||[]).filter(x=>x.status!=="discussed").length;if(q)return {w:`${tpPlural(q,"question")} to discuss`,b:"Open questions",d:{v:"q"}};
+  return null}
+function trainerDetail(u){
+  const user=UBY[u];if(!user)return `<p class="muted">This teacher was not found.</p>`;
+  if(UI.ptab!=="all"&&UI.ptabU!==u){UI.ptabU=u;UI.ptab="overview"}
+  const st=isST(u),ps=isPresale(u),me=meT(),f=flags(u),[sc,sl]=status(u),N=tpNext(u),k=typeof chkSum==="function"?chkSum(u):null;
+  const main=!tcSee("onb")?(myCourses(u).find(c=>c!=="onb")||"onb"):st&&onbDone(u)?"stm":ps&&onbDone(u)?"psr":"onb";
+  const C=ps?psCenter(user.center):null,psSt=ps?psStarted(u):null;
+  const tabs=[["overview","Overview"],["tasks","Tasks"],["refl","Reflections"],["q",`Questions${(DB.questions[u]||[]).filter(x=>x.status!=="discussed").length?" ("+(DB.questions[u]||[]).filter(x=>x.status!=="discussed").length+")":""}`],...(k?[["chk","New Hire Checklist"]]:[]),...(ps?[["presale","Presale"]]:[]),...(tcSee("onb")||(st&&tcSee("stm"))?[["ready",st?"ST Mastery":"Readiness"]]:[]),["act","Details & activity"]];
+  const tab=UI.ptab==="all"?"all":tabs.some(x=>x[0]===UI.ptab)?UI.ptab:"overview";
+  const more=tab==="all"?`<button class="btn btn-g" style="padding:6px 12px" data-act="useredit" data-v="${esc(u)}">Edit details</button>${aoBtn(u)}`:`<details class="tp-more"><summary>More \u22ef</summary><div><button type="button" data-act="useredit" data-v="${esc(u)}">Edit details (email, trainer, password, delete)</button>${aoBtn(u).replace(/class="btn[^"]*"/g,"").replace(/style="[^"]*"/g,"")}</div></details>`;
+  const eyebrow=ps?`${esc(user.path||"")} \u00b7 opening ${esc(user.center||"")}${user.ojt?" \u00b7 OJT at "+esc(user.ojt):""}`:`${esc(user.path||"")} \u00b7 ${esc(user.center||"")} \u00b7 Batch ${isoWeek(user.batch)}`;
+  const dates=ps?`<div class="tp-dates"><div><span>Joined Sparks</span><b>${esc(psDay(user.enroll||user.batch))}</b></div><div><span>Started Presale</span><b>${psSt?esc(psDay(psSt))+" \u00b7 "+tpPlural(Math.floor((Date.now()-psSt)/DAY),"day")+" ago":psrOpen(u)?"Not started yet":"After onboarding"}</b></div>${C&&C.known?`<div><span>Ready by</span><b class="${!psCleared(u)&&C.left<0?"tf-red":""}">${esc(psDay(C.ready))}${!psCleared(u)&&C.left<0?" \u00b7 passed":""}</b></div><div><span>Center opens</span><b>${esc(psDay(C.opens))}${C.openIn>=0?" \u00b7 in "+tpPlural(C.openIn,"day"):""}</b></div>`:`<div><span>Center opens</span><b class="muted">Not confirmed yet</b></div>`}</div>`:"";
+  const head=`<section class="tp-hcard"><div class="row" style="align-items:flex-start;gap:16px;flex-wrap:wrap"><button class="backpill" data-act="unsel"><span aria-hidden="true">\u2190</span> Back</button></div>
+   <div class="row" style="align-items:flex-start;gap:16px;flex-wrap:wrap"><div style="flex:1 1 320px;min-width:0"><div class="eyebrow">${eyebrow}</div><h1>${esc(user.name)}</h1>
+    <p class="tp-line" style="font-size:13px">${myCourses(u).map(c=>esc(COURSE[c])).join(" + ")} ${tcSee("onb")?" \u00b7 trainer "+esc(trName(user.trainer)):""} \u00b7 last active ${esc(ago(lastAct(u)).toLowerCase())}</p></div>
+    <div class="row" style="gap:8px;flex-wrap:wrap"><span class="chip ${sc}">${esc(sl)}</span>${slsaChip(u)}${more}</div></div>
+   ${dates}${aoP(u)&&tcSee("onb")?`<div class="note"><b>Academic Onboarding passed before STAR LMS</b>${user.aoPassed>1?" \u00b7 marked "+fmt(user.aoPassed):""}.</div>`:""}
+   ${UI.uform&&UI.uform.id===u?userForm(me):""}
+   ${N?`<div class="tp-next"><span><b>Your next step:</b> ${esc(N.w)}</span><button class="btn btn-y" data-act="tpt" data-v="${N.d.v}" data-mark="${esc(N.d.mark||"")}" data-trev="${esc(N.d.trev||"")}">${esc(N.b)}</button></div>`:""}
+   ${f.length?`<div class="tp-alert">${f.map(esc).join("<br>")}</div>`:""}</section>`;
+  const tabsH=`<div class="tp-sub" role="tablist" aria-label="Teacher views">${tabs.map(([kk,l])=>`<button type="button" role="tab" aria-selected="${tab===kk}" data-act="tpt" data-v="${kk}">${l}</button>`).join("")}</div>`;
+  return tab==="all"?`<div class="tp">${head}${tabs.map(([kk])=>tpTab(u,kk,main,true)).join("")}</div>`:`<div class="tp">${head}${tabsH}${tpTab(u,tab,main)}</div>`}
+function tpTab(u,tab,main,one){
+  const user=UBY[u],st=isST(u),d=doneCount(u,st?"stm":"onb"),tot=lmsItems(st?"stm":"onb").length,pd=doneCount(u,"psr"),ptot=lmsItems("psr").length,r=DB.readiness[u],sims=DB.sim[u]||[];
+  if(tab==="overview"){
+    const k=typeof chkSum==="function"?chkSum(u):null,c=main,q=cItems(c).filter(i=>i.type==="check"||i.type==="post_test"),T=REVTASKS(c),ts=T.filter(t=>taskSub(u,t.id)),wt=ts.filter(x=>revWaiting(taskSub(u,x.id))).length;
+    const tiles=`<section class="tp-tiles"><div class="tp-tile"><span class="eyebrow">Progress</span><b>${coursePct(u,c)}%</b><small>${esc(COURSE[c])} \u00b7 ${doneCount(u,c)} of ${lmsItems(c).length} items</small></div>
+     <div class="tp-tile"><span class="eyebrow">Quizzes passed</span><b>${q.filter(i=>isDone(u,i)).length} of ${q.length}</b><small>Post-tests and checks</small></div>
+     <div class="tp-tile"><span class="eyebrow">Tasks</span><b>${ts.length} of ${T.length}</b><small class="${wt?"tf-amber":""}">${wt?wt+" waiting for you":"Submitted"}</small></div>
+     ${c==="psr"?`<div class="tp-tile"><span class="eyebrow">Clearance</span><b>${psCleared(u)?"Cleared":"Not yet"}</b><small>${psCleared(u)?esc((CPMODE?{lead:"Pass",support:"Weak Pass"}[(TR(u,"PSR-5.2")||{}).o]:"")||simLab((TR(u,"PSR-5.2")||{}).o)||"Simulation passed"):CPMODE?"After Demo day":"After the presale simulation"}</small></div>`:k?`<div class="tp-tile"><span class="eyebrow">New Hire Checklist</span><b>${k.done} / ${k.req}</b><small class="${k.overdue?"tf-red":""}">${k.complete?"Complete":k.overdue?"Overdue":"Due "+esc(fmtDay(k.due))}${k.wait?" \u00b7 "+k.wait+" waiting for center":""}</small></div>`:""}</section>`;
+    return tiles+scoresCard(u,true)+tpJourney(u)}
+  if(tab==="tasks")return (myCourses(u).includes("onb")?tpOnbTasks(u):"")+stepTasksCard(u);
+  if(tab==="refl")return reflectionsCard(u,true);
+  if(tab==="q"){const qs=(DB.questions[u]||[]).map(q=>({...q,u}));return `<section class="card stack"><h2>Questions (${qs.length})</h2>${qs.length?qList(qs,true):`<p class="muted" style="margin:0">No questions yet.</p>`}</section>`}
+  if(tab==="chk")return chkTrainerCard(u)||`<p class="muted">No New Hire Checklist for this teacher.</p>`;
+  if(tab==="presale"&&CPMODE&&typeof cpPresaleTab==="function")return cpPresaleTab(u,one);   /* bookings and the demo score form (AppCheckpoints) */
+  if(tab==="presale"){const it=BY["PSR-5.2"],tr=TR(u,"PSR-5.2"),canRec=it&&cStatus(u,"psr")[2]==="wait"&&!tr;
+    return `<section class="card stack"><h2>${CPMODE?"Demo day result":"Presale clearance"}</h2>${!psrOpen(u)?`<p class="muted" style="margin:0">Presale Readiness unlocks after Academic Onboarding.</p>`:sims.length?sims.slice().reverse().map(h=>`<div class="note"><b>${esc(simLab(h.o))}</b> \u00b7 ${esc(h.by)} \u00b7 ${fmt(h.at)}<div class="muted" style="font-size:12.5px;margin-top:2px">${h.got.length}/${SIM.checks.length} behaviors observed${h.got.length<SIM.checks.length?" \u00b7 missed: "+esc(SIM.checks.filter((_,k)=>!h.got.includes(k)).map(c=>c[1]).join("; ")):""}</div>${h.notes?`<div style="margin-top:4px">${esc(h.notes)}</div>`:""}</div>`).join(""):`<p class="muted" style="margin:0">${pd}/${ptot} presale items done.${canRec?"":(CPMODE?" The result can be recorded once everything before Demo day is handed in.":" The simulation can be recorded once the PR 04 post-test is passed.")}</p>`}
+     ${canRec&&!one&&UI.markOpen!==it.id?`<div><button class="btn btn-y" data-act="markopen" data-id="${it.id}">${CPMODE?"Record demo result":"Record simulation"}</button></div>`:""}${canRec&&!one&&UI.markOpen===it.id?simForm():""}</section>`}
+  if(tab==="ready"){
+    if(st)return (tcSee("stm")?`<section class="card stack"><h2>Acting period</h2><p class="muted" style="margin:0">This hub records the Senior Teacher Mastery sessions and checks. Formal Observations, gate sign-offs (G1\u2013G4) and the confirmation decision are recorded in the Senior Teacher Mastery app.</p><div class="note">${d}/${tot} items done${nextItem(u)?" \u00b7 next: "+esc(nextItem(u).code+" "+short(nextItem(u))):" \u00b7 course complete"}</div></section>`:"")+(tcSee("onb")?tpReady(u,lmsItems("onb").length,doneCount(u,"onb")):"");
+    return tpReady(u,tot,d)}
+  return tpDetails(u)}
+function tpReady(u,tot,d){const r=DB.readiness[u];
+  return `<section class="card stack"><h2>Readiness decision</h2><p class="muted" style="margin:0">Completing Academic Onboarding doesn't make a teacher ready on its own. Record your decision separately.</p>
+   ${r?`<div class="note"><b>${esc(r.decision)}</b> \u00b7 ${esc(r.by)} \u00b7 ${fmt(r.at)}${r.reason?`<div>${esc(r.reason)}</div>`:""}</div>`:""}
+   ${!onbDone(u)?`<div class="note muted">Available once all ${tot} onboarding items are complete (${tot-d} left).</div>`:`<div class="radios"><label><input type="radio" name="dec" value="Ready" checked> Ready for regular classes</label><label><input type="radio" name="dec" value="Not ready yet"> Not ready yet</label></div><textarea id="reason" rows="2" placeholder="Reason or next steps"></textarea><button class="btn btn-y" data-act="decide">${r?"Update decision":"Save decision"}</button>`}</section>`}
+function tpJourney(u){const sims=DB.sim[u]||[];
+  return `<section class="card"><h2>Progress by session</h2>${SESSIONS.filter(S=>myCourses(u).includes(S.c)).map(S=>`<details style="margin-top:12px" ${UI.ptab==="all"||ITEMS.some(i=>i.s===S.n&&UI.markOpen===i.id)?"open":""}><summary style="cursor:pointer;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span style="flex:1 1 260px;min-width:0"><span class="eyebrow">${COURSE[S.c]}</span><b style="display:block;font-weight:600">${esc(sLab(S.n))} \u00b7 ${esc(S.title)}</b></span>${tpBar(sessPct(u,S.n))}</summary>${ITEMS.filter(i=>i.s===S.n).map(it=>{const st=state(u,it),[cc,ll]=CHIP[st],tr=TR(u,it.id);
+     let extra=""; if(it.type==="module"&&P(u,it.id).done) extra=" \u00b7 finished "+fmt(P(u,it.id).done);
+     if(tr) extra=` \u00b7 ${esc([tr.att,tr.part].filter(Boolean).join(", "))}${tr.self?" "+fmt(tr.at):""}${tr.notes?": "+esc(tr.notes):""}`;
+     if(it.type==="sim"&&!tr&&sims.length) extra=` \u00b7 ${sims.length} simulation${sims.length>1?"s":""}, not yet cleared`;
+     const l2=latest(u,it.id); if(l2) extra=` \u00b7 ${ATT(u,it.id).length} attempt${ATT(u,it.id).length>1?"s":""}, latest ${l2.pct}%`;
+     const ac=attChip(u,it),user=UBY[u];
+     const btn=ac?`<span class="row" style="gap:6px;justify-content:flex-end">${it.rule==="self_confirmed"?(isDone(u,it)?`<span class="chip c-done">Joined</span>`:`<span class="chip">Not joined yet</span>`):""}<span class="chip ${ac[0]}">${ac[1]}</span><button class="link" data-act="gobatch" data-c="${cOf(it)}" data-b="${user.batch}" data-att="${it.id}">${ac[2]?"Edit in batch":"Mark in batch"}</button></span>`
+       :it.rule==="trainer_marked"&&!tr&&st!=="locked"?(CPMODE&&it.type==="sim"?`<button class="btn btn-n" data-act="tpt" data-v="presale">Bookings and demo</button>`:`<button class="btn btn-n" data-act="markopen" data-id="${it.id}">Record simulation</button>`):`<span class="chip ${cc}">${ll}</span>`;
+     const form=UI.markOpen!==it.id?"":it.type==="sim"?simForm():`<div class="mform"><div class="radios"><label><input type="radio" name="attv" value="att" ${(DB.absent[u]||{})[it.id]?"":"checked"}> Attended</label><label><input type="radio" name="attv" value="abs" ${(DB.absent[u]||{})[it.id]?"checked":""}> Absent</label><label><input type="radio" name="attv" value="none"> Not marked</label></div><div class="radios"><label><input type="radio" name="part" value="Active" checked> Active</label><label><input type="radio" name="part" value="Adequate"> Adequate</label><label><input type="radio" name="part" value="Needs support"> Needs support</label></div><textarea id="mnote" rows="2" placeholder="Notes or observations (optional)"></textarea><div class="row"><button class="btn btn-y" data-act="mark" data-id="${it.id}">Save attendance</button><button class="link" data-act="markcancel">Cancel</button></div></div>`;
+     return `<div class="titem">${itIcon(it,st==="done"||st==="attended")}<div style="min-width:0"><b style="font-weight:600">${esc(it.title)}</b><div class="muted" style="font-size:12px">${KN(it)}${extra}</div></div>${btn}${form}</div>`}).join("")}</details>`).join("")}</section>`}
+function tpOnbTasks(u){const due=taskDue(u);
+  return `<section class="card stack"><div class="row"><h2>Onboarding tasks</h2><span class="sp muted num" style="font-size:12.5px">${TASKS.filter(t=>taskSub(u,t.id)).length}/${TASKS.length} \u00b7 due ${fmtDay(due)}</span></div>${TASKS.map(t=>{const x=taskSub(u,t.id),late=!x&&Date.now()>due;
+    return `<div class="titem">${itIcon(null,!!x,"task")}<div style="min-width:0"><b style="font-weight:600">${esc(t.title)}</b><div class="muted" style="font-size:12px">${x?`Submitted ${fmt(x.at)}${x.colleague?" \u00b7 with "+esc(x.colleague):""}${x.note?" \u00b7 "+esc(x.note):""}`:`After ${esc(short(BY[t.after]))}`}</div></div>${x?`<span class="row" style="gap:6px;justify-content:flex-end"><span class="chip ${TSC(x)}">${x.status==="Approved"?"Approved":x.status==="Needs revision"?"Revision requested":"To review"}</span>${x.link?`<a class="btn btn-g" style="padding:6px 12px" href="${esc(x.link)}" target="_blank" rel="noopener">Open \u2197</a>`:""}${x.status!=="Approved"&&UI.trev!==t.id?`<button class="btn btn-n" style="padding:6px 12px" data-act="trevopen" data-id="${t.id}">Review</button>`:""}</span>`:`<span class="chip ${late?"c-bad":"c-wait"}">${late?"Overdue":"Not submitted"}</span>`}${x&&x.fb&&UI.trev!==t.id?`<div class="mform"><div class="note"><b>Your feedback${x.fbBy?" \u00b7 "+esc(x.fbBy):""}${x.fbAt?" \u00b7 "+fmt(x.fbAt):""}</b><div>${esc(x.fb)}</div></div></div>`:""}${x&&UI.trev===t.id?`<div class="mform"><label class="eyebrow" for="trv">Feedback for ${esc(UBY[u].name.split(" ")[0])}</label><textarea id="trv" rows="3" placeholder="What works, and what to change if you ask for a revision">${esc(x.fb||"")}</textarea><label class="eyebrow" for="trs">Score (0\u2013100, optional)</label><input class="inp num" id="trs" inputmode="numeric" maxlength="3" style="max-width:220px" placeholder="Empty = 100 when approved" value="${x.score??""}"><div class="row"><button class="btn btn-y" data-act="treview" data-id="${t.id}" data-v="Approved">Approve</button><button class="btn btn-g" data-act="treview" data-id="${t.id}" data-v="Needs revision">Ask for a revision</button><button class="link" data-act="trevcancel">Cancel</button></div></div>`:""}</div>`}).join("")}</section>`}
+function tpDetails(u){const user=UBY[u],st=isST(u),d=doneCount(u,st?"stm":"onb"),tot=lmsItems(st?"stm":"onb").length,pct=coursePct(u,st?"stm":"onb"),pd=doneCount(u,"psr"),ptot=lmsItems("psr").length,n=nextItem(u);
+  const act=(DB.log[u]||[]).slice().sort((a,b)=>b.t-a.t).slice(0,12);
+  return `<section class="card stack"><h2>Details</h2><div class="prof"><div><span class="eyebrow">Courses</span><b>${myCourses(u).map(c=>esc(COURSE[c])).join(" + ")}</b><span class="muted" style="font-size:12px">${esc(accessTxt(u))}</span></div>${tcSee("onb")?`<div><span class="eyebrow">Batch</span><b class="num">${batchLab(user.batch)}</b><span class="muted" style="font-size:12px">Joined ${fmtDay(user.enroll)}</span></div>`:`<div><span class="eyebrow">Joined Sparks</span><b class="num">${fmtDay(user.enroll)}</b></div>`}${user.ojt?`<div><span class="eyebrow">OJT</span><b>${esc(user.ojt)}</b><span class="muted" style="font-size:12px">Placement ${esc(user.center)}</span></div>`:""}<div><span class="eyebrow">Sign-in email</span><b class="num" style="word-break:break-all">${esc(user.email)}</b>${user.prevEmails.length?`<span class="muted" style="font-size:12px;word-break:break-all">Previously ${esc(user.prevEmails.join(", "))}</span>`:""}</div>${meT()?.master?`<div><span class="eyebrow">Trainer</span><b>${esc(trName(user.trainer))}</b></div>`:""}<div><span class="eyebrow">Sparks Gmail</span><b class="num" style="word-break:break-all">${DB.gmail[u]?"Submitted "+fmt(DB.gmail[u].at):"Not submitted"}</b></div><div><span class="eyebrow">First / last sign-in</span><b class="num">${user.firstLogin?fmt(user.firstLogin)+" / "+ago(user.lastLogin):"Never signed in"}</b></div><div><span class="eyebrow">Last activity</span><b>${ago(lastAct(u))}</b></div>${tcSee(st?"stm":"onb")?`<div><span class="eyebrow">${st?"Senior Teacher Mastery":"Onboarding"}</span><b class="num">${d}/${tot} \u00b7 ${pct}%</b></div>`:""}${st||!tcSee("psr")?"":`<div><span class="eyebrow">Presale Readiness</span><b class="num">${psrOpen(u)?pd+"/"+ptot:tcSee("onb")?"Locked":"Not open yet"}</b></div>`}<div><span class="eyebrow">Current</span><b>${n?sLab(n.s)+" \u00b7 "+esc(n.code):"Complete"}</b></div></div></section>
+   <section class="card"><h2>Recent activity</h2>${act.length?`<div class="stack" style="gap:6px;margin-top:10px">${act.map(x=>`<div class="row" style="font-size:13px"><span>${esc(x.ev)}${x.id&&BY[x.id]?" \u00b7 "+esc(BY[x.id].code+" "+short(BY[x.id])):""}</span><span class="sp muted num">${fmt(x.t)}</span></div>`).join("")}</div>`:`<p class="muted">No activity yet.</p>`}</section>`}
+
+Object.assign(ACT,{
+  tpt:d=>{UI.ptab=d.v;if(d.mark)UI.markOpen=d.mark;if(d.trev)UI.trev=d.trev;render();if(d.trev)setTimeout(()=>document.getElementById("trv")?.focus(),30)},
+  tpgo:d=>{UI.sel=d.v;UI.ptabU=d.v;UI.ptab=d.tab||"overview";if(d.mark)UI.markOpen=d.mark;render();scrollTo(0,0)},
+  tprep:d=>{UI.tb=String(d.b);UI.trep=true;UI.att=null;UI.upload=false;render();scrollTo(0,0)},
+  btab:d=>{UI.btab=d.v;if(d.v==="att"){UI.att={item:null,batch:String(d.b)}}else UI.att=null;UI.trep=false;render()},
+  pcen:d=>{UI.pcenter=d.v;UI.sel=null;UI.tTab="courses";UI.tc="psr";UI.cc="psr";UI.ctab="batches";UI.tb=null;render();scrollTo(0,0)},
+  pcenx:()=>{UI.pcenter=null;UI.tb=null;render();scrollTo(0,0)},
+  ptx:d=>{UI.ptfOpen=Object.assign({risk:true},UI.ptfOpen||{});UI.ptfOpen[d.v]=!UI.ptfOpen[d.v];render()}
+});
+/* Leaving the Presale course or opening another course forgets the open center. */
+(function(){const wrap=(k,sel)=>{const f=ACT[k];if(f)ACT[k]=(d,e)=>{UI.pcenter=null;UI.btab=null;if(sel)UI.sel=null;return f(d,e)}};wrap("thome");wrap("tcourse",true);wrap("ttab");wrap("gobatch")})();
+/* end of AppTrainerPages */

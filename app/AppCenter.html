@@ -1,0 +1,49 @@
+/* STAR app file AppCenter */
+/* ---------- Center view ---------- */
+const cvLab=l=>l==="Waiting for you"?"Waiting for trainer":l;
+const cvWhere=(u,me)=>{const x=String(me.center||"").trim().toLowerCase(),p=String(u.center||"").trim().toLowerCase()===x,o=String(u.ojt||"").trim().toLowerCase()===x;return p&&o?"Placement and OJT":p?"Placement":o?"OJT":""};
+function centerView(){
+  const me=meT(), mine=mineFor(me), cs=ALLC.filter(c=>enrolled(mine,c).length);
+  const head=`<section class="stack" style="gap:6px"><div class="eyebrow">Center view</div><h1 style="font-size:26px;font-weight:800">${esc(me.center||me.name)}</h1><p class="muted" style="margin:0">${mine.length} teacher${mine.length===1?"":"s"} placed at this center or doing OJT here. View only${mine.some(x=>chkAud(x.id)==="et")?", except approving New Hire Checklist items":""}.</p></section>`;
+  if(!cs.length) return head+`<section class="card"><p class="muted" style="margin:0">No teachers from this center are in STAR LMS yet.</p></section>`;
+  const c=cs.includes(UI.cvc)?UI.cvc:cs[0], list=enrolled(mine,c), bs=[...new Set(list.map(u=>u.batch))].sort((a,b)=>b-a);
+  const b=bs.map(String).includes(String(UI.cvb))?String(UI.cvb):"all", rows0=list.filter(u=>b==="all"||String(u.batch)===b), s=cStats(rows0,c);
+  const key={onb:["Module 0 quiz",u=>{const m=best(u,"ONB-1.3");return m==null?"\u2014":m+"%"}],psr:["Post-tests passed",u=>{const pt=cItems("psr").filter(i=>i.type==="post_test");return pt.filter(i=>isDone(u,i)).length+" / "+pt.length}],stm:["Checks passed",u=>{const ck=cItems("stm").filter(i=>i.type==="check");return ck.filter(i=>isDone(u,i)).length+" / "+ck.length}]}[c];
+  const order={attention:0,wait:1,progress:2,new:3,locked:4,done:5};
+  const rows=rows0.slice().sort((x,y)=>order[cStatus(x.id,c)[2]]-order[cStatus(y.id,c)[2]]||x.name.localeCompare(y.name));
+  const pills=(act,cur,L)=>`<div class="filters" role="tablist">${L.map(([k,l,n])=>`<button role="tab" aria-pressed="${String(cur)===String(k)}" data-act="${act}" data-v="${k}">${esc(l)}${n!=null?`<span>${n}</span>`:""}</button>`).join("")}</div>`;
+  return head+chkCenterTop(me,mine)+(cs.length>1?pills("cvc",c,cs.map(k=>[k,COURSE[k],enrolled(mine,k).length])):`<div class="eyebrow">${esc(COURSE[c])}</div>`)
+   +pills("cvb",b,[["all","All batches",list.length],...bs.map(x=>[x,batchLab(x),list.filter(u=>u.batch===x).length])])
+   +`<div class="kpis">${[["Teachers",s.n],["Average progress",s.avg+"%"],["Completed",s.done],["In progress",s.progress],["Not started",s.new],["Needs attention",s.attention]].map(([k,v])=>`<div class="kpi"><span class="eyebrow">${k}</span><b class="num">${v}</b></div>`).join("")}</div>
+   <section class="card" style="padding:6px 0"><div class="tbl"><table><thead><tr><th style="padding-left:20px">Teacher</th><th>Batch</th><th>Progress</th><th>Current</th><th>${key[0]}</th>${c==="stm"?"":"<th>Quizzes passed</th>"}<th>Task score</th><th>Last activity</th><th style="padding-right:20px">Status</th></tr></thead><tbody>
+   ${rows.map(user=>{const u=user.id,[cc,l,k]=cStatus(u,c),n=nextItem(u,c);
+    return `<tr class="click" data-act="sel" data-v="${u}" tabindex="0"><td style="padding-left:20px"><b style="font-weight:600">${esc(user.name)}</b><div class="muted" style="font-size:12px">${esc(user.path)} \u00b7 ${esc(cvWhere(user,me))}</div></td>
+     <td class="num">${esc(batchLab(user.batch))}</td>
+     <td><div class="row" style="gap:8px;flex-wrap:nowrap"><div class="bar lightbar mini"><i style="width:${coursePct(u,c)}%"></i></div><span class="num">${coursePct(u,c)}%</span></div></td>
+     <td style="min-width:150px">${k==="locked"?`<span class="muted">After onboarding</span>`:n?`${sLab(n.s)}<div class="muted" style="font-size:12px">${esc(n.code+" "+short(n))}</div>`:"Done"}</td><td class="num">${key[1](u)}</td>${c==="stm"?"":`<td class="num">${qPassed(u,c)}</td>`}
+     <td class="num">${(()=>{const v=REVTASKS(c).map(t=>tScore(taskSub(u,t.id))).filter(x=>x!=null);return v.length?Math.round(v.reduce((a,x)=>a+x,0)/v.length)+` <span class="muted">(${v.length}/${REVTASKS(c).length})</span>`:"\u2014"})()}</td>
+     <td class="num">${ago(lastAct(u))}</td><td style="padding-right:20px;min-width:150px"><span class="chip ${cc}">${esc(cvLab(l))}</span>${slsaChip(u)}${chkChip(u)}</td></tr>`}).join("")||`<tr><td colspan="9" style="padding-left:20px" class="muted">No teachers in this batch.</td></tr>`}
+   </tbody></table></div></section>`;
+}
+function centerDetail(u){
+  const me=meT(), user=UBY[u], [sc,sl]=status(u), r=DB.readiness[u], g=DB.gmail[u];
+  const prof=`<section class="card stack"><button class="backpill" data-act="unsel"><span aria-hidden="true">\u2190</span> Back</button>
+   <div class="row"><div><div class="eyebrow">${esc(user.path)} \u00b7 ${esc(cvWhere(user,me))}</div><h1 style="font-size:24px;font-weight:800;margin-top:4px">${esc(user.name)}</h1></div><span class="row sp" style="gap:8px"><span class="chip ${sc}">${esc(cvLab(sl))}</span>${slsaChip(u)}${chkChip(u)}</span></div>
+   <div class="prof"><div><span class="eyebrow">Courses</span><b>${myCourses(u).map(c=>esc(COURSE[c])).join(" + ")}</b></div><div><span class="eyebrow">Batch</span><b class="num">${batchLab(user.batch)}</b><span class="muted" style="font-size:12px">Joined ${fmtDay(user.enroll)}</span></div>
+    <div><span class="eyebrow">Placement</span><b>${esc(user.center||"\u2014")}</b></div><div><span class="eyebrow">OJT</span><b>${esc(user.ojt||"\u2014")}</b></div>
+    <div><span class="eyebrow">Email</span><b class="num" style="word-break:break-all">${esc(user.email)}</b>${g&&g.email&&g.email!==user.email?`<span class="muted" style="font-size:12px">Sparks Gmail ${esc(g.email)}</span>`:""}</div>
+    <div><span class="eyebrow">Last activity</span><b class="num">${ago(lastAct(u))}</b></div>${r?`<div><span class="eyebrow">Readiness decision</span><b>${esc(r.decision)}</b><span class="muted" style="font-size:12px">${fmt(r.at)}</span></div>`:""}</div></section>`;
+  const journey=`<section class="card"><h2>Progress</h2>${SESSIONS.filter(S=>myCourses(u).includes(S.c)).map(S=>`<div style="margin-top:14px"><div class="eyebrow">${COURSE[S.c]} \u00b7 ${esc(sFull(S.n))}</div>${ITEMS.filter(i=>i.s===S.n).map(it=>{const st=state(u,it),[cc,ll]=CHIP[st];
+     let extra=""; if(it.type==="module"&&P(u,it.id).done) extra=" \u00b7 finished "+fmt(P(u,it.id).done);
+     const l2=latest(u,it.id); if(l2) extra=` \u00b7 ${ATT(u,it.id).length} attempt${ATT(u,it.id).length>1?"s":""}, latest ${l2.pct}%`;
+     if(it.type==="reflection"||it.rule==="reflected"){const x=(DB.reflections[u]||{})[it.id];if(x&&x.at)extra=" \u00b7 submitted "+fmt(x.at)}
+     return `<div class="titem">${itIcon(it,st==="done"||st==="attended")}<div style="min-width:0"><b style="font-weight:600">${esc(it.title)}</b><div class="muted" style="font-size:12px">${KN(it)}${extra}</div></div><span class="chip ${cc}">${ll}</span></div>`}).join("")}</div>`).join("")}</section>`;
+  const T=myCourses(u).flatMap(c=>REVTASKS(c).map(t=>({...t,c})));
+  const tasks=T.length?`<section class="card stack"><h2>Tasks</h2>${T.map(t=>{const x=taskSub(u,t.id),s2=tScore(x);
+    return `<div class="titem">${itIcon(null,!!x&&x.status==="Approved","task")}<div style="min-width:0"><b style="font-weight:600">${esc(t.title)}</b><div class="muted" style="font-size:12px">${esc(COURSE[t.c])}${x?` \u00b7 submitted ${fmt(x.at)}`:""}</div></div>
+     <span class="row" style="gap:6px;justify-content:flex-end">${x?`<span class="chip ${TSC(x)}">${TSL(x)}${s2!=null?" \u00b7 "+s2:""}</span>${x.link?`<a class="btn btn-g" style="padding:6px 12px" href="${esc(x.link)}" target="_blank" rel="noopener">Open \u2197</a>`:""}`:`<span class="chip">Not submitted</span>`}</span></div>`}).join("")}</section>`:"";
+  return prof+`<div class="stack">${chkCenterCard(u)}${scoresCard(u,true)}${tasks}${journey}</div>`;
+}
+const aoBtn=u=>!meT()?.master||meT()?.isCenter?"":aoP(u)?`<button class="link" data-act="aopass" data-v="${u}" data-on="0">Undo "onboarding passed"</button>`
+  :onbDone(u)?"":`<button class="btn btn-g" style="padding:6px 12px" data-act="aopass" data-v="${u}" data-on="1">Onboarding already passed</button>`;
+/* end of AppCenter */

@@ -1,0 +1,606 @@
+/* STAR app file AppCheckpoints */
+/* ---------- Presale checkpoints (11 Nov 2026) ----------
+   The Presale course is a row of checkpoints (Sessions PSR-C1 ... and the last one, Demo day). A checkpoint opens the next one as soon as
+   everything in it is handed in (prerequisites in Items). Hand-ins are Presale task items whose Format is "Form: practice", "Form: self"
+   (a form filled in here), "Done at the center" (ticked as done with the date) or "Hands-on day" (done when L&D marks the teacher's
+   hands-on day as attended). The L&D team (Presale trainers and master trainers) approves them later; approval never holds anyone up.
+   Hand-ins are due 2 days after their checkpoint opens (Checkpoints 4 and 5: 2 days after the hands-on session that covered it).
+   Round 4 (18 Nov 2026): 90-minute booking slots held from the request, emailed invitations, Google Meet links, Edit result, and a second
+   hands-on session for Checkpoint 5 when the first one covered Checkpoint 4 only.
+   Round 2 (11 Nov 2026): hands-on day and demo bookings, the demo score form (L&D), the Placement Feedback Script, the new
+   Self-Reflection Notes, the Checkpoint 2 quiz scoring guide. Centers see nothing of Presale. */
+(function hiCss(){if(document.getElementById("hicss"))return;const s=document.createElement("style");s.id="hicss";s.textContent=`
+.cp-map{padding:18px 0 10px}
+.cp-map .cp-h{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;padding:0 20px}
+.cp-map .cp-h h2{font-size:16px}
+.cp-scroll{overflow-x:auto;padding:16px 20px 8px;scrollbar-width:thin}
+.cp-trk{display:grid;align-items:start}
+.cp-n{position:relative;display:grid;justify-items:center;align-content:start;gap:6px;text-align:center;border:0;background:none;padding:0 6px 10px;color:var(--fg);border-radius:14px;font:inherit}
+button.cp-n{cursor:pointer}button.cp-n:hover .cp-d{transform:scale(1.07)}button.cp-n:disabled{cursor:default}
+.cp-n::before{content:"";position:absolute;top:19px;left:0;right:0;height:4px;background:var(--line)}
+.cp-n.first::before{left:50%}
+.cp-n.d::before{background:var(--ok)}
+.cp-n.c::before{background:linear-gradient(90deg,var(--ok) 50%,var(--line) 50%)}
+.cp-d{position:relative;z-index:1;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:15px;background:var(--surface);border:2px solid var(--line);color:var(--muted);transition:transform .15s}
+.cp-n.d .cp-d{background:var(--ok);border-color:var(--ok);color:#fff}
+.cp-n.c .cp-d{background:var(--yellow);border-color:var(--yellow);color:var(--on-yellow);box-shadow:0 0 0 6px color-mix(in srgb,var(--yellow) 28%,transparent)}
+.cp-n.gate .cp-d{border-radius:12px}
+.cp-n.sel .cp-d{outline:3px solid var(--fg);outline-offset:4px}
+.cp-n.first .cp-d{width:30px;height:30px;font-size:12px;margin-top:6px}
+.cp-l{display:grid;gap:1px;max-width:150px}
+.cp-l small{font-size:10px;letter-spacing:.1em;text-transform:uppercase;font-weight:600;color:var(--muted)}
+.cp-l b{font-size:13px;font-weight:600;line-height:1.3}
+.cp-l em{font-style:normal;font-size:11.5px;color:var(--muted)}
+.cp-n.c .cp-l em{color:var(--fg);font-weight:600}
+.cp-n.sel .cp-l b{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px;text-decoration-color:var(--yellow)}
+.cp-fork{position:relative;height:124px}
+.cp-fork svg{position:absolute;left:0;top:0;width:60px;height:124px;overflow:visible}
+.cp-fork path{fill:none;stroke-width:4;stroke-linecap:round}
+.cp-fork .pp{stroke:var(--ok)}.cp-fork .pn{stroke:var(--bad)}
+.cp-fo{position:absolute;left:66px;right:0;display:grid;gap:1px;padding:6px 10px;border-radius:12px;text-align:left}
+.cp-fo.pass{top:2px;background:var(--ok-bg)}.cp-fo.nopass{top:66px;background:var(--bad-bg)}
+.cp-fo b{font-size:12.5px;font-weight:700}.cp-fo.pass b{color:var(--ok)}.cp-fo.nopass b{color:var(--bad)}
+.cp-fo span{font-size:11.5px;line-height:1.35}
+.cp-steps{margin:0;padding:0;list-style:none;counter-reset:st;display:grid;gap:8px}
+.cp-steps li{counter-increment:st;display:grid;grid-template-columns:30px minmax(0,1fr);gap:10px;align-items:start;border:1px solid var(--line);border-radius:12px;padding:10px 14px;max-width:80ch}
+.cp-steps li::before{content:counter(st);width:26px;height:26px;border-radius:50%;background:var(--yellow);color:var(--on-yellow);display:grid;place-items:center;font-weight:700;font-size:13px}
+.cp-rule{border-left:3px solid var(--yellow)}
+.hi-flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.hi-flow div{border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-width:0}
+.hi-flow span{display:block;font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.hi-flow b{display:block;font-size:14px;font-weight:700}.hi-flow small{display:block;font-size:12px;color:var(--muted)}
+.hi-sh{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.hi-sh .hint{margin-left:auto;font-size:12.5px;color:var(--muted)}
+.hi-tag{font-size:10.5px;font-weight:700;letter-spacing:.06em;color:var(--navy);background:var(--info-bg);border-radius:8px;padding:3px 8px;min-width:48px;text-align:center;justify-self:start}
+.hi-g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.hi-f{display:grid;gap:6px;min-width:0;align-content:start}
+.hi-f>label,.hi-f>.lab{font-size:13px;font-weight:600}
+.hi-f textarea{min-height:84px}.hi-f textarea.tall{min-height:120px}
+.hi-watch{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.hi-w{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--surface-2);transition:opacity .2s,border-color .2s}
+.hi-w h3{font-size:13px;font-weight:700;margin-bottom:4px}.hi-w p{margin:0;font-size:13px}
+.hi-w.on{border-color:var(--navy);background:var(--info-bg)}.hi-w.dim{opacity:.55}
+.hi-tbl table{border-collapse:separate;border-spacing:8px;width:100%;min-width:640px;margin:-8px}
+.hi-tbl th{text-align:left;font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);padding:0 2px}
+.hi-tbl textarea{width:100%;min-height:64px;font-size:13.5px}
+.hi-checks{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.hi-checks label{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:10px 14px;cursor:pointer;background:var(--surface)}
+.hi-checks input{width:18px;height:18px;accent-color:var(--navy);margin-top:2px;flex:none}
+.hi-checks label:has(input:checked){background:var(--ok-bg);border-color:transparent}
+.radios label:has(input:checked){border-color:var(--navy);background:var(--info-bg);font-weight:600}
+.hi-ans{display:grid;gap:10px}
+.hi-ans .hi-p{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--surface)}
+.hi-ans .hi-p>b{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.hi-ans dl{margin:6px 0 0;display:grid;gap:6px}.hi-ans dt{font-size:12.5px;font-weight:600}.hi-ans dd{margin:0;white-space:pre-wrap;font-size:13.5px}
+#hi-conf[hidden]{display:none}
+.hi-rev{display:grid;gap:8px;border-top:1px solid var(--line);padding-top:10px;margin-top:6px}
+.hi-acts table{border-collapse:separate;border-spacing:8px;width:100%;min-width:600px;margin:-8px}
+.hi-acts th{text-align:left;font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.hi-acts td{vertical-align:top}.hi-acts td:first-child{font-weight:600;font-size:13.5px;padding-top:8px}
+.hi-acts textarea{width:100%;min-height:48px;font-size:13.5px}
+.hi-yn{display:flex;gap:6px;flex-wrap:wrap}.hi-yn label{border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:13px;cursor:pointer;display:flex;gap:6px;align-items:center}
+.hi-yn input{accent-color:var(--navy)}.hi-yn label:has(input:checked){border-color:var(--navy);background:var(--info-bg);font-weight:600}
+.hi-ro table{border-collapse:collapse;width:100%;min-width:520px;font-size:13.5px}
+.hi-ro th{text-align:left;font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);padding:6px 10px;border-bottom:1px solid var(--line)}
+.hi-ro td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+.hi-start{font-size:13px;color:var(--muted)}.hi-start i{color:var(--fg)}
+.hi-key{border:1px dashed var(--navy);border-radius:12px;padding:10px 12px;background:var(--info-bg)}
+.hi-key summary{cursor:pointer;font-weight:700;font-size:13px}
+.bk-f{display:grid;gap:10px}.bk-f .inp{max-width:220px}
+.bk-days{display:grid;gap:10px}.bk-day{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0;background:var(--surface);min-width:0}
+.bk-day legend{padding:0 6px;font-size:13.5px}.bk-slots{display:flex;flex-wrap:wrap;gap:8px}
+.bk-slot{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:999px;padding:7px 14px;cursor:pointer;font-variant-numeric:tabular-nums;font-size:13.5px;background:var(--surface)}
+.bk-slot input{width:16px;height:16px;accent-color:var(--navy);margin:0}.bk-slot:has(input:checked){background:var(--ok-bg);border-color:var(--navy);font-weight:600}
+.bk-slot:has(input:focus-visible){outline:2px solid var(--navy);outline-offset:2px}
+.bk-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:8px}
+.bk-cell{border:1px solid var(--line);border-radius:10px;padding:6px 8px;display:grid;gap:2px;font-size:12.5px;background:var(--surface);min-width:0}
+.bk-cell span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bk-cell.on{background:var(--ok-bg);border-color:transparent}.bk-cell.off{color:var(--muted);background:var(--surface-2)}
+.bk-cell .link{justify-self:start;padding:0}
+.bk-cov{border:0;margin:0;padding:0;display:grid;gap:6px}.bk-cov legend{font-weight:600;font-size:13.5px;padding:0;margin-bottom:4px}.bk-cov input{width:16px;height:16px;accent-color:var(--navy)}
+@media (max-width:900px){.bk-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.dm-res{border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;gap:8px;background:var(--surface)}
+.dm-res dl{margin:0;display:grid;gap:6px}.dm-res dt{font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}.dm-res dd{margin:0;white-space:pre-wrap;font-size:13.5px}
+.dm-form{border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:12px;background:var(--surface-2)}
+.dm-form .inp{max-width:220px}.dm-g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media (max-width:640px){.hi-g2,.hi-watch,.dm-g3{grid-template-columns:1fr}.hi-flow{grid-template-columns:1fr 1fr}}
+`;document.head.appendChild(s)})();
+
+/* ---------- which items are hand-ins ---------- */
+const hiKind=it=>!it||it.type!=="task"?"":/^form:/i.test(it.fmt||"")?"form":/^done at the center$/i.test(it.fmt||"")?"tick":/^hands-on day$/i.test(it.fmt||"")?"ho":/^booking:/i.test(it.fmt||"")?"book":"";
+const hiFormKey=it=>((String(it.fmt||"").match(/^form:\s*(\w+)/i)||[])[1]||"").toLowerCase();
+const hiSub=(u,id)=>taskSub(u,id);
+const isoDay=t=>{const d=new Date(t);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+const dayOf=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s||""));return m?fmtDay(new Date(+m[1],+m[2]-1,+m[3]).getTime()):String(s||"")};
+
+/* ---------- the two forms (answers saved as one object: field id -> text / true / list) ---------- */
+const HI_FORMS={
+ practice:{title:"PRESALE PRACTICE REFLECTION NOTES",intro:"Use this one template for any presale practice you observe. Fill in parts 1 to 3 within 5 minutes of the session and the rest within 24 hours. Describe before you judge.",
+  flow:[["Watch","Facts","Parts 1 to 3"],["What?","What happened","Part 2"],["So what?","What it means","Part 4"],["Now what?","What I will do","Part 5"]],
+  parts:[
+   {t:"Session details",items:[{t:"grid",f:[["date","Date","date"],["observed","Teacher or SA observed","text"]]},{t:"multi",id:"practice",label:"Practice observed",o:[["t","Trial class"],["p","Parents Academy"],["o","OPT"]]},{t:"grid",f:[["group","Group size and ages","text"]]},{t:"area",id:"focus",label:"My focus today"}]},
+   {t:"What?",hint:"Facts only",items:[{t:"area",id:"best",label:"The best moment was"},{t:"area",id:"drop",label:"Energy or attention dropped when"},{t:"area",id:"move",label:"One thing the teacher did that worked"},{t:"area",id:"surprise",label:"Something that surprised me"},
+     {t:"watch",label:"Watch for, by practice",c:[["t","Trial class","Capable, safe, excited? Who followed instructions, who understood but did not speak, pencil grip and writing, names used at least twice."],["p","Parents Academy","Was each child noticed? Evidence for each point, how parents reacted, their questions, a clear next step."],["o","OPT","Rapport in the first minute, how much prompting, evidence for each scoring item, speaking versus writing."]]}]},
+   {t:"Child snapshots",items:[{t:"p",text:"Parents will ask, \u201cDid you notice my child?\u201d Start with four children and add another if you need to."},{t:"table",id:"snap",noun:"Child",cols:["Name and age","What they did or said","What it suggests","Level or next step"],min:4,max:12,add:"+ Add another child",rm:"Remove last child"}]},
+   {t:"So what?",hint:"Make sense of the evidence",items:[{t:"area",id:"whyBest",label:"Why did the best moment work?"},{t:"area",id:"whyDrop",label:"Why did energy or attention drop?"},{t:"area",id:"evid",label:"Which evidence was strongest, and which was thin?"},{t:"area",id:"assume",label:"What did I assume that the evidence did not support?"}]},
+   {t:"Now what?",hint:"Turn it into action",items:[{t:"area",id:"keep",tag:"KEEP",label:"Something I will copy"},{t:"area",id:"try",tag:"TRY",label:"One small change for my next practice"},{t:"area",id:"ask",tag:"ASK",label:"A question for my mentor or CM"},{t:"area",id:"msg",tag:"PARENTS",tall:1,label:"Message for parents: one strength with an example, the level and why, one next step"}]},
+   {t:"Quick checks",hint:"Tick what you saw or did",items:[{t:"checks",l:["Every child was called by name at least 2 times","Shy children were brought in gently","Teaching was in English with gestures and pictures","The teacher stayed standing, kept energy high, and did not use a phone","The session finished on time","Level or placement was based on evidence, not personality","Feedback avoided \u201cwrong,\u201d \u201cweak,\u201d \u201cbehind,\u201d and comparing children"]}]}]},
+ self:{title:"PRESALE SELF-REFLECTION NOTES",intro:"Use this after you co-teach a trial class, deliver Parents Academy, run an OPT or run a feedback session yourself. Fill it in within 24 hours while it is still fresh. Be specific and honest. Short notes are fine.",
+  flow:[["Do","What I did","Part 1"],["What?","What happened","Parts 2 to 4"],["So what?","What it means","Part 5"],["Now what?","My next try","Parts 6 and 7"]],
+  need:S=>{const n=Object.keys(S).filter(k=>/^q\d+_0$/.test(k)&&String(S[k]||"").trim()).length;return n<5?"Write at least 5 things you want to know more about (part 7). You have "+n+".":""},
+  parts:[
+   {t:"Session details",items:[{t:"grid",f:[["date","Date","date"],["place","Center / OJT place","text","Where it happened"],["partner","Co-teacher or observer","text"],["group","Group size and ages","text","6 children, 4 to 5 years"]]},
+     {t:"acts",label:"What I did"},
+     {t:"area",id:"goal",label:"My goal today",ph:"My Try from last time, or one thing from my training"}]},
+   {t:"What?",hint:"Facts only",items:[{t:"area",id:"plan",label:"What I planned, and what I actually did"},{t:"area",id:"best",label:"My best moment was"},{t:"area",id:"stuck",label:"I lost them, or got stuck, when"},{t:"area",id:"said",label:"What a child or parent said or did that showed it worked (or not)"},
+     {t:"watch",label:"Check yourself on, for each activity you did",c:[["t","Co-teaching","Smooth hand-offs with the lead teacher. My parts on time. I modelled before asking. I stayed active when I was not leading."],["p","Parents Academy","Each child named with one real example. Level explained with evidence. Parent questions answered. One clear next step."],["o","OPT","Rapport in the first minute. How much I prompted. Notes for each scoring item. Speaking and writing both checked."],["f","Feedback session","What the child did, not what the child is. One strength, one area to grow, one next step. No \u201cweak\u201d, \u201cbehind\u201d or comparing children."]]}]},
+   {t:"My evidence",hint:"What I saw, and what I decided",items:[{t:"table",id:"snap",noun:"Child",cols:["Child, name and age","What they did or said","My level or judgement","How sure am I?"],ph:{3:"Sure / Not sure, why"},min:4,max:12,add:"+ Add another child",rm:"Remove last child"},
+     {t:"table",id:"pq",noun:"Parent question",showIf:"p",label:"Parent questions",badge:"Parents Academy only",cols:["Question a parent asked","What I said","A better answer next time"],min:3,max:10,add:"+ Add another question",rm:"Remove last question"}]},
+   {t:"Feedback I received",hint:"As close to their words as you can",items:[{t:"p",text:"For each activity you did, write the feedback you got from your co-teacher or observer."},{t:"fbk"},{t:"area",id:"useful",label:"The most useful advice I received"}]},
+   {t:"So what?",hint:"Make sense of it",items:[{t:"area",id:"whyBest",label:"Why did my best moment work?"},{t:"area",id:"whyStuck",label:"What made me lose them or get stuck?"},{t:"area",id:"evid",label:"Where was my level, placement or feedback based on thin evidence?"},{t:"area",id:"other",label:"What did my co-teacher or observer notice that I did not?"}]},
+   {t:"Now what?",hint:"One change, checked",items:[{t:"area",id:"keep",tag:"KEEP",label:"Something that worked and I will do again"},{t:"area",id:"try",tag:"TRY",label:"One small change for my next session"},{t:"grid",f:[["when","I will try it in","text","Next trial, date"],["who","Who will check it","text","Co-teacher or L&D"]]}]},
+   {t:"What I want to know more",hint:"At least 5",items:[{t:"p",text:"Write at least 5 questions or topics you want to know more about. The L&D team uses them to plan your hands-on session."},{t:"table",id:"q",noun:"Question",cols:["Question or topic"],min:5,max:15,add:"+ Add another",rm:"Remove last"}]},
+   {t:"Quick checks",hint:"Tick what you did",items:[{t:"checks",l:["I called every child by name at least 2 times","I brought shy children in gently","I gave instructions in English with gestures and a model","I stayed standing, kept energy high, and did not use my phone","I finished on time","My level, placement or feedback came from evidence, not personality","My feedback avoided \u201cwrong,\u201d \u201cweak,\u201d \u201cbehind,\u201d and comparing children","I asked my co-teacher or observer for feedback on each activity"]}]}]},
+ script:{title:"PLACEMENT FEEDBACK SCRIPT",intro:"Prepare what you will say to a parent after a placement test. Follow the 4 steps, read the worked example (Bima), then write the script for the study case (Nara).",
+  flow:[["Read","Steps and rules","Part 1"],["Example","Bima","Part 2"],["Case","Nara","Part 3"],["Write","My script","Parts 4 to 6"]],
+  need:S=>{if(!["d1","d2","d3","d4","d5"].every(k=>String(S[k]||"").trim()))return "Write all five steps of your script (part 5).";if(![0,1,2].every(i=>S["chk"+i]===true))return "Tick the three checks before you submit (part 6).";return ""},
+  parts:[
+   {t:"How it works",hint:"Read first",items:[{t:"steps",l:["Write what the child did on each test page.","Pick 2 things the child did well and 1 or 2 things that were hard.","Find the Sparks lesson topic that covers each hard thing (use the curriculum table).","Write your script using the sentence starters."]},
+     {t:"rules",label:"Two rules",l:["Say what the child did, not what the child is. Avoid words like \u201cweak\u201d or \u201cslow\u201d.","Do not say the level in Recommend or Commit. Tell the parent how a Sparks lesson covers the need and helps the child explore more. Say the level only if the education consultant asks."]}]},
+   {t:"Worked example: Bima",hint:"Read only",items:[{t:"p",text:"Fictional student, age 5. He did well on the Level 1 pages and found Level 2 harder. The test stopped after Page 5."},
+     {t:"static",cols:["Page","What Bima did","Result"],rows:[["1 Warm-up (Level 1)","Said his name and age, named letters and numbers","Strong"],["2 Classroom (Level 1)","Named the classroom objects, opened the door when asked","Strong"],["3 Clothing (Level 1)","Named the hat, shirt and pants, needed hints for the others","Needed hints"],["4 Toys (Level 2)","Named the ball and the teddy bear, did not answer \u201cDo you have a teddy bear?\u201d or ask to borrow the skateboard","Struggled"],["5 Rooms (Level 2)","Named the bed and the sofa, could not say what is in the bathroom","Struggled"]]},
+     {t:"static",cols:["What was hard","Sparks lesson topic that covers it"],rows:[["Talking about toys and asking to borrow","Toys, ownership and polite requests such as \u201cMay I borrow...?\u201d"],["Naming rooms and things in a house","Rooms in a house and household items"]]},
+     {t:"static",label:"Example script",cols:["Step","What the teacher says"],rows:[["1. Connect","\u201cTerima kasih sudah datang, Pak Dimas. Hari ini saya akan menyampaikan bagaimana Bima mengerjakan tesnya dan bagaimana Sparks dapat membantunya ke depan.\u201d"],["2. Celebrate","\u201cBima sangat percaya diri dengan huruf dan angka. Ia menyebutkan nama dan usianya, serta menyebutkan benda-benda di kelas. Saat saya meminta ia membuka pintu, ia langsung melakukannya.\u201d"],["3. Clarify","\u201cSaat kami masuk ke topik mainan dan ruangan, Bima mulai merasa lebih sulit. Ia bisa menyebutkan bola dan boneka beruang, tetapi belum menjawab \u2018Do you have a teddy bear?\u2019 atau meminta izin meminjam skateboard. Ini hal baru baginya.\u201d"],["4. Recommend","\u201cDalam satu pelajaran Sparks, Bima akan membangun dari kata-kata yang sudah ia kuasai. Ia akan berlatih menyebutkan mainan dan ruangan, serta meminta dengan sopan, misalnya \u2018May I borrow your skateboard?\u2019. Ini akan membantu Bima mengenal lebih banyak kata tentang hal-hal yang ia sukai.\u201d"],["5. Commit","\u201cLangkah berikutnya, kita bisa mengatur kelas Sparks pertamanya. Di rumah, Bapak/Ibu bisa menyebutkan nama mainan dan ruangan bersama, misalnya \u2018What is this? Where is the teddy bear?\u2019. Apakah ada pertanyaan?\u201d"]]}]},
+   {t:"Study case: Nara",hint:"Read only",items:[{t:"p",text:"Fictional student, age 7. Parent: Ms. Rina. She answered Levels 1 and 2 with a little help and struggled when Level 3 started."},
+     {t:"static",cols:["Page","What Nara did","Result"],rows:[["1 Warm-up (Level 1)","Spelled her name, named letters and numbers, read simple CVC words","Strong"],["2 Classroom (Level 1)","Named the objects, counted the desks, opened the door when asked","Strong"],["3 Clothing (Level 1)","Named most clothes, needed a hint to describe her own outfit","Needed hints"],["4 Toys (Level 2)","Named the toys, answered \u201cDo you have a teddy bear?\u201d, needed a hint to ask for the skateboard","Needed hints"],["5 Rooms (Level 2)","Named the rooms, said the cushion is \u201con\u201d the sofa, needed prompts for \u201cbehind\u201d and where the air conditioner is","Needed hints"],["6 Weather (Level 3)","Knew Monday and Friday but mixed up the order, could not say what day tomorrow is, stayed silent on \u201cWhat do you need for Friday?\u201d","Struggled"]]},
+     {t:"note",text:"Your task: use Nara\u2019s results to fill in parts 4 and 5. Hint: look at Unit 2 Weather Forecast in the Sparks Kid 3 curriculum table."}]},
+   {t:"Link the hard things to Sparks lessons",items:[{t:"table",id:"c",noun:"Hard thing",cols:["What was hard","Sparks lesson topic that covers it"],min:2,max:8,add:"+ Add another",rm:"Remove last"}]},
+   {t:"My script",hint:"In Indonesian",items:[{t:"p",text:"Use the sentence starters and write Nara\u2019s script in Indonesian. Use her name and examples from her results. Do not say the level in steps 4 and 5."},
+     {t:"script",rows:[["d1","1. Connect","\u201cTerima kasih sudah datang. Hari ini saya akan menyampaikan...\u201d"],["d2","2. Celebrate","\u201c[Nama] sangat baik dalam... Contohnya...\u201d"],["d3","3. Clarify","\u201c[Nama] merasa... lebih sulit. Contohnya... Ini hal baru baginya.\u201d"],["d4","4. Recommend","\u201cDalam satu pelajaran Sparks, [Nama] akan... Ini akan membantu [Nama] mengenal lebih banyak...\u201d"],["d5","5. Commit","\u201cLangkah berikutnya, kita bisa... Di rumah, Bapak/Ibu bisa...\u201d"]]}]},
+   {t:"Check before you submit",items:[{t:"checks",l:["Every point in my script comes from something the child did or said","I did not use labels such as \u201cweak\u201d or \u201cslow\u201d","I did not say the level in Recommend or Commit"]}]}]}
+};
+const HI_ACTS=[["t","Co-teach trial class"],["p","Deliver Parents Academy"],["o","Run OPT for SK"],["f","Run feedback session"]];
+/* the practices this form is about: chosen in "Practice observed" (practice form), or marked Yes / Partly in "What I did" (self form) */
+const hiPr=S=>{S=S||{};const a=[].concat(S.practice||[]).filter(Boolean);HI_ACTS.forEach(([k])=>{if(/^(yes|partly)$/.test(S["dn_"+k]||"")&&!a.includes(k))a.push(k)});return a};
+const hiRows=(S,tb)=>Math.max(tb.min,Math.min(tb.max,+(S||{})["_rows_"+tb.id]||tb.min));
+const hiTables=F=>F.parts.flatMap(p=>p.items).filter(x=>x.t==="table");
+/* every answer field, part by part: [id, label, kind, options, showIf] */
+function hiFields(F,S){return F.parts.map(p=>{const out=[];p.items.forEach(x=>{
+  if(x.t==="grid")x.f.forEach(f=>out.push([f[0],f[1]]));
+  else if(x.t==="area")out.push([x.id,x.tag?x.tag.charAt(0)+x.tag.slice(1).toLowerCase()+": "+x.label:x.label]);
+  else if(x.t==="multi")out.push([x.id,x.label,"m",x.o]);
+  else if(x.t==="table"){for(let r=1;r<=hiRows(S,x);r++)x.cols.forEach((c,i)=>out.push([x.id+r+"_"+i,x.noun+" "+r+": "+c,"",null,x.showIf]))}
+  else if(x.t==="checks")x.l.forEach((c,i)=>out.push(["chk"+i,c,"c"]));
+  else if(x.t==="acts")HI_ACTS.forEach(([k,l])=>{out.push(["dn_"+k,l+": done?","r"]);out.push(["nt_"+k,l+": notes"])});
+  else if(x.t==="fbk")HI_ACTS.forEach(([k,l])=>{out.push(["fb_"+k,l+": feedback","",null,k]);out.push(["tp_"+k,l+": tips and tricks","",null,k])});
+  else if(x.t==="script")x.rows.forEach(([id,l])=>out.push([id,l]))});return out})}
+const hiParts=(F,S)=>hiFields(F,S||{}).filter(l=>l.length).length;   /* parts with something to fill in (read-only parts don't count) */
+const hiFilled=(v,k)=>k==="c"?v===true:k==="r"?!!v:k==="m"?[].concat(v||[]).length>0:String(v??"").trim()!=="";
+const hiPartsDone=(F,S)=>hiFields(F,S||{}).filter(l=>l.some(([id,,k])=>hiFilled((S||{})[id],k))).length;
+
+/* ---------- drafts (kept on this device until submitted) ---------- */
+const hiKey=id=>"star-hi-"+UI.uid+"-"+id;
+function hiDraft(u,it){
+  UI.hiDraft??={};if(UI.hiDraft[it.id])return UI.hiDraft[it.id];
+  let d=null;try{d=JSON.parse(localStorage.getItem(hiKey(it.id))||"null")}catch(e){d=null}
+  const x=hiSub(u,it.id);if(!d)d=x&&x.data&&!x.data.auto?JSON.parse(JSON.stringify(x.data)):{};
+  return UI.hiDraft[it.id]=d}
+function hiKeep(id){try{localStorage.setItem(hiKey(id),JSON.stringify(UI.hiDraft[id]||{}))}catch(e){}}
+function hiForget(id){try{localStorage.removeItem(hiKey(id))}catch(e){}if(UI.hiDraft)delete UI.hiDraft[id]}
+
+/* ---------- checkpoint timing: when it opened, when its hand-ins are due ---------- */
+function itDoneAt(u,it){
+  if(it.rule==="audio_complete")return P(u,it.id).done||0;
+  if(it.rule==="submitted_task"){const x=taskSub(u,it.id);return x?x.at||0:0}
+  if(it.rule==="reflected"||it.rule==="optional"){const r=(DB.reflections[u]||{})[it.id];return r?r.at||0:(((DB.rwaived||{})[u]||{})[it.id]?1:0)}
+  if(it.rule==="self_confirmed"||it.rule==="trainer_marked"){const t=TR(u,it.id);return t?t.at||0:0}
+  const a=ATT(u,it.id),ok=it.rule==="submitted"?a:a.filter(x=>x.passed);return ok.length?Math.min(...ok.map(x=>x.at||0)):0}
+const cpList=()=>cSess("psr");
+const cpIdx=s=>cpList().findIndex(S=>S.n===s);
+const cpLast=s=>cpIdx(s)===cpList().length-1;
+const cpReq=s=>ITEMS.filter(i=>i.s===s&&!isSkipIt(i));
+const cpDoneAll=(u,s)=>cpReq(s).every(i=>isDone(u,i));
+/* when checkpoint s opened (ms), or 0 while it is still closed */
+function cpOpenAt(u,s){const k=cpIdx(s);if(k<0||!psrOpen(u))return 0;if(k===0)return 1;const prev=cpList()[k-1].n;if(!cpDoneAll(u,prev))return 0;return Math.max(1,...cpReq(prev).map(i=>itDoneAt(u,i)))}
+const cpHasDue=s=>{const k=cpIdx(s);return k>0&&!cpLast(s)&&ITEMS.some(i=>i.s===s&&i.type==="task")};
+/* the hands-on session (Checkpoints 4 and 5): the date of the session that covered that checkpoint's practice step (round 4: can be two sessions) */
+const dayMs=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s||""));return m?new Date(+m[1],+m[2]-1,+m[3]).getTime():0};
+function hoDay(u,s){const id=s==="PSR-C5"?"PSR-C5-L":"PSR-C4-L",x=taskSub(u,id);return x?(x.data&&x.data.date?dayMs(x.data.date):x.at||0):0}
+const cpDue=(u,s)=>{if(!cpHasDue(s))return 0;if(/^PSR-C[45]$/.test(s)){const h=hoDay(u,s);return h?h+3*DAY-1:0}const o=cpOpenAt(u,s);return o>1?o+2*DAY:0};
+const cpLate=(u,s)=>{const d=cpDue(u,s);return !!d&&Date.now()>d&&ITEMS.some(i=>i.s===s&&i.type==="task"&&!taskSub(u,i.id))};
+/* flags for the trainer and center lists (called from flags() in AppCore) */
+function cpFlags(u){if(!CPMODE||!isPresale(u)||!tcSee("psr")||!psrOpen(u))return [];return cpList().filter(S=>cpLate(u,S.n)).map(S=>sLab(S.n)+" hand-in overdue")}
+
+/* ---------- participant: the course map across the top ---------- */
+function cpMap(u){
+  const L=cpList(),n=nextItem(u,"psr"),sel=UI.open&&BY[UI.open]?BY[UI.open].s:UI.session;
+  const pct=coursePct(u,"psr"),cur=n?n.s:null;
+  const node=(S,k)=>{const done=cpDoneAll(u,S.n),open=!!cpOpenAt(u,S.n),last=k===L.length-1,its=ITEMS.filter(i=>i.s===S.n&&!isSkipIt(i)),dn=its.filter(i=>isDone(u,i)).length;
+    const cls=done?"d":S.n===cur?"c":"",sub=done?"Done":!open?"Locked":S.n===cur?`${dn} of ${its.length} \u00b7 now`:`${dn} of ${its.length} done`;
+    return `<button type="button" class="cp-n ${cls} ${last?"gate":""} ${sel===S.n?"sel":""}" data-act="session" data-v="${S.n}" ${open?"":"disabled"} aria-current="${sel===S.n?"step":"false"}"><span class="cp-d">${done?"\u2713":k+1}</span><span class="cp-l"><small>${last?"Last checkpoint":"Checkpoint "+(k+1)}</small><b>${esc(S.title)}</b><em>${sub}</em></span></button>`};
+  const start=`<div class="cp-n first d"><span class="cp-d" aria-hidden="true">\u2713</span><span class="cp-l"><small>Before Presale</small><b>Academic Onboarding</b></span></div>`;
+  const fork=`<div class="cp-fork"><svg viewBox="0 0 60 124" aria-hidden="true"><path class="pp" d="M0 21 H60"/><path class="pn" d="M0 21 C30 21 30 84 60 84"/></svg><div class="cp-fo pass"><b>Pass or Weak Pass</b><span>Cleared for presale</span></div><div class="cp-fo nopass"><b>Not Yet Ready</b><span>Request a new demo</span></div></div>`;
+  return `<section class="card cp-map" aria-label="Course map"><div class="cp-h"><h2>Course map</h2><span class="muted num" style="font-size:12.5px">${n?"Checkpoint "+(cpIdx(n.s)+1)+" of "+L.length+" \u00b7 ":""}${pct}% done</span></div>
+   <div class="cp-scroll"><div class="cp-trk" style="grid-template-columns:118px repeat(${L.length},minmax(132px,1fr)) 250px;min-width:${118+L.length*132+250}px">${start}${L.map(node).join("")}${fork}</div></div></section>`;
+}
+/* ---------- participant: a checkpoint page (replaces the session card for Presale) ---------- */
+function cpSteps(lines){return lines&&lines.length?`<ol class="cp-steps">${lines.map(x=>`<li>${esc(x)}</li>`).join("")}</ol>`:""}
+function cpCard(u,s){
+  const S=SB(s),k=cpIdx(s),L=cpList(),last=k===L.length-1,its=ITEMS.filter(i=>i.s===s),lm=its.filter(i=>!isSkipIt(i)),d=lm.filter(i=>isDone(u,i)).length,n=nextItem(u),sp=lm.length?Math.round(d/lm.length*100):0;
+  const open=!!cpOpenAt(u,s),due=cpDue(u,s),late=cpLate(u,s),done=cpDoneAll(u,s);
+  const rule=k===0?`${L[1]?sLab(L[1].n):"The next checkpoint"} opens when you have taken all four pre-tests, passed all four post-tests and written the reflection.`
+   :last?"This is the last checkpoint. Request your demo date in Demo class and result. The L&D team scores your demo: Pass or Weak Pass clears you for presale.":`${sLab(L[k+1].n)} opens as soon as you have handed in everything in this checkpoint. Approval by the L&D team can come later.`;
+  const chips=[done?`<span class="chip c-done">Done</span>`:open?`<span class="chip c-progress">In progress</span>`:`<span class="chip">\ud83d\udd12 Locked</span>`,
+    due?`<span class="chip ${late?"c-bad":"c-warn"}">${late?"Overdue \u00b7 was due ":"Hand in by "}${esc(fmt(due))}</span>`:cpHasDue(s)?`<span class="chip">Hand-ins due 2 days after it opens</span>`:""].join("");
+  const rows=its.map(it=>{const st=state(u,it),[c,l]=CHIP[st],b=blockers(u,it),hk=hiKind(it),x=hk?hiSub(u,it.id):null;
+    const bk=hk==="book"?it.id===BK_STEP.demo?"demo":"handson":null,bo=bk?bkList(u,bk).filter(bkOpen).pop():null;
+    const kind=hk==="tick"?"Done at the center \u00b7 mark it as done":hk==="form"?"Form \u00b7 fill in and submit":hk==="book"?(bo?"Booking \u00b7 "+bkStLab(bo):"Booking \u00b7 pick a 90-minute slot the L&D team opened"):hk==="ho"?"Done in your hands-on session with L&D":`${KN(it)} \u00b7 ${durTxt(it)} \u00b7 ${req(it)}`;
+    const sub=st==="locked"?"Complete first: "+b.map(x=>short(BY[x])).join(", "):x?(hk==="book"?(x.data&&x.data.date?"Booked for "+dayOf(x.data.date):"Done"):hk==="ho"?"Hands-on session attended"+(x.data&&x.data.date?" "+dayOf(x.data.date):""):`${hk==="tick"?"Done "+(x.data&&x.data.date?dayOf(x.data.date):fmt(x.at)):"Submitted "+fmt(x.at)} \u00b7 ${TSL(x)}`):kind;
+    const chip=x?`<span class="chip ${TSC(x)}">${hk==="ho"||hk==="book"?"Done":x.status==="Needs revision"?"Revise":TSL(x)}</span>`:`<span class="chip ${c}">${st==="locked"?"\ud83d\udd12 ":""}${l}</span>`;
+    return `<button class="item ${st==="done"?"is-done":""} ${n&&n.id===it.id?"is-next":""}" ${st==="locked"?"disabled":""} data-act="open" data-id="${it.id}">${itIcon(it,st==="done")}<span style="min-width:0"><b>${esc(it.title)}</b><small>${esc(sub)}</small></span>${chip}</button>`}).join("");
+  return `<section class="card stack"><div class="row"><div><div class="eyebrow">${COURSE.psr} \u00b7 ${last?"Last checkpoint":"Checkpoint "+(k+1)+" of "+L.length}</div><h2 style="margin-top:4px">${esc(S.title)}</h2></div><div class="sp num muted" style="font-size:13px">${sp}%</div></div>
+   ${S.goal?`<p class="muted" style="margin:0;max-width:62ch">${esc(S.goal)}</p>`:""}
+   <div class="row" style="gap:8px">${chips}</div><div class="note cp-rule">${esc(rule)}</div>${!open&&k>0?`<div class="note">Opens after you finish ${esc(sLab(L[k-1].n))}.</div>`:""}</section>
+   ${S.steps&&S.steps.length?`<section class="card stack"><h2>How to complete this checkpoint</h2>${cpSteps(S.steps)}</section>`:""}
+   <section class="card"><h2>In this checkpoint</h2><div class="items">${rows}</div></section>`;
+}
+
+/* ---------- participant: a hand-in item (form or tick) ---------- */
+function hiField(F,S,x,ro){
+  const v=id=>esc(S[id]??""),pr=hiPr(S),dis=ro?" disabled":"";
+  switch(x.t){
+    case "grid":return `<div class="hi-g2">${x.f.map(([id,l,ty,ph])=>`<div class="hi-f"><label for="hf-${id}">${esc(l)}</label><input class="inp" type="${ty}" id="hf-${id}" data-hf="${id}" value="${v(id)}"${ph?` placeholder="${esc(ph)}"`:""}${dis}></div>`).join("")}</div>`;
+    case "multi":return `<div class="hi-f"><span class="lab" id="hl-${x.id}">${esc(x.label)}</span><span class="muted" style="font-size:12.5px">Choose all that apply.</span><div class="radios" role="group" aria-labelledby="hl-${x.id}">${x.o.map(([val,l])=>`<label><input type="checkbox" data-hf="${x.id}" data-multi="1" value="${val}"${pr.includes(val)?" checked":""}${dis}> ${esc(l)}</label>`).join("")}</div></div>`;
+    case "area":return `<div class="hi-f">${x.tag?`<span class="hi-tag">${x.tag}</span>`:""}<label for="hf-${x.id}">${esc(x.label)}${x.note?` <span class="muted" style="font-weight:400">${esc(x.note)}</span>`:""}</label><textarea id="hf-${x.id}" data-hf="${x.id}"${x.tall?' class="tall"':""}${x.ph?` placeholder="${esc(x.ph)}"`:""}${dis}>${v(x.id)}</textarea></div>`;
+    case "watch":return `<span class="eyebrow">${esc(x.label)}</span><div class="hi-watch">${x.c.map(([val,h,p])=>`<div class="hi-w${pr.length?(pr.includes(val)?" on":" dim"):""}" data-w="${val}"><h3>${esc(h)}</h3><p>${esc(p)}</p></div>`).join("")}</div>`;
+    case "p":return `<p class="muted" style="margin:0">${esc(x.text)}</p>`;
+    case "table":{const n=hiRows(S,x);
+      return `<div class="stack"${x.showIf?` data-show="${x.showIf}"${pr.includes(x.showIf)?"":" hidden"}`:""}>${x.label?`<span class="eyebrow">${esc(x.label)} <span class="chip" style="letter-spacing:0;text-transform:none">${esc(x.badge)}</span></span>`:""}
+       <div class="tbl hi-tbl"><table><thead><tr>${x.cols.map(c=>`<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${Array.from({length:n},(_,r)=>`<tr>${x.cols.map((c,i)=>{const id=x.id+(r+1)+"_"+i;return `<td><textarea data-hf="${id}" aria-label="${esc(c)}, ${esc(x.noun.toLowerCase())} ${r+1}"${x.ph&&x.ph[i]?` placeholder="${esc(x.ph[i])}"`:""}${dis}>${v(id)}</textarea></td>`}).join("")}</tr>`).join("")}</tbody></table></div>
+       ${ro?"":`<div class="row"><button class="btn btn-g" type="button" data-act="hirow" data-t="${x.id}" data-d="1"${n>=x.max?" hidden":""}>${esc(x.add)}</button><button class="link" type="button" data-act="hirow" data-t="${x.id}" data-d="-1"${n<=x.min?" hidden":""}>${esc(x.rm)}</button></div>`}</div>`}
+    case "acts":return `<div class="hi-f"><span class="lab">${esc(x.label)}</span><span class="muted" style="font-size:12.5px">For each activity: did you do it? Add notes such as the number of children and parents.</span>
+      <div class="tbl hi-acts"><table><thead><tr><th>Activity</th><th>Done?</th><th>Notes</th></tr></thead><tbody>${HI_ACTS.map(([k,l])=>`<tr><td>${esc(l)}</td><td><div class="hi-yn" role="radiogroup" aria-label="${esc(l)}: done?">${[["yes","Yes"],["partly","Partly"],["no","No"]].map(([v,t])=>`<label><input type="radio" name="hf-dn_${k}" data-hf="dn_${k}" value="${v}"${S["dn_"+k]===v?" checked":""}${dis}>${t}</label>`).join("")}</div></td><td><textarea data-hf="nt_${k}" aria-label="${esc(l)}: notes" placeholder="e.g. 6 children, 4 parents"${dis}>${v("nt_"+k)}</textarea></td></tr>`).join("")}</tbody></table></div></div>`;
+    case "fbk":return `<p class="muted" data-none style="margin:0"${pr.length?" hidden":""}>Mark what you did in part 1 first. Each activity you did gets a box here.</p>${HI_ACTS.map(([k,l])=>`<div class="stack" style="gap:8px" data-show="${k}"${pr.includes(k)?"":" hidden"}><span class="eyebrow">${esc(l)}</span><div class="hi-g2"><div class="hi-f"><label for="hf-fb_${k}">Feedback (strengths and areas to improve)</label><textarea id="hf-fb_${k}" data-hf="fb_${k}"${dis}>${v("fb_"+k)}</textarea></div><div class="hi-f"><label for="hf-tp_${k}">Tips &amp; tricks <span class="muted" style="font-weight:400">(optional)</span></label><textarea id="hf-tp_${k}" data-hf="tp_${k}"${dis}>${v("tp_"+k)}</textarea></div></div></div>`).join("")}`;
+    case "steps":return cpSteps(x.l);
+    case "rules":return `<div class="note cp-rule"><b>${esc(x.label)}</b><ul class="prompts" style="margin:6px 0 0">${x.l.map(r=>`<li>${esc(r)}</li>`).join("")}</ul></div>`;
+    case "note":return `<div class="note cp-rule">${esc(x.text)}</div>`;
+    case "static":return `${x.label?`<span class="eyebrow">${esc(x.label)}</span>`:""}<div class="tbl hi-ro"><table><thead><tr>${x.cols.map(c=>`<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${x.rows.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+    case "script":return x.rows.map(([id,l,st])=>`<div class="hi-f"><span class="hi-tag" style="min-width:0">${esc(l)}</span><label for="hf-${id}" class="hi-start">Start with: <i>${esc(st)}</i></label><textarea id="hf-${id}" data-hf="${id}" class="tall"${dis}>${v(id)}</textarea></div>`).join("");
+    case "checks":return `<ul class="hi-checks">${x.l.map((c,i)=>`<li><label><input type="checkbox" data-hf="chk${i}"${S["chk"+i]?" checked":""}${dis}>${esc(c)}</label></li>`).join("")}</ul>`;
+  }return ""}
+function hiStatusNote(x){
+  if(!x)return "";
+  return `<div class="note"><b>${esc(TSL(x))}</b> \u00b7 ${fmt(x.at)}${x.fb?`<div class="note" style="margin-top:8px;background:var(--surface)"><b>Feedback${x.fbBy?" from "+esc(x.fbBy):""}${x.fbAt?" \u00b7 "+fmt(x.fbAt):""}</b><div style="white-space:pre-wrap">${esc(x.fb)}</div></div>`:""}
+   ${x.status==="Approved"?`<div class="muted" style="margin-top:6px;font-size:12.5px">Approved. Nothing more to do.</div>`:""}</div>`}
+function hiLinks(it){const T=(typeof TSTEP!=="undefined"&&TSTEP[it.id])||{links:[]};if(!T.links||!T.links.length)return "";
+  return `<div class="tres">${T.links.map(x=>`<a class="tlink" href="${esc(x.u)}" target="_blank" rel="noopener"><span class="tkind">${linkKind(x.u)}</span><span class="tlab">${esc(x.label)}</span><span aria-hidden="true">\u2197</span></a>`).join("")}</div>`}
+function handInView(u,it){
+  const k=hiKind(it),x=hiSub(u,it.id),b=blockers(u,it),s=it.s,due=k==="ho"||k==="book"?0:cpDue(u,s),late=due&&Date.now()>due&&!x,edit=UI.hiEdit===it.id;
+  const head=`<section class="card stack">${itemHead(u,k==="tick"||k==="ho"||k==="book"?{...it,desc:""}:it)}<div class="row" style="gap:8px">${x?`<span class="chip ${TSC(x)}">${k==="ho"?"Done":k==="book"?"Approved":esc(TSL(x))}</span>`:`<span class="chip">${b.length?"Locked":k==="ho"?"Not done yet":k==="book"?(bkList(u,it.id===BK_STEP.demo?"demo":"handson").some(z=>z.st==="Requested")?"Waiting for L&D":"Not booked yet"):"Not handed in"}</span>`}${due&&!x&&k!=="book"?`<span class="chip ${late?"c-bad":"c-warn"}">${late?"Overdue \u00b7 was due ":"Hand in by "}${esc(fmt(due))}</span>`:""}<span class="chip">Required</span></div>
+   ${b.length?`<div class="note">\ud83d\udd12 Finish the earlier items first.</div>`:""}`;
+  const steps=String(it.desc||"").split(/\n+/).map(t=>t.trim()).filter(Boolean);
+  const stepsCard=k!=="form"&&steps.length?`<section class="card stack"><h2>Step by step</h2>${cpSteps(steps)}</section>`:"";
+  if(k==="book")return bookStepView(u,it,head,stepsCard);
+  if(k==="ho"){
+    const box=hoStepBox(u,it,x,b);
+    return head+`</section>${b.length?"":`<section class="card stack"><h2>Your hands-on session with L&D</h2>${box}</section>`}${stepsCard}`;
+  }
+  if(k==="tick"){
+    const form=b.length?"":x&&!edit?`${hiStatusNote(x)}<div class="note"><b>Done on ${esc(x.data&&x.data.date?dayOf(x.data.date):fmt(x.at))}</b>${x.note?`<div>${esc(x.note)}</div>`:""}</div>${x.status!=="Approved"?`<div><button class="link" data-act="hiedit" data-id="${it.id}">Change the date or note</button></div>`:""}`
+     :`<div class="stack" style="gap:8px"><div class="hi-g2"><div class="hi-f"><label for="hi-date">Date you did it</label><input class="inp" type="date" id="hi-date" max="${isoDay(Date.now())}" value="${esc(x&&x.data&&x.data.date||isoDay(Date.now()))}"></div></div>
+       <div class="hi-f"><label for="hi-note">Note (optional)</label><textarea id="hi-note" rows="2" placeholder="For example where, with whom, or one thing you noticed">${esc(x&&x.note||"")}</textarea></div>
+       <div class="row"><button class="btn btn-y" data-act="hitick" data-id="${it.id}">${x?"Save":"Mark as done"}</button>${edit?`<button class="link" data-act="hiedit" data-id="">Cancel</button>`:""}</div>
+       <p class="muted" style="margin:0;font-size:12.5px">This counts as handed in. The L&D team approves it later.</p></div>`;
+    return head+`<div class="note">This happens at the presale event, not in STAR LMS.</div></section>${stepsCard}<section class="card stack"><h2>Mark it as done</h2>${form}</section>`;
+  }
+  const F=HI_FORMS[hiFormKey(it)];
+  if(!F)return head+`<div class="note">This form is not available yet.</div></section>`;
+  const ro=!!b.length||(x&&x.status==="Approved"),S=ro&&x&&x.data?x.data:hiDraft(u,it),pd=hiPartsDone(F,S),pt=hiParts(F,S),lk=hiLinks(it);
+  const top=`<p class="muted" style="margin:0;max-width:70ch">${esc(F.intro)}</p><div class="hi-flow">${F.flow.map(f=>`<div><span>${f[0]}</span><b>${f[1]}</b><small>${f[2]}</small></div>`).join("")}</div>
+   ${lk?`<div class="stack" style="gap:6px"><span class="eyebrow">Use with this form</span>${lk}</div>`:""}
+   <div class="stack" style="gap:6px"><div class="bar lightbar"><i id="hi-bar" style="width:${pd/pt*100}%"></i></div><small class="muted" id="hi-bart">${pd} of ${pt} parts started</small></div>
+   ${ro?"":`<div class="row"><span class="muted" style="font-size:12.5px;flex:1;min-width:180px" id="hi-sv">Your answers are kept on this device until you submit.</span><button class="link" data-act="hiclear" data-id="${it.id}">Clear all</button></div>
+   <div class="note row" id="hi-conf" hidden><span>Clear every answer in this form? This cannot be undone.</span><button class="btn btn-n" data-act="hiclearyes" data-id="${it.id}">Yes, clear</button><button class="link" data-act="hiclearno">Keep my notes</button></div>`}</section>`;
+  const parts=F.parts.map((p,i)=>`<section class="card stack"><div class="hi-sh"><span class="hi-tag">PART ${i+1}</span><h2>${esc(p.t)}</h2>${p.hint?`<span class="hint">${esc(p.hint)}</span>`:""}</div>${p.items.map(y=>hiField(F,S,y,ro)).join("")}</section>`).join("");
+  const sub=`<section class="card stack"><div class="row"><h2>Hand in</h2>${x?`<span class="chip sp ${TSC(x)}">${esc(TSL(x))}</span>`:`<span class="chip sp">Not submitted</span>`}</div>
+   <div class="muted" style="font-size:12.5px">Required \u00b7 counts as handed in when you submit. The L&D team then approves it or asks for a revision.</div>
+   ${hiStatusNote(x)}${ro||b.length?"":`<div class="row"><button class="btn btn-y" data-act="hisend" data-id="${it.id}">${x?"Submit again":"Submit"}</button></div>`}</section>`;
+  return head+top+parts+sub;
+}
+
+/* ---------- L&D: the answers, the trainer key, and Approve / Ask for a revision ---------- */
+function hiKeyHtml(id){const K=(DB.cpKeys||{})[id];if(!K)return "";
+  return `<details class="hi-key"><summary>Trainer key: Nara (L&D only, never shown to teachers)</summary><p style="margin:8px 0;font-size:13px">${esc(K.intro)}</p><div class="tbl hi-ro"><table><tbody>${K.steps.map(r=>`<tr><td style="white-space:nowrap;font-weight:600">${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join("")}</tbody></table></div></details>`}
+function hiAnswersHtml(id,x){
+  const it=BY[id];if(!it||!hiKind(it)||!x)return "";
+  if(x.data&&x.data.auto)return `<div class="note">Cleared for presale before this step was added.</div>`;
+  if(hiKind(it)==="book")return `<div class="note"><b>Booking approved${x.data&&x.data.date?" \u00b7 "+esc(dayOf(x.data.date)):""}</b>${x.fbBy?`<div>By ${esc(x.fbBy)}</div>`:""}</div>`;
+  if(hiKind(it)==="ho")return `<div class="note"><b>Hands-on session attended${x.data&&x.data.date?" \u00b7 "+esc(dayOf(x.data.date)):""}</b>${x.fbBy?`<div>Marked by ${esc(x.fbBy)}</div>`:""}</div>`;
+  if(hiKind(it)==="tick")return `<div class="note"><b>Done on ${esc(x.data&&x.data.date?dayOf(x.data.date):fmt(x.at))}</b>${x.note?`<div>${esc(x.note)}</div>`:""}</div>`;
+  const F=HI_FORMS[hiFormKey(it)],S=x.data||{};if(!F)return "";
+  const cap=v=>String(v||"").charAt(0).toUpperCase()+String(v||"").slice(1);
+  const pr=hiPr(S),parts=hiFields(F,S).map((list,i)=>{const rows=list.filter(([fid,,k,,show])=>(!show||pr.includes(show))&&hiFilled(S[fid],k)).map(([fid,l,k,o])=>k==="c"?`<dt>\u2713 ${esc(l)}</dt>`:k==="r"?`<dt>${esc(l)}</dt><dd>${esc(cap(S[fid]))}</dd>`:k==="m"?`<dt>${esc(l)}</dt><dd>${esc(o.filter(z=>pr.includes(z[0])).map(z=>z[1]).join(", "))}</dd>`:`<dt>${esc(l)}</dt><dd>${esc(fid==="date"?dayOf(S[fid]):S[fid])}</dd>`);
+    return rows.length?`<div class="hi-p"><b>Part ${i+1} \u00b7 ${esc(F.parts[i].t)}</b><dl>${rows.join("")}</dl></div>`:""}).join("");
+  return `<div class="hi-ans">${hiKeyHtml(id)}${parts||`<p class="muted" style="margin:0">No answers.</p>`}</div>`}
+function hiCanReview(){const m=meT();return !!m&&!m.isCenter&&(m.master||(m.courses||[]).includes("psr"))}
+function hiStaffRow(u,it){
+  const x=hiSub(u,it.id),key=u+"|"+it.id,open=UI.hiRev===key,showA=UI.hiShow===key,ho=hiKind(it)==="ho"||hiKind(it)==="book";
+  const chip=x?`<span class="chip ${TSC(x)}">${ho?"Done":esc(TSL(x))}</span>`:`<span class="chip">${ho?"Not done yet":"Not handed in"}</span>`;
+  const btns=x&&!ho?`<span class="row" style="gap:6px;justify-content:flex-end">${chip}<button class="btn btn-g" style="padding:6px 12px" data-act="hishow" data-v="${esc(key)}">${showA?"Hide":"View"}</button>${x.status!=="Approved"&&hiCanReview()&&!open?`<button class="btn btn-n" style="padding:6px 12px" data-act="hirevopen" data-v="${esc(key)}">Review</button>`:""}</span>`:chip;
+  const fb=x&&!ho&&x.fb&&!open?`<div class="note" style="grid-column:2/-1"><b>${x.status==="Approved"?"Approved":"Feedback"}${x.fbBy?" \u00b7 "+esc(x.fbBy):""}${x.fbAt?" \u00b7 "+fmt(x.fbAt):""}</b><div style="white-space:pre-wrap">${esc(x.fb)}</div></div>`:x&&!ho&&x.status==="Approved"&&x.fbBy&&!open?`<div class="muted" style="grid-column:2/-1;font-size:12.5px">Approved by ${esc(x.fbBy)}${x.fbAt?" \u00b7 "+fmt(x.fbAt):""}</div>`:"";
+  const rev=open?`<div class="hi-rev" style="grid-column:2/-1">${hiAnswersHtml(it.id,x)}
+     <label class="eyebrow" for="hi-cmt">Feedback for ${esc(UBY[u].name.split(" ")[0])}</label><textarea id="hi-cmt" rows="3" placeholder="What works, and what to change if you ask for a revision"></textarea>
+     <div class="row"><button class="btn btn-y" data-act="hirev" data-v="${esc(key)}" data-a="approve">Approve</button><button class="btn btn-g" data-act="hirev" data-v="${esc(key)}" data-a="return">Ask for a revision</button><button class="link" data-act="hirevopen" data-v="">Cancel</button></div></div>`
+    :showA?`<div style="grid-column:2/-1">${hiAnswersHtml(it.id,x)}</div>`:"";
+  const sub=hiKind(it)==="book"?(x?"Approved"+(x.data&&x.data.date?" for "+dayOf(x.data.date):""):"Done when you approve the booking (Presale tab)"):ho?(x?"Hands-on session attended"+(x.data&&x.data.date?" "+dayOf(x.data.date):""):"Done when you mark the hands-on session as attended"):(hiKind(it)==="tick"?"Done at the presale event":"Form")+(x?" \u00b7 handed in "+fmt(x.at):"")+(()=>{const d=cpDue(u,it.s);return d&&!x?(Date.now()>d?" \u00b7 overdue since ":" \u00b7 due ")+fmt(d):""})();
+  return `<div class="titem">${itIcon(null,!!x&&x.status==="Approved","task")}<div style="min-width:0"><b style="font-weight:600">${esc(it.title)}</b><div class="muted" style="font-size:12px">${esc(sLab(it.s))} \u00b7 ${esc(sub)}</div></div>${btns}${fb}${rev}</div>`}
+
+/* ---------- Checkpoint 2 quiz: the scoring guide after each try ---------- */
+function quizBand(it,r){
+  if(!it||it.id!=="PSR-C2-Q"||!r)return "";
+  const n=r.score,t=n>=10?["c-done","10 to 12 correct: you are ready for Checkpoint 3."]:n>=7?["c-warn","7 to 9 correct: review the areas you missed before Checkpoint 3."]:["c-bad","Below 7: re-watch a live session, discuss it with the L&D team, then try again."];
+  return `<div class="note cp-rule"><span class="chip ${t[0]}">Scoring guide</span> ${esc(t[1])}</div>`}
+
+/* ---------- Bookings (round 3, round 4: 90-minute slots): L&D opens days, the teacher picks a day and a slot, L&D approves, moves or cancels ---------- */
+const bkList=(u,kind)=>((DB.book||{})[u]||[]).filter(b=>!kind||b.kind===kind);
+const bkOpen=b=>/^(requested|suggested|confirmed)$/i.test(b.st);
+const bkWhat=b=>b.kind==="demo"?"Demo":b.for==="C5"?"Hands-on session (Checkpoint 5)":"Hands-on session";
+const BK_STEP={handson:"PSR-C4-B",demo:"PSR-S5-B"};
+const BK_SLOTS=[["0900","09:00","10:30"],["1030","10:30","12:00"],["1300","13:00","14:30"],["1430","14:30","16:00"],["1600","16:00","17:30"]];
+const bkSlotLab=k=>{const s=BK_SLOTS.find(x=>x[0]===k);return s?s[1]+"\u2013"+s[2]:""};
+const bkDayLab=t=>new Date(t).toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short",year:"numeric"});
+/* when a booked slot starts (ms); old whole-day bookings: the start of the day */
+const bkStart=b=>{if(!b.date)return 0;const d=new Date(b.date);if(b.slot)d.setHours(+b.slot.slice(0,2),+b.slot.slice(2),0,0);return d.getTime()};
+const bkMeet=b=>b.meet||((/https:\/\/\S+/.exec(b.place||"")||[])[0]||"");
+const bkWhen=b=>[b.date?bkDayLab(b.date):"",b.slot?bkSlotLab(b.slot)+" WIB":"",b.place&&!/^online/i.test(b.place)?b.place:b.place?"Online (Google Meet)":""].filter(Boolean).join(" \u00b7 ");
+const bkPrefs=b=>b.day?(b.slot?"picked ":"picked the whole day ")+bkWhen(b):"preferred "+fmtDay(b.p1)+(b.p2?", second choice "+fmtDay(b.p2):"");
+const bkStLab=b=>b.st==="Requested"?"requested, waiting for L&D":b.st==="Confirmed"?"approved for "+fmtDay(b.date)+(b.slot?", "+bkSlotLab(b.slot):""):b.st.toLowerCase();
+const bkChip=st=>st==="Confirmed"||st==="Attended"?"c-done":st==="Suggested"?"c-warn":st==="Requested"?"c-wait":st==="Absent"?"c-bad":"";
+const bkStLabel=st=>st==="Confirmed"?"Approved":st;
+const bkCovLab=c=>(c||[]).map(x=>x==="C4"?"Checkpoint 4":"Checkpoint 5").join(" and ");
+const bkFor=(b,f)=>b.kind!=="handson"||(b.for||"C4")===f;
+const bkToday=()=>new Date(new Date().toDateString()).getTime();
+/* the free slots a teacher may pick (teacher state: days with their free slots only) */
+function bkPicker(kind,name){
+  const days=(DB.cpDays||[]).filter(d=>d.kind===kind&&d.date>=bkToday()&&(d.slots||[]).length);
+  if(!days.length)return "";
+  return `<div class="bk-days" role="radiogroup" aria-label="Open time slots">${days.map(d=>`<fieldset class="bk-day"><legend><b>${esc(bkDayLab(d.date))}</b> \u00b7 ${d.online?"Online (Google Meet)":esc(d.place)}</legend>
+    <div class="bk-slots">${d.slots.map(s=>`<label class="bk-slot"><input type="radio" name="${name}" value="${esc(d.id)}|${s.k}"><span>${s.s}\u2013${s.e}</span></label>`).join("")}</div></fieldset>`).join("")}</div>`}
+/* teacher: the booking panel (Book your hands-on session / Book your demo / a second hands-on session for Checkpoint 5) */
+function bookPanel(u,kind,f5){
+  const fk=f5?"C5":"C4",L=bkList(u,kind).filter(b=>bkFor(b,fk)),cur=L.filter(bkOpen).pop(),last=L[L.length-1],what=kind==="demo"?"demo":"hands-on session";
+  if(cur){
+    const ld=cur.ld?`<div style="margin-top:4px">Note from L&D: ${esc(cur.ld)}</div>`:"",mt=bkMeet(cur);
+    if(cur.st==="Requested")return `<div class="note"><b>Requested</b> \u00b7 ${esc(bkWhen(cur))}<div>Your slot is held for you. Waiting for the L&D team to approve it.</div>${cur.note?`<div class="muted" style="margin-top:4px">Your note: ${esc(cur.note)}</div>`:""}</div><div><button class="link" data-act="bkme" data-a="cancel" data-k="${kind}" data-id="${esc(cur.id)}">Cancel and pick another slot</button></div>`;
+    if(!cur.slot)return `<div class="note"><b>Approved</b> \u00b7 ${esc(bkWhen(cur))}<div>The L&D team will give you a 90-minute time slot on this day. You get an email and a calendar invitation when they do.</div>${ld}</div>`;
+    return `<div class="note" style="background:var(--ok-bg)"><b>Approved</b> \u00b7 ${esc(bkWhen(cur))}${mt?`<div style="margin-top:4px"><a class="btn btn-g" style="padding:6px 12px" href="${esc(mt)}" target="_blank" rel="noopener">Join on Google Meet \u2197</a></div>`:""}${ld}<div class="muted" style="margin-top:4px">A Google Calendar invitation was emailed to ${esc(UBY[u].email)}. To change the slot, contact the L&D team.</div></div>`;
+  }
+  if(kind==="handson"&&last&&last.st==="Attended")return `<div class="note"><b>Attended</b> \u00b7 ${esc(bkWhen(last))}${last.covers&&last.covers.length?` \u00b7 covered ${esc(bkCovLab(last.covers))}`:""}</div>`;
+  const pre=last&&last.st==="Absent"?`<div class="note">You were marked absent on ${esc(fmtDay(last.date))}. Pick a new slot.</div>`:last&&last.st==="Cancelled"&&last.by?`<div class="note">The L&D team cancelled your ${what}${last.date?" on "+esc(fmtDay(last.date)):""}${last.ld?": "+esc(last.ld):""}. Pick another slot.</div>`:kind==="demo"&&((DB.sim||{})[u]||[]).some(h=>h.o==="notyet")?`<div class="note">Your last demo was Not Yet Ready. Read the feedback in Demo class and result, then pick a new demo slot.</div>`:"";
+  const pick=bkPicker(kind,"bk-slot");
+  if(!pick)return `${pre}<div class="note">There are no open ${kind==="demo"?"demo slots":"hands-on slots"} yet. The L&D team opens them; check again soon.</div>`;
+  return `${pre}<div class="bk-f"><p class="muted" style="margin:0;font-size:13px">Pick a day and a 90-minute time slot the L&D team has opened${kind==="demo"?" (Monday to Friday)":""}. The slot is held for you as soon as you request it. L&D approves it, then you get an email and a Google Calendar invitation${kind==="demo"?"":" (with a Google Meet link for online sessions)"}.</p>
+   ${pick}
+   <div class="hi-f"><label for="bk-note">Note <span class="muted" style="font-weight:400">(optional)</span></label><textarea id="bk-note" rows="2" maxlength="500" placeholder="Anything the L&D team should know"></textarea></div>
+   <div class="row"><button class="btn btn-y" data-act="bkreq" data-k="${kind}"${f5?` data-for="C5"`:""}>Request this slot</button></div></div>`}
+function bookStepView(u,it,head,stepsCard){
+  const kind=it.id===BK_STEP.demo?"demo":"handson",b=blockers(u,it),x=hiSub(u,it.id);
+  const box=b.length?"":x&&x.data&&x.data.auto?`<div class="note" style="background:var(--ok-bg)"><b>Done</b> \u00b7 ${esc(x.fb||"Marked as done by STAR LMS.")}</div>`:bookPanel(u,kind);
+  return head+`</section>${b.length?"":`<section class="card stack"><h2>${kind==="demo"?"Your demo":"Your hands-on session with L&D"}</h2>${box}</section>`}${stepsCard}`}
+/* teacher: the practice step of Checkpoint 4 or 5 (done when L&D marks the session as attended) */
+function hoStepBox(u,it,x,b){
+  const c4=it.id==="PSR-C4-L";
+  if(x){const need5=c4&&!taskSub(u,"PSR-C5-L")&&!bkList(u,"handson").some(z=>bkFor(z,"C5")&&(bkOpen(z)||z.st==="Attended"));
+    return `<div class="note" style="background:var(--ok-bg)"><b>Hands-on session attended${x.data&&x.data.date?" \u00b7 "+esc(dayOf(x.data.date)):""}</b><div>Marked by ${esc(x.fbBy||"the L&D team")}. ${c4?"Now hand in your trial lesson plan and Parents Academy script within 2 days.":"Hand in your OPT questions and Placement Feedback Script within 2 days."}</div></div>
+    ${need5?`<div class="note" style="background:var(--warn-bg)"><b>Book a second hands-on session for Checkpoint 5</b><div>This session covered Checkpoint 4 only. Book another 90-minute session to practise OPT and the feedback conversation with L&D.</div><div style="margin-top:8px"><button class="btn btn-y" style="padding:6px 12px" data-act="open" data-id="PSR-C5-L">Book a session for Checkpoint 5</button></div></div>`:""}`}
+  if(b.length)return "";
+  if(c4){const c=bkList(u,"handson").filter(z=>bkFor(z,"C4")&&bkOpen(z)).pop();
+    return c&&c.st==="Confirmed"?`<div class="note"><b>Your hands-on session</b> \u00b7 ${esc(bkWhen(c))}${bkMeet(c)?`<div style="margin-top:4px"><a href="${esc(bkMeet(c))}" target="_blank" rel="noopener">Join on Google Meet \u2197</a></div>`:""}<div>L&D marks you as attended in the session and ticks what it covered: Checkpoint 4, or Checkpoints 4 and 5.</div></div>`:`<div class="note">Book your hands-on session first (the step before this one).</div>`}
+  if(!taskSub(u,"PSR-C4-L"))return `<div class="note">This is usually covered in your Checkpoint 4 hands-on session. If it isn't, you book a second session here.</div>`;
+  const att=bkList(u,"handson").filter(z=>z.st==="Attended"&&bkFor(z,"C4")).pop(),open=bkList(u,"handson").some(z=>bkFor(z,"C5")&&bkOpen(z));
+  return `${open?"":`<div class="note" style="background:var(--warn-bg)"><b>Book a second hands-on session for Checkpoint 5</b><div>Your hands-on session${att&&att.date?" on "+esc(fmtDay(att.date)):""} covered Checkpoint 4 only. Book another 90-minute session to practise OPT and the feedback conversation with L&D.</div></div>`}${bookPanel(u,"handson",true)}`}
+/* L&D: one booking on the teacher page, with Approve / Move / Cancel / Attended / Absent / Edit result */
+function bkCovBoxes(u,b,cur){
+  const c4done=!!taskSub(u,"PSR-C4-L")&&!(((taskSub(u,"PSR-C4-L")||{}).data||{}).handson===b.id);
+  const def=cur&&cur.length?cur:b.for==="C5"?["C5"]:["C4","C5"];
+  return `<fieldset class="bk-cov"><legend>What did this session cover?</legend>
+    <label class="row" style="gap:8px"><input type="checkbox" name="bk-cov" value="C4"${c4done?" disabled":def.includes("C4")?" checked":""}> Checkpoint 4 practice: trial class and Parents Academy${c4done?` <span class="muted">(already done)</span>`:""}</label>
+    <label class="row" style="gap:8px"><input type="checkbox" name="bk-cov" value="C5"${def.includes("C5")?" checked":""}> Checkpoint 5 practice: OPT and feedback</label>
+    <p class="muted" style="margin:0;font-size:12.5px">Untick Checkpoint 5 if you didn't get to it. ${esc(UBY[u].name.split(" ")[0])} is then asked to book a second hands-on session for Checkpoint 5.</p></fieldset>`}
+function bkStaffRow(u,b,one){
+  const f=UI.bkForm&&UI.bkForm.id===b.id?UI.bkForm.a:"",open=bkOpen(b),now=Date.now(),need=open&&!b.slot&&b.st!=="Suggested";
+  const line=[b.st==="Requested"?bkPrefs(b):bkWhen(b),b.covers&&b.covers.length&&b.st==="Attended"?"covered "+bkCovLab(b.covers):"","requested "+fmt(b.req)].filter(Boolean).join(" \u00b7 ");
+  let acts="";
+  if(!one&&!f){
+    if(need)acts=`<button class="btn btn-y" style="padding:6px 12px" data-act="bkform" data-id="${esc(b.id)}" data-a="move">Choose a slot</button><button class="link" data-act="bkform" data-id="${esc(b.id)}" data-a="cancel">Cancel</button>`;
+    else if(b.st==="Requested"||b.st==="Suggested")acts=`<button class="btn btn-y" style="padding:6px 12px" data-act="bkset" data-id="${esc(b.id)}" data-a="approve">Approve</button><button class="btn btn-g" style="padding:6px 12px" data-act="bkform" data-id="${esc(b.id)}" data-a="move">Move</button><button class="link" data-act="bkform" data-id="${esc(b.id)}" data-a="cancel">Cancel</button>`;
+    else if(b.st==="Confirmed")acts=(bkStart(b)&&bkStart(b)<=now?(b.kind==="demo"?`<button class="btn btn-y" style="padding:6px 12px" data-act="dmopen" data-b="${esc(b.id)}">Score the demo</button>`:`<button class="btn btn-y" style="padding:6px 12px" data-act="bkform" data-id="${esc(b.id)}" data-a="attended">Attended</button>`)+`<button class="btn btn-g" style="padding:6px 12px" data-act="bkset" data-id="${esc(b.id)}" data-a="absent">Absent</button>`:"")
+      +`<button class="link" data-act="bkform" data-id="${esc(b.id)}" data-a="move">Move</button><button class="link" data-act="bkform" data-id="${esc(b.id)}" data-a="cancel">Cancel</button>`;
+    else if(b.st==="Absent"||(b.st==="Attended"&&b.kind==="handson"))acts=`<button class="link" data-act="bkform" data-id="${esc(b.id)}" data-a="result">Edit result</button>`;
+  }
+  const t0=bkToday(),opts=[];
+  (DB.cpDays||[]).filter(d=>d.kind===b.kind&&d.st==="Open"&&d.date>=t0).forEach(d=>(d.slots||[]).filter(s=>s.free||(d.id===b.day&&s.k===b.slot)).forEach(s=>{if(!(d.id===b.day&&s.k===b.slot))opts.push({v:d.id+"|"+s.k,l:bkDayLab(d.date)+" \u00b7 "+s.s+"\u2013"+s.e+" \u00b7 "+(d.online?"Online":d.place)})}));
+  let form="";
+  if(f==="move")form=`<div class="dm-form" style="grid-column:1/-1"><b>${need?"Choose a slot for this booking":"Move to another slot"}</b>
+    ${opts.length?`<div class="hi-f"><label for="bk-mv">Free slot</label><select class="inp" id="bk-mv" style="max-width:none">${opts.map(o=>`<option value="${esc(o.v)}">${esc(o.l)}</option>`).join("")}</select></div>
+    <div class="hi-f"><label for="bk-n">Note for the teacher <span class="muted" style="font-weight:400">(optional)</span></label><textarea id="bk-n" rows="2" maxlength="500"></textarea></div>
+    <div class="row"><button class="btn btn-y" data-act="bkset" data-id="${esc(b.id)}" data-a="move">${need?"Put it in this slot, approve and email the teacher":"Move, approve and email the teacher"}</button><button class="link" data-act="bkform" data-id="">Cancel</button></div>`:`<p class="muted" style="margin:0">No free slot on an open ${b.kind==="demo"?"demo":"hands-on"} day. Open a day in Top Focus \u2192 Presale booking days first.</p><div><button class="link" data-act="bkform" data-id="">Close</button></div>`}</div>`;
+  else if(f==="cancel")form=`<div class="dm-form" style="grid-column:1/-1"><b>Cancel this booking?</b><div class="hi-f"><label for="bk-n">Reason for the teacher <span class="muted" style="font-weight:400">(optional)</span></label><textarea id="bk-n" rows="2" maxlength="500"></textarea></div>
+    <div class="row"><button class="btn btn-n" data-act="bkset" data-id="${esc(b.id)}" data-a="cancel">Cancel the booking and email the teacher</button><button class="link" data-act="bkform" data-id="">Keep it</button></div></div>`;
+  else if(f==="attended")form=`<div class="dm-form" style="grid-column:1/-1"><b>Mark as attended</b>${bkCovBoxes(u,b)}
+    <div class="row"><button class="btn btn-y" data-act="bkset" data-id="${esc(b.id)}" data-a="attended">Mark as attended</button><button class="link" data-act="bkform" data-id="">Cancel</button></div></div>`;
+  else if(f==="result"){const r=UI.bkRes||(b.st==="Attended"?"attended":"absent"),ho=b.kind==="handson";
+    form=`<div class="dm-form" style="grid-column:1/-1"><b>Edit result</b>
+    <div class="hi-checks" role="radiogroup" aria-label="Result" style="display:grid;gap:6px">${(ho?[["attended","Attended"],["absent","Absent"],["undo","Not marked yet (back to Approved)"]]:[["absent","Absent"],["undo","Not marked yet (back to Approved)"]]).map(o=>`<label><input type="radio" name="bk-res" value="${o[0]}" data-act="bkres"${r===o[0]?" checked":""}><span>${o[1]}</span></label>`).join("")}</div>
+    ${ho&&r==="attended"?bkCovBoxes(u,b,b.covers):""}
+    <p class="muted" style="margin:0;font-size:12.5px">${ho?"Changing Attended takes back the practice steps it ticked; ":""}Absent opens the booking step again for the teacher. No email is sent.</p>
+    <div class="row"><button class="btn btn-y" data-act="bkset" data-id="${esc(b.id)}" data-a="result">Save result</button><button class="link" data-act="bkform" data-id="">Cancel</button></div></div>`}
+  return `<div class="titem" style="grid-template-columns:minmax(0,1fr) auto"><div style="min-width:0"><b style="font-weight:600">${esc(bkWhat(b))}</b> <span class="chip ${bkChip(b.st)}">${esc(bkStLabel(b.st))}</span>${need?` <span class="chip c-warn">Needs a slot</span>`:""}<div class="muted" style="font-size:12.5px">${esc(line)}${b.by&&!open?" \u00b7 "+esc(b.by):""}</div>${bkMeet(b)&&open?`<div style="font-size:13px"><a href="${esc(bkMeet(b))}" target="_blank" rel="noopener">${esc(bkMeet(b))}</a></div>`:""}${b.note?`<div style="font-size:13px">Teacher's note: ${esc(b.note)}</div>`:""}${b.ld?`<div style="font-size:13px">Your note: ${esc(b.ld)}</div>`:""}</div><span class="row" style="gap:6px;justify-content:flex-end;flex-wrap:wrap">${acts}</span>${form}</div>`}
+/* L&D: the days they open, with their five slots (Top Focus card) */
+function cpCanBook(){const m=meT();return !!m&&!m.isCenter&&(m.master||(m.courses||[]).includes("psr"))}
+function cpDaysCard(){
+  if(!cpCanBook()||!CPMODE)return "";
+  const t0=bkToday(),D=(DB.cpDays||[]).filter(d=>d.date>=t0),E=UI.dayForm,ed=E&&E.id?(DB.cpDays||[]).find(d=>d.id===E.id):null;
+  const form=E?`<div class="dm-form"><b>${ed?"Edit the day":"Open a day"}</b>
+    <div class="dm-g3"><div class="hi-f"><label for="dy-kind">Kind</label><select class="inp" id="dy-kind"><option value="handson"${ed&&ed.kind==="demo"?"":" selected"}>Hands-on sessions</option><option value="demo"${ed&&ed.kind==="demo"?" selected":""}>Demos (Mon\u2013Fri)</option></select></div>
+     <div class="hi-f"><label for="dy-date">Date</label><input class="inp" type="date" id="dy-date" min="${isoDay(Date.now())}" value="${ed?esc(isoDay(ed.date)):""}"></div>
+     <div class="hi-f"><label for="dy-mode">Where</label><select class="inp" id="dy-mode"><option value="off"${ed&&ed.online?"":" selected"}>Offline</option><option value="on"${ed&&ed.online?" selected":""}>Online (Google Meet)</option></select></div></div>
+    <div class="hi-g2"><div class="hi-f"><label for="dy-place">Place <span class="muted" style="font-weight:400">(offline)</span></label><input class="inp" id="dy-place" maxlength="200" placeholder="Center or room" style="max-width:none" value="${ed?esc(ed.place):""}"></div>
+     <div class="hi-f"><label for="dy-note">Note <span class="muted" style="font-weight:400">(for L&D only, optional)</span></label><input class="inp" id="dy-note" maxlength="300" style="max-width:none" value="${ed?esc(ed.note):""}"></div></div>
+    <p class="muted" style="margin:0;font-size:12.5px">The day gets five 90-minute slots: ${BK_SLOTS.map(s=>s[1]+"\u2013"+s[2]).join(", ")}. Online: each approved booking gets its own Google Meet link automatically.</p>
+    <div class="row"><button class="btn btn-y" data-act="dysave" data-id="${ed?esc(ed.id):""}">${ed?"Save the day":"Open the day"}</button><button class="link" data-act="dyform">Cancel</button></div></div>`:"";
+  const slot=(d,s)=>{const w=s.who,lab=s.s+"\u2013"+s.e,st=w?esc(w.name)+(w.st==="Requested"?" (to approve)":""):s.closed?"Closed":s.past?"Past":d.st==="Closed"?"Day closed":"Free";
+    const btn=!E&&!w&&!s.past&&d.st!=="Closed"?`<button class="link" style="font-size:12px" data-act="dyslot" data-id="${esc(d.id)}" data-v="${s.k}" data-c="${s.closed?"":"1"}">${s.closed?"Reopen":"Close"}</button>`:"";
+    return `<div class="bk-cell${w?" on":s.closed||s.past?" off":""}"><b class="num">${lab}</b><span>${st}</span>${btn}</div>`};
+  const row=d=>`<div class="tf-batch" style="flex-wrap:wrap"><div style="flex:1 1 260px;min-width:0"><b style="font-weight:600">${esc(d.kind==="demo"?"Demos":"Hands-on sessions")} \u00b7 ${esc(bkDayLab(d.date))}</b> <span class="chip ${d.st==="Closed"?"":d.free?"c-done":"c-warn"}">${d.st==="Closed"?"Closed":d.free?d.free+" free":"Full"}</span>
+     <div class="muted" style="font-size:13px">${d.online?"Online \u00b7 Google Meet link made for each booking":esc(d.place)}${d.noslot&&d.noslot.length?" \u00b7 needs a slot: "+d.noslot.map(w=>esc(w.name)).join(", "):""}</div></div>
+     <span class="row" style="gap:6px">${!E?`<button class="link" data-act="dyform" data-id="${esc(d.id)}">Edit</button><button class="link" data-act="dyset" data-id="${esc(d.id)}" data-a="${d.st==="Closed"?"reopen":"close"}">${d.st==="Closed"?"Reopen":"Close day"}</button>`:""}</span>
+     <div class="bk-grid" style="flex:1 1 100%">${(d.slots||[]).map(s=>slot(d,s)).join("")}</div></div>`;
+  return `<section class="tf-card" aria-labelledby="dyh"><header class="row" style="align-items:flex-start"><div style="flex:1;min-width:0"><h2 id="dyh">Presale booking days</h2><p>Days teachers can book for hands-on sessions and demos, in 90-minute slots, one teacher per slot. Approved bookings go into the L&D Google Calendar and the teacher gets an email invitation.</p></div>${E?"":`<button class="btn btn-y" data-act="dyform" data-id="">Open a day</button>`}</header>
+   <div style="padding:0 4px;display:grid;gap:10px">${form}${D.length?D.map(row).join(""):`<p class="muted" style="margin:0">No days open yet.</p>`}</div></section>`}
+/* ---------- Demo day: results (teacher and L&D) and L&D's score form ---------- */
+const DEMO_LAB={lead:"Pass",support:"Weak Pass",notyet:"Not Yet Ready"};
+const demoOut=p=>p>=80?"lead":p>=70?"support":"notyet";
+const numT=n=>String(Math.round(+n*100)/100);
+const dmChip=o=>o==="lead"?"c-done":o==="support"?"c-warn":"c-bad";
+function demoCard(u,h,staff){
+  const d=h.d;
+  if(!d)return `<div class="dm-res"><div class="row"><span class="chip ${dmChip(h.o)}">${esc(simLab(h.o)||DEMO_LAB[h.o]||h.o)}</span><span class="muted sp" style="font-size:12.5px">Presale simulation \u00b7 ${esc(h.by)} \u00b7 ${fmt(h.at)}</span></div>${h.notes?`<div style="font-size:13.5px">${esc(h.notes)}</div>`:""}</div>`;
+  const dl=[["Strengths",d.strengths],["Areas for improvement",d.areas],["Feedback for the teacher",d.feedback]].filter(x=>x[1]).map(x=>`<dt>${x[0]}</dt><dd>${esc(x[1])}</dd>`).join("");
+  const fu=h.o==="support"?(d.fu?`<div class="muted" style="font-size:12.5px">Follow-up done \u00b7 ${esc(d.fu.by)} \u00b7 ${fmt(d.fu.at)}</div>`:staff?`<div class="note" style="background:var(--warn-bg)">Weak Pass: coach ${esc(UBY[u].name.split(" ")[0])} on the areas for improvement.<div style="margin-top:6px"><button class="btn btn-g" style="padding:6px 12px" data-act="dmfu" data-v="${esc(h.rid)}">Mark follow-up done</button></div></div>`:`<div class="note">You are cleared for presale. The L&D team will follow up with you on the areas for improvement.</div>`):"";
+  return `<div class="dm-res"><div class="row" style="gap:10px"><span class="chip ${dmChip(h.o)}">${DEMO_LAB[h.o]||esc(h.o)}</span><b class="num">${numT(d.score)} / ${numT(d.max)} = ${numT(d.pct)}%</b><span class="muted sp" style="font-size:12.5px">${esc(d.type||"Demo")} \u00b7 ${esc(dayOf(d.date))}</span></div>
+   ${dl?`<dl>${dl}</dl>`:""}${d.rubric&&d.rubric.url?`<div><a class="btn btn-g" style="padding:6px 12px" href="${esc(d.rubric.url)}" target="_blank" rel="noopener">Open the filled rubric \u2197</a></div>`:""}
+   ${h.o==="notyet"&&!staff?`<div class="note">Not Yet Ready. Read the feedback, practise the areas for improvement, then request a new demo.</div>`:""}${fu}
+   <div class="muted" style="font-size:12px">Scored by ${esc(h.by)} \u00b7 ${fmt(h.at)}${d.edited?" \u00b7 edited by "+esc(d.edited.by)+" "+fmt(d.edited.at):""}</div>
+   ${staff&&!UI.dmForm?`<div><button class="link" data-act="dmopen" data-v="${esc(h.rid)}">Edit</button></div>`:""}</div>`}
+function demoView(u,it){
+  if(u==="PV")return `<section class="card stack">${previewHead(it)}<div class="note">Teachers book a demo day on the step before this one. The L&D team approves it, then scores the demo on the teacher's page (Presale tab): Pass (80% and above) or Weak Pass (70% to under 80%) clears the teacher for presale; Not Yet Ready (below 70%) lets the teacher request a new demo.</div></section>`;
+  const tr=TR(u,it.id),H=((DB.sim||{})[u]||[]).slice().reverse(),b=blockers(u,it);
+  const top=tr?`<div class="note" style="background:var(--ok-bg)"><b>${tr.o==="support"?"Weak Pass: cleared for presale":"Pass: cleared for presale"}</b> \u00b7 ${fmt(tr.at)}</div>`:"";
+  return `<section class="card stack">${itemHead(u,it)}${top}${b.length?`<div class="note">\ud83d\udd12 Book your demo first (the step before this one).</div>`:""}</section>
+   ${!tr&&!b.length?(()=>{const c=bkList(u,"demo").filter(bkOpen).pop();return c&&c.st==="Confirmed"?`<section class="card stack"><h2>Your demo</h2><div class="note"><b>Approved</b> \u00b7 ${esc(bkWhen(c))}${bkMeet(c)?`<div><a href="${esc(bkMeet(c))}" target="_blank" rel="noopener">Join on Google Meet \u2197</a></div>`:""}</div></section>`:""})():""}
+   ${H.length?`<section class="card stack"><h2>Your demo results</h2>${H.map(h=>demoCard(u,h,false)).join("")}</section>`:""}
+   ${tr?`<div class="row">${nextBtn(u,it)}</div>`:""}`}
+function demoForm(u){
+  const F=UI.dmForm,h=F.rid?((DB.sim||{})[u]||[]).find(x=>x.rid===F.rid):null,d=h&&h.d||{},bk=F.b?bkList(u,"demo").find(b=>b.id===F.b):null;
+  const date=d.date||(bk&&bk.date?isoDay(bk.date):isoDay(Date.now())),max=d.max!=null?d.max:4;
+  return `<div class="dm-form" id="dmform"><b>${h?"Edit the demo result":"Score the Demo Teaching"}</b>
+   <div class="dm-g3"><div class="hi-f"><label for="dm-type">Type</label><select class="inp" id="dm-type"><option>Demo Teaching (trial class + Parents Academy)</option></select></div><div class="hi-f"><label for="dm-date">Date</label><input class="inp" type="date" id="dm-date" max="${isoDay(Date.now())}" value="${esc(date)}"></div></div>
+   <div class="dm-g3"><div class="hi-f"><label for="dm-score">Score</label><input class="inp num" id="dm-score" inputmode="decimal" placeholder="e.g. 3.2" value="${d.score!=null?esc(numT(d.score)):""}"></div><div class="hi-f"><label for="dm-max">Rubric maximum</label><input class="inp num" id="dm-max" inputmode="decimal" value="${esc(numT(max))}"></div><div class="hi-f"><span class="lab">Result</span><span id="dm-res">${dmResTxt(d.score,max)}</span></div></div>
+   <p class="muted" style="margin:0;font-size:12.5px">Pass: 80% and above (3.2 / 4 or more). Weak Pass: 70% to under 80% (ready, with a follow-up). Not Yet Ready: below 70% (the teacher requests a new demo).</p>
+   <div class="hi-g2"><div class="hi-f"><label for="dm-file">Filled rubric <span class="muted" style="font-weight:400">(PDF, Word, Excel, JPG or PNG, up to 10 MB)</span></label><input class="inp" type="file" id="dm-file" accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png" style="max-width:none"></div><div class="hi-f"><label for="dm-link">or a link to it</label><input class="inp" id="dm-link" placeholder="https://" style="max-width:none"></div></div>
+   ${d.rubric?`<label class="row" style="gap:8px;font-size:13px"><input type="checkbox" id="dm-keep" checked> Keep the current rubric (<a href="${esc(d.rubric.url)}" target="_blank" rel="noopener">${esc(d.rubric.name||"open")}</a>) if no new one is added</label>`:""}
+   <div class="hi-f"><label for="dm-str">Strengths</label><textarea id="dm-str" rows="3">${esc(d.strengths||"")}</textarea></div>
+   <div class="hi-f"><label for="dm-area">Areas for improvement</label><textarea id="dm-area" rows="3">${esc(d.areas||"")}</textarea></div>
+   <div class="hi-f"><label for="dm-fb">Feedback for the teacher</label><textarea id="dm-fb" rows="3">${esc(d.feedback||"")}</textarea></div>
+   <p class="muted" style="margin:0;font-size:12.5px">The teacher sees the result, score, strengths, areas for improvement, feedback and the rubric.</p>
+   <div class="row"><button class="btn btn-y" data-act="dmsave">Save score</button><button class="link" data-act="dmcancel">Cancel</button></div></div>`}
+function dmResTxt(sc,mx){sc=parseFloat(sc);mx=parseFloat(mx);if(!(mx>0)||isNaN(sc)||sc<0||sc>mx)return `<span class="muted">Enter the score</span>`;const p=Math.round(sc/mx*10000)/100,o=demoOut(p);return `<span class="chip ${dmChip(o)}">${DEMO_LAB[o]}</span> <span class="num">${numT(p)}%</span>`}
+/* the Presale tab of the teacher page (L&D) */
+function cpPresaleTab(u,one){
+  if(!psrOpen(u))return `<section class="card stack"><h2>Demo day</h2><p class="muted" style="margin:0">Presale Readiness unlocks after Academic Onboarding.</p></section>`;
+  const L=bkList(u).slice().reverse(),it=BY["PSR-5.2"],tr=TR(u,"PSR-5.2"),H=((DB.sim||{})[u]||[]).slice().reverse(),can=!!it&&!blockers(u,it).length,form=UI.dmForm&&UI.dmForm.u===u&&!one;
+  return `<section class="card stack"><h2>Hands-on session and demo bookings</h2>${L.length?L.map(b=>bkStaffRow(u,b,one)).join(""):`<p class="muted" style="margin:0">No requests yet. ${esc(UBY[u].name.split(" ")[0])} books a hands-on session after Checkpoint 3 and a demo after Checkpoint 5, from the slots you open in Top Focus.</p>`}</section>
+   <section class="card stack"><div class="row"><h2>Demo results</h2>${can&&!tr&&!form&&!one?`<button class="btn btn-y sp" data-act="dmopen">Score the demo</button>`:""}</div>${form?demoForm(u):""}
+   ${H.length?H.map(h=>demoCard(u,h,!one)).join(""):`<p class="muted" style="margin:0">${can?"No demo scored yet.":"The demo can be scored once everything before Demo day is handed in."}</p>`}</section>`}
+/* is there a demo to score? (a confirmed demo date that has come, or a demo marked as attended without a result) */
+function demoDue(u){const H=(DB.sim||{})[u]||[],lastAt=H.reduce((m,h)=>Math.max(m,h.at||0),0);return bkList(u,"demo").some(b=>(b.st==="Confirmed"&&bkStart(b)&&bkStart(b)<=Date.now())||(b.st==="Attended"&&b.at>lastAt))}
+/* Top Focus lists (AppTopFocus): bookings that need L&D, and Weak Pass follow-ups */
+function cpBookList(list){const out=[],now=Date.now();
+  list.forEach(user=>bkList(user.id).forEach(b=>{
+    if(bkOpen(b)&&!b.slot&&b.st!=="Suggested")out.push({u:user,b,why:"Choose a slot",t:b.req});
+    else if(b.st==="Requested")out.push({u:user,b,why:"Approve",t:b.req});
+    else if(b.st==="Confirmed"&&b.kind==="handson"&&bkStart(b)&&bkStart(b)<=now)out.push({u:user,b,why:"Mark attendance",t:bkStart(b)})}));   /* demos to score are in "Waiting for you to record" */
+  return out.sort((a,b)=>a.t-b.t)}
+function cpFuList(list){return list.map(user=>{const H=(DB.sim||{})[user.id]||[],h=H[H.length-1];return h&&h.o==="support"&&h.d&&!h.d.fu?{u:user,h}:null}).filter(Boolean)}
+
+/* ---------- typing in a form ---------- */
+function hiCur(){const it=UI.open&&BY[UI.open];return it&&hiKind(it)==="form"?it:null}
+function hiVis(S){const sel=hiPr(S);
+  document.querySelectorAll(".hi-w").forEach(w=>{w.classList.toggle("on",sel.includes(w.dataset.w));w.classList.toggle("dim",!!sel.length&&!sel.includes(w.dataset.w))});
+  document.querySelectorAll("[data-show]").forEach(b=>{b.hidden=!sel.includes(b.dataset.show)});
+  document.querySelectorAll("[data-none]").forEach(b=>{b.hidden=!!sel.length})}
+function hiOnField(e){
+  const el=e.target.closest&&e.target.closest("[data-hf]"),it=hiCur();if(!el||!it)return;
+  const S=hiDraft(UI.uid,it),id=el.dataset.hf;
+  if(el.dataset.multi)S[id]=[...document.querySelectorAll(`[data-hf="${id}"][data-multi]`)].filter(z=>z.checked).map(z=>z.value);
+  else if(el.type==="checkbox")S[id]=el.checked;else S[id]=el.value;
+  hiVis(S);hiKeep(it.id);const F=HI_FORMS[hiFormKey(it)],pd=hiPartsDone(F,S),pt=hiParts(F,S),bi=document.getElementById("hi-bar"),bt=document.getElementById("hi-bart");if(bi)bi.style.width=(pd/pt*100)+"%";if(bt)bt.textContent=pd+" of "+pt+" parts started";
+  const sv=document.getElementById("hi-sv");if(sv)sv.textContent="Saved on this device.";
+}
+document.addEventListener("input",e=>{if(e.target.type!=="checkbox")hiOnField(e);if(e.target.id==="dm-score"||e.target.id==="dm-max"){const r=document.getElementById("dm-res");if(r)r.innerHTML=dmResTxt(document.getElementById("dm-score").value,document.getElementById("dm-max").value)}});
+document.addEventListener("change",e=>{if(e.target.type==="checkbox")hiOnField(e)});
+const fileB64=f=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(",")[1]||"");r.onerror=()=>no(new Error("Couldn't read the file."));r.readAsDataURL(f)});
+const dmSet=(u,r)=>{DB.sim[u]=r.sim||[];(DB.trainer[u]??={});if(r.trainer)DB.trainer[u]["PSR-5.2"]=r.trainer;else delete DB.trainer[u]["PSR-5.2"];if(r.bookings)(DB.book??={})[u]=r.bookings};
+
+Object.assign(ACT,{
+  hirow:d=>{const it=hiCur();if(!it)return;const F=HI_FORMS[hiFormKey(it)],S=hiDraft(UI.uid,it),tb=hiTables(F).find(x=>x.id===d.t);if(!tb)return;const n=hiRows(S,tb);
+    if(+d.d>0){if(n>=tb.max)return;S["_rows_"+tb.id]=n+1;hiKeep(it.id);render();const ta=document.querySelector(`[data-hf="${tb.id}${n+1}_0"]`);if(ta)ta.focus();return}
+    if(n<=tb.min)return;const ids=tb.cols.map((_,i)=>tb.id+n+"_"+i);if(ids.some(id=>String(S[id]||"").trim())){toast("Clear the last row\u2019s notes first, then remove it.");return}
+    ids.forEach(id=>delete S[id]);S["_rows_"+tb.id]=n-1;hiKeep(it.id);render()},
+  hiclear:()=>{const c=document.getElementById("hi-conf");if(c)c.hidden=false},
+  hiclearno:()=>{const c=document.getElementById("hi-conf");if(c)c.hidden=true},
+  hiclearyes:d=>{hiForget(d.id);UI.hiDraft??={};UI.hiDraft[d.id]={};hiKeep(d.id);render();toast("All answers cleared.")},
+  hiedit:d=>{UI.hiEdit=d.id||null;render()},
+  hisend:d=>{const it=BY[d.id],F=HI_FORMS[hiFormKey(it)],S=hiDraft(UI.uid,it);
+    if(!hiPartsDone(F,S)){toast("Fill in your notes before you submit.");return}
+    const need=F.need?F.need(S):"";if(need){toast(need);return}
+    const b=document.querySelector('[data-act="hisend"]');if(b){b.disabled=true;b.textContent="Submitting\u2026"}
+    srvDo("handIn",{item:it.id,answers:S},r=>{const box=((DB.tasks??={})[UI.uid]??={});box[it.id]={...(box[it.id]||{}),at:r.at,status:r.status,data:r.data};hiForget(it.id);log(UI.uid,"Submitted "+it.title,it.id);
+      toast(r.status==="Resubmitted"?"Submitted again. It will be reviewed again.":"Submitted.");render()},
+      e=>{if(b){b.disabled=false;b.textContent="Submit"}toast((e&&e.message)||"Couldn't save. Your answers are still here; try again.")})},
+  hitick:d=>{const it=BY[d.id],dt=(document.getElementById("hi-date")||{}).value||"",note=((document.getElementById("hi-note")||{}).value||"").trim();
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(dt)){toast("Choose the date you did it.");return}
+    const b=document.querySelector('[data-act="hitick"]');if(b){b.disabled=true;b.textContent="Saving\u2026"}
+    srvDo("handIn",{item:it.id,date:dt,note},r=>{const box=((DB.tasks??={})[UI.uid]??={});box[it.id]={...(box[it.id]||{}),at:r.at,status:r.status,data:r.data,note:r.note};UI.hiEdit=null;log(UI.uid,"Marked as done: "+it.title,it.id);
+      toast("Marked as done.");render()},
+      e=>{if(b){b.disabled=false;b.textContent="Mark as done"}toast((e&&e.message)||"Couldn't save. Check your connection and try again.")})},
+  hishow:d=>{UI.hiShow=UI.hiShow===d.v?null:d.v;render()},
+  hirevopen:d=>{UI.hiRev=d.v||null;render();setTimeout(()=>document.getElementById("hi-cmt")?.focus(),30)},
+  hirev:d=>{const [u,id]=String(d.v).split("|"),cmt=((document.getElementById("hi-cmt")||{}).value||"").trim();
+    if(d.a==="return"&&!cmt){toast("Write what the teacher should change.");return}
+    srvDo("handInReview",{u,item:id,action:d.a,comment:cmt},r=>{Object.assign(((DB.tasks??={})[u]??={})[id]??={},{status:r.status,fb:r.fb,fbBy:r.fbBy,fbAt:r.fbAt});UI.hiRev=null;
+      toast(r.status==="Approved"?"Approved.":"Revision requested. "+UBY[u].name.split(" ")[0]+" will see your comment.");render()},
+      e=>toast((e&&e.message)||"Couldn't save. Check your connection and try again."))},
+  /* teacher: pick a day, or cancel a request */
+  bkreq:d=>{const r0=document.querySelector('input[name="bk-slot"]:checked'),note=((document.getElementById("bk-note")||{}).value||"").trim();
+    if(!r0){toast("Pick a time slot first.");return}
+    const [day,slot]=r0.value.split("|"),p={kind:d.k,act:"request",day,slot,note};if(d.for)p.for=d.for;
+    srvDo("book",p,r=>{(DB.book??={})[UI.uid]=r.bookings||[];DB.cpDays=r.days||DB.cpDays;log(UI.uid,d.k==="demo"?"Requested a demo slot":"Requested a hands-on session",d.for?"PSR-C5-L":BK_STEP[d.k]);toast("Request sent. Your slot is held for you until the L&D team approves it.");render()},
+      e=>{toast((e&&e.message)||"Couldn't save. Check your connection and try again.");if(/just taken|closed|started|no longer open/i.test((e&&e.message)||""))srvDo("book",{kind:d.k,act:"days"},r=>{if(r&&r.days){DB.cpDays=r.days;render()}},()=>{})})},
+  bkme:d=>{srvDo("book",{kind:d.k,act:d.a,id:d.id},r=>{(DB.book??={})[UI.uid]=r.bookings||[];DB.cpDays=r.days||DB.cpDays;toast("Request cancelled. You can pick another slot now.");render()})},
+  /* L&D: approve, move, cancel, attended, absent */
+  bkform:d=>{UI.bkForm=d.id?{id:d.id,a:d.a}:null;UI.bkRes=null;render()},
+  bkres:d=>{const r=document.querySelector('input[name="bk-res"]:checked');UI.bkRes=r?r.value:null;render()},
+  bkset:d=>{const u=UI.sel,n=document.getElementById("bk-n"),mv=document.getElementById("bk-mv"),p={u,id:d.id,act:d.a};if(n)p.note=n.value.trim();
+    if(d.a==="move"){if(!mv||!mv.value){toast("Choose a free slot.");return}const [dy,sl]=mv.value.split("|");p.day=dy;p.slot=sl}
+    const cov=[...document.querySelectorAll('input[name="bk-cov"]:checked')].map(x=>x.value);
+    if(d.a==="result"){const r=document.querySelector('input[name="bk-res"]:checked');if(!r){toast("Choose the result.");return}p.res=r.value}
+    if(d.a==="attended"||(d.a==="result"&&p.res==="attended")){if(!cov.length){toast("Tick what the session covered.");return}p.covers=cov}
+    srvDo("bookSet",p,r=>{(DB.book??={})[u]=r.bookings||[];if(r.days)DB.cpDays=r.days;const T=((DB.tasks??={})[u]??={});Object.keys(r.tasks||{}).forEach(k=>{if(r.tasks[k])T[k]=r.tasks[k];else delete T[k]});UI.bkForm=null;UI.bkRes=null;
+      const c5=d.a!=="absent"&&p.covers&&!p.covers.includes("C5")&&!T["PSR-C5-L"];
+      toast((r.warn?r.warn+" ":"")+({approve:"Approved. The teacher gets an email and a calendar invitation.",move:"Done. The teacher gets an email and the calendar invitation.",cancel:"Cancelled. The teacher gets an email.",attended:"Marked as attended."+(c5?" The teacher is asked to book a second session for Checkpoint 5.":""),absent:"Marked as absent. The teacher can pick a new slot.",result:"Result saved."+(c5?" The teacher is asked to book a second session for Checkpoint 5.":"")}[d.a]||"Saved."));render()})},
+  /* L&D: booking days */
+  dyform:d=>{UI.dayForm=d.id===undefined?null:{id:d.id};render();setTimeout(()=>document.getElementById("dy-date")?.focus(),30)},
+  dysave:d=>{const v=id=>((document.getElementById(id)||{}).value||"").trim(),on=v("dy-mode")==="on";
+    if(!v("dy-date")){toast("Choose the date.");return}if(v("dy-kind")==="demo"){const g=new Date(v("dy-date")+"T00:00").getDay();if(g===0||g===6){toast("Demo days are Monday to Friday only.");return}}
+    if(!on&&!v("dy-place")){toast("Add the place, or choose Online.");return}
+    srvDo("bookDay",{act:d.id?"edit":"open",id:d.id,kind:v("dy-kind"),date:v("dy-date"),online:on,place:v("dy-place"),note:v("dy-note")},r=>{DB.cpDays=r.days||[];UI.dayForm=null;toast(d.id?"Day saved.":"Day opened with five 90-minute slots. Teachers can pick them now.");render()})},
+  dyset:d=>{srvDo("bookDay",{act:d.a,id:d.id},r=>{DB.cpDays=r.days||[];toast(d.a==="close"?"Closed. Teachers can't pick it any more.":"Reopened.");render()})},
+  dyslot:d=>{srvDo("bookDay",{act:"slot",id:d.id,slot:d.v,closed:!!d.c},r=>{DB.cpDays=r.days||[];toast(d.c?"Slot closed. Teachers can't pick it.":"Slot reopened.");render()})},
+  /* L&D: the demo score form */
+  dmopen:d=>{UI.dmForm={u:UI.sel,rid:d.v||"",b:d.b||(bkList(UI.sel,"demo").filter(b=>b.st==="Confirmed").pop()||{}).id||""};render();setTimeout(()=>document.getElementById("dmform")?.scrollIntoView({block:"start",behavior:"smooth"}),30)},
+  dmcancel:()=>{UI.dmForm=null;render()},
+  dmsave:async()=>{const F=UI.dmForm;if(!F)return;const u=F.u,v=id=>((document.getElementById(id)||{}).value||"").trim();
+    const sc=v("dm-score").replace(",","."),mx=v("dm-max").replace(",",".")||"4",fb=v("dm-fb"),file=(document.getElementById("dm-file")||{}).files?.[0],link=v("dm-link");
+    if(!(parseFloat(mx)>0)){toast("The rubric maximum must be a number above 0.");return}
+    if(sc===""||isNaN(+sc)||+sc<0||+sc>+mx){toast("Enter a score from 0 to "+mx+".");return}
+    if(!v("dm-date")){toast("Choose the demo date.");return}
+    if(!fb){toast("Write the feedback for the teacher.");return}
+    if(link&&!/^https:\/\/\S+$/i.test(link)){toast("The rubric link must start with https://");return}
+    let f=null;if(file){if(file.size>10*1024*1024){toast("The rubric file is over 10 MB.");return}try{f={name:file.name,type:file.type||"",b64:await fileB64(file)}}catch(e){toast(e.message);return}}
+    const b=document.querySelector('[data-act="dmsave"]');if(b){b.disabled=true;b.textContent="Saving\u2026"}
+    srvDo("demoScore",{u,rid:F.rid,booking:F.b,date:v("dm-date"),score:sc,max:mx,file:f,link,keepRubric:!!(document.getElementById("dm-keep")||{}).checked,strengths:v("dm-str"),areas:v("dm-area"),feedback:fb},
+      r=>{dmSet(u,r);if(r.tasks){const T=((DB.tasks??={})[u]??={});Object.keys(r.tasks).forEach(k=>{if(r.tasks[k])T[k]=r.tasks[k];else delete T[k]})}UI.dmForm=null;const o=demoOut(Math.round(+sc/+mx*10000)/100);toast(o==="notyet"?"Saved: Not Yet Ready. The teacher can request a new demo.":"Saved: "+DEMO_LAB[o]+". "+UBY[u].name.split(" ")[0]+" is cleared for presale.");render()},
+      e=>{if(b){b.disabled=false;b.textContent="Save score"}toast((e&&e.message)||"Couldn't save. Check your connection and try again.")})},
+  dmfu:d=>{const u=UI.sel;srvDo("demoFollowUp",{u,rid:d.v},r=>{dmSet(u,r);toast("Follow-up marked as done.");render()})}
+});
+/* end of AppCheckpoints */

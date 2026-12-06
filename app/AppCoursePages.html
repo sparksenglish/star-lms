@@ -1,0 +1,75 @@
+/* STAR app file AppCoursePages */
+/* ---------- Course pages ---------- */
+const PG=(B&&B.pages)||{pages:[],items:[]};
+const pagesOf=c=>PG.pages.filter(p=>p.c===c).sort((a,b)=>a.order-b.order);
+const pgItems=id=>PG.items.filter(i=>i.page===id).sort((a,b)=>a.order-b.order);
+const pgS=id=>((UI.pgs??={})[id]??={open:null,q:"",topic:"all",from:{},f:"all"});
+const pgParas=t=>String(t||"").split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean).map(x=>`<p>${esc(x).replace(/\n/g,"<br>")}</p>`).join("");
+const pgLines=t=>String(t||"").split(/\n/).map(x=>x.replace(/^\s*[-\u2022\u25cf]\s*/,"").trim()).filter(Boolean);
+const PGN={R:"Responsible",A:"Accountable",C:"Consulted",I:"Informed"};
+function pgCell(v){v=String(v||"").trim();if(!v)return "";const star=v.endsWith("*"),x=star?v.slice(0,-1):v,parts=x==="A/R"?["A","R"]:[x];
+  return `<span class="pgcell" title="${esc(parts.map(p=>PGN[p]||p).join(" and "))}">${parts.map(p=>`<span class="pgb pgb-${/^[RACI]$/.test(p)?p:"X"}">${esc(p)}</span>`).join("")}${star?'<span class="pgast">*</span>':""}</span>`}
+function pgHl(t,q){const s=esc(t),w=String(q||"").toLowerCase().split(/\s+/).filter(x=>x.length>1);if(!w.length)return s;
+  return s.replace(new RegExp("("+w.map(x=>esc(x).replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).join("|")+")","gi"),"<mark>$1</mark>")}
+function pgFaqMatch(f,S){const hay=(f.title+" "+f.extra+" "+f.body+" "+f.note).toLowerCase(),w=S.q.toLowerCase().split(/\s+/).filter(x=>x.length>1);
+  return (S.topic==="all"||f.sec===S.topic||(S.topic==="none"&&!f.sec))&&w.every(x=>hay.includes(x))}
+function pgFaqCard(f,S,BYI){const open=S.open.has(f.id),from=S.from[f.id],q=S.q;
+  return `<article class="pgq" id="pgq-${esc(f.id)}"><button class="pgqbtn" type="button" aria-expanded="${open}" data-act="pgq" data-v="${esc(f.id)}"><span class="pgt">${pgHl(f.title,q)}</span><span class="pgcaret" aria-hidden="true"></span></button>
+   ${open?`<div class="pgans">${from&&BYI[from]?`<button class="link pgback" data-act="pggo" data-v="${esc(from)}">\u2190 Back to \u201c${esc(BYI[from].title)}\u201d</button>`:""}
+    ${f.extra?`<div class="pgask"><span class="pglab">Teacher / mentee asks</span><p>\u201c${pgHl(f.extra,q)}\u201d</p></div>`:""}
+    <div class="pgresp">${f.extra?'<span class="pglab">Suggested response</span>':""}${String(f.body).split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean).map(x=>`<p>${pgHl(x,q).replace(/\n/g,"<br>")}</p>`).join("")}</div>
+    ${pgLines(f.note).map(n=>`<div class="pgkeep"><b>Keep in mind</b><span>${pgHl(n,q)}</span></div>`).join("")}
+    ${(()=>{const r=f.rel.split(/[,\s]+/).filter(x=>BYI[x]&&x!==f.id);return r.length?`<div class="pgrel"><span class="pglab">Related questions</span><div class="pgchips">${r.map(x=>`<button type="button" data-act="pggo" data-v="${esc(x)}" data-from="${esc(f.id)}">${esc(BYI[x].title)} \u2192</button>`).join("")}</div></div>`:""})()}
+   </div>`:""}</article>`}
+function pgFaqList(pid){const S=pgS(pid),L=pgItems(pid),BYI=Object.fromEntries(L.filter(i=>i.kind==="faq").map(i=>[i.id,i])),T=L.filter(i=>i.kind==="topic"),F=L.filter(i=>i.kind==="faq"),show=F.filter(f=>pgFaqMatch(f,S));
+  if(!show.length)return `<div class="pgempty">No questions match${S.q?` \u201c${esc(S.q)}\u201d`:""}. <button class="link" type="button" data-act="pgreset" data-v="${esc(pid)}">Show all questions</button></div>`;
+  const groups=[...T.map(t=>[t,show.filter(f=>f.sec===t.id)]),[null,show.filter(f=>!T.some(t=>t.id===f.sec))]].filter(([,l])=>l.length);
+  return groups.map(([t,l])=>`<section class="pgsec">${t?`<h3>${esc(t.title)}<small>${l.length}</small></h3>`:T.length?`<h3>Other questions<small>${l.length}</small></h3>`:""}${l.map(f=>pgFaqCard(f,S,BYI)).join("")}</section>`).join("")}
+function pgFaqMeta(pid){const S=pgS(pid),F=pgItems(pid).filter(i=>i.kind==="faq"),show=F.filter(f=>pgFaqMatch(f,S)),all=show.length&&show.every(f=>S.open.has(f.id));
+  return `${show.length} of ${F.length} questions${S.q?` match \u201c${esc(S.q)}\u201d`:""}<button class="link" type="button" data-act="pgall" data-v="${esc(pid)}">${all?"Close all":"Open all"}</button>`}
+function pgFaq(pid){const S=pgS(pid),L=pgItems(pid),T=L.filter(i=>i.kind==="topic"),F=L.filter(i=>i.kind==="faq"),n=t=>F.filter(f=>t==="none"?!T.some(x=>x.id===f.sec):f.sec===t).length;
+  return `<div class="pgtools"><label class="pgsearch" for="pgsearch"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="pgsearch" data-page="${esc(pid)}" type="search" placeholder="Search the questions" autocomplete="off" value="${esc(S.q)}" aria-label="Search the questions"></label>
+   ${T.length>1?`<div class="filters" role="group" aria-label="Topics">${[["all","All topics",F.length],...T.map(t=>[t.id,t.title,n(t.id)])].map(([k,l,c])=>`<button type="button" aria-pressed="${S.topic===k}" data-act="pgtopic" data-p="${esc(pid)}" data-v="${esc(k)}">${esc(l)}<span>${c}</span></button>`).join("")}</div>`:""}
+   <div class="pgmeta" id="pgmeta">${pgFaqMeta(pid)}</div></div><div id="pglist" class="stack" style="gap:20px">${pgFaqList(pid)}</div>`}
+function pgArea(pid,a,L,S){const open=S.open.has(a.id),inside=L.filter(i=>i.sec===a.id),hd=inside.find(i=>i.kind==="tablehead"),cols=hd?hd.body.split("|").map(x=>x.trim()).filter(Boolean):[],hi=hd?cols.indexOf(hd.extra):-1;
+  const rows=inside.filter(i=>i.kind==="row").map(r=>[r,r.body.split("|")]),has=r=>hi>=0&&String(r[1][hi]||"").trim()!=="",nHas=rows.filter(has).length;
+  const views=inside.filter(i=>i.kind==="view"),rest=inside.filter(i=>["text","list","key","steps"].includes(i.kind));
+  const shown=rows.filter(r=>S.f==="all"||has(r));
+  return `<section class="pgacc ${open?"open":""}"><button type="button" aria-expanded="${open}" data-act="pgarea" data-p="${esc(pid)}" data-v="${esc(a.id)}"><span class="pgpm" aria-hidden="true">${open?"\u2212":"+"}</span><span>${esc(a.title)}</span>${hi>=0&&rows.length?`<small>${esc(hd.extra)} has a role in ${nHas} of ${rows.length} tasks</small>`:""}</button>
+  ${open?`<div class="pgbody">${pgBlocks(pid,rest,S)}
+   ${views.length?`<div class="stack" style="gap:8px"><span class="pglab">What it means for you${hd&&hd.extra?" as an "+esc(hd.extra):""}</span>${views.map(v=>`<div class="pgview"><h4>${esc(v.title)}</h4><div><span class="pglab">${hd&&hd.extra?esc(hd.extra)+" view":"What to do"}</span><p>${esc(v.body)}</p></div><div class="muted"><span class="pglab">Work with / escalate to</span><p>${esc(v.extra)}</p></div></div>`).join("")}</div>`:""}
+   ${hd?`<div class="stack" style="gap:8px"><span class="pglab">${esc(hd.title||("RACI \u00b7 "+a.title))}</span><div class="tbl pgtbl"><table><thead><tr><th scope="col">Task</th>${cols.map((c,j)=>`<th scope="col" class="${j===hi?"pghi":""}">${esc(c)}</th>`).join("")}</tr></thead><tbody>
+     ${shown.map(([r,v])=>`<tr class="${hi>=0&&!has([r,v])?"pgdim":""}"><td>${esc(r.title)}</td>${cols.map((c,j)=>`<td class="${j===hi?"pghi":""}">${pgCell(v[j])}</td>`).join("")}</tr>`).join("")||`<tr><td colspan="${cols.length+1}" class="muted">No tasks with an ${esc(hd.extra)} role in this section.</td></tr>`}
+    </tbody></table></div>${hd.note?`<p class="muted pgfoot">${esc(hd.note)}</p>`:""}</div>`:""}
+  </div>`:""}</section>`}
+function pgBlocks(pid,L,S){let out="",i=0;
+  while(i<L.length){const b=L[i];
+    if(b.kind==="key"){const run=[];while(i<L.length&&L[i].kind==="key")run.push(L[i++]);
+      out+=`<div class="pgkeys">${run.map(k=>`<div class="pgkey"><h4>${k.extra?pgCell(k.extra):""}${esc(k.title)}</h4>${k.body?`<p>${esc(k.body)}</p>`:""}${k.note?`<p class="muted">${esc(k.note)}</p>`:""}</div>`).join("")}</div>`;continue}
+    if(b.kind==="text")out+=`<div class="pgtext">${b.title?`<div class="eyebrow">${esc(b.title)}</div>`:""}${pgParas(b.body)}</div>`;
+    if(b.kind==="list"){const open=S.open.has(b.id)!==(b.extra==="open");out+=`<section class="pgbox ${open?"open":""}"><button type="button" aria-expanded="${open}" data-act="pgarea" data-p="${esc(pid)}" data-v="${esc(b.id)}"><b>${esc(b.title)}</b><span class="pgcaret" aria-hidden="true"></span></button>${open?`<ul>${pgLines(b.body).map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:""}</section>`}
+    if(b.kind==="steps")out+=`<div class="stack" style="gap:8px">${b.title?`<div class="eyebrow">${esc(b.title)}</div>`:""}<ol class="pgsteps">${pgLines(b.body).map(x=>`<li>${esc(x)}</li>`).join("")}</ol></div>`;
+    i++}
+  return out}
+function pageView(pid){const p=PG.pages.find(x=>x.id===pid);if(!p)return `<section class="card"><p class="muted">This page is not available.</p></section>`;
+  const S=pgS(pid),L=pgItems(pid),top=L.filter(i=>!i.sec||!L.some(x=>x.id===i.sec&&(x.kind==="area"||x.kind==="topic")));
+  if(S.open==null){S.open=new Set();L.forEach(i=>{if(i.kind==="area"&&i.extra==="open")S.open.add(i.id)});const f=L.find(i=>i.kind==="faq");if(f&&p.type==="faq")S.open.add(f.id)}
+  const hasHi=L.some(i=>i.kind==="tablehead"&&i.extra),areas=L.filter(i=>i.kind==="area");
+  let out="",i=0,faqDone=false,areaTools=false;
+  while(i<top.length){const b=top[i];
+    if(b.kind==="topic"||b.kind==="faq"){if(!faqDone){out+=pgFaq(pid);faqDone=true}i++;continue}
+    if(b.kind==="area"){if(!areaTools&&(hasHi||areas.length>1)){areaTools=true;const hd=L.find(x=>x.kind==="tablehead"&&x.extra);
+       out+=`<div class="pgtools row" style="justify-content:space-between">${hasHi?`<div class="filters" role="group" aria-label="Show tasks"><button type="button" aria-pressed="${S.f==="all"}" data-act="pgf" data-p="${esc(pid)}" data-v="all">All tasks</button><button type="button" aria-pressed="${S.f==="hi"}" data-act="pgf" data-p="${esc(pid)}" data-v="hi">Only tasks with an ${esc(hd.extra)} role</button></div>`:"<span></span>"}<button class="link" type="button" data-act="pgareas" data-v="${esc(pid)}">${areas.every(a=>S.open.has(a.id))?"Close all":"Open all"}</button></div>`}
+      out+=pgArea(pid,b,L,S);i++;continue}
+    const run=[];while(i<top.length&&!["topic","faq","area"].includes(top[i].kind))run.push(top[i++]);
+    out+=`<section class="card stack pgcard">${pgBlocks(pid,run,S)}</section>`}
+  return `<div class="stack pgpage" style="gap:16px"><section class="stack" style="gap:4px"><h2 class="pgtitle">${esc(p.name)}</h2>${p.intro?`<p class="muted" style="margin:0;max-width:75ch">${esc(p.intro)}</p>`:""}${p.status==="trainers"?`<p class="pgdraft">Trainers only: participants don't see this tab yet.</p>`:""}</section>${out}</div>`}
+function pgGo(pid,id,from){const S=pgS(pid),f=PG.items.find(i=>i.id===id);if(!f)return;if(!pgFaqMatch(f,S)){S.q="";S.topic="all"}
+  S.open.add(id);if(from)S.from[id]=from;else delete S.from[id];render();
+  const el=document.getElementById("pgq-"+id);if(!el)return;el.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});
+  el.classList.add("pgflash");setTimeout(()=>el.classList.remove("pgflash"),1600);const bt=el.querySelector(".pgqbtn");if(bt)bt.focus({preventScroll:true})}
+const pgOf=id=>(PG.items.find(i=>i.id===id)||{}).page;
+document.addEventListener("input",e=>{if(e.target.id!=="pgsearch")return;const pid=e.target.dataset.page,S=pgS(pid);clearTimeout(UI.pgT);
+  UI.pgT=setTimeout(()=>{S.q=e.target.value.trim();S.open=new Set(S.q?pgItems(pid).filter(f=>f.kind==="faq"&&pgFaqMatch(f,S)).map(f=>f.id):[]);
+   const l=document.getElementById("pglist"),m=document.getElementById("pgmeta");if(l)l.innerHTML=pgFaqList(pid);if(m)m.innerHTML=pgFaqMeta(pid)},150)});
+/* end of AppCoursePages */
