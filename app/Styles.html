@@ -828,6 +828,37 @@ body .tf-row,body .tf-pick,body .tf-prev,body .bk-slot,body .bk-cell,body .cp-d,
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) body .tf-row,:root:not([data-theme="light"]) body .tf-pick,:root:not([data-theme="light"]) body .tf-prev,:root:not([data-theme="light"]) body .bk-slot,:root:not([data-theme="light"]) body .bk-cell,:root:not([data-theme="light"]) body .cp-d,:root:not([data-theme="light"]) body .hi-p,:root:not([data-theme="light"]) body .dm-res{background:rgba(255,255,255,.06)}}
 :root[data-theme="dark"] body .tf-row,:root[data-theme="dark"] body .tf-pick,:root[data-theme="dark"] body .tf-prev,:root[data-theme="dark"] body .bk-slot,:root[data-theme="dark"] body .bk-cell,:root[data-theme="dark"] body .cp-d,:root[data-theme="dark"] body .hi-p,:root[data-theme="dark"] body .dm-res{background:rgba(255,255,255,.06)}
 body .tf-row:hover,body .tf-pick:hover{background:var(--glass-hi)}
+/* ===== Glass v2: richer light, orbs, ribbed-glass panel, large light type (from the Glassmorph reference, in our green and gold) ===== */
+:root{--mesh:radial-gradient(700px 520px at 6% -4%,rgba(31,168,102,.55),transparent 62%),radial-gradient(640px 480px at 98% 4%,rgba(245,197,24,.38),transparent 58%),radial-gradient(760px 620px at 62% 108%,rgba(20,140,110,.42),transparent 62%),linear-gradient(160deg,#DDF2E6 0%,#CFEBDD 42%,#E6F4E3 100%);
+  --glass:linear-gradient(135deg,rgba(255,255,255,.80),rgba(255,255,255,.36));--glass-line:rgba(255,255,255,.95);
+  --glass-shadow:0 14px 40px rgba(16,90,56,.16),inset 0 1px 0 #fff,inset 0 -1px 0 rgba(255,255,255,.35)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--mesh:radial-gradient(700px 520px at 6% -4%,rgba(31,168,102,.45),transparent 62%),radial-gradient(640px 480px at 98% 4%,rgba(245,197,24,.18),transparent 58%),radial-gradient(760px 620px at 62% 108%,rgba(20,140,110,.40),transparent 62%),linear-gradient(160deg,#06120C 0%,#0B2217 50%,#07150E 100%);--glass:linear-gradient(135deg,rgba(255,255,255,.12),rgba(255,255,255,.04));--glass-line:rgba(255,255,255,.18);--glass-shadow:0 14px 40px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.14)}}
+:root[data-theme="dark"]{--mesh:radial-gradient(700px 520px at 6% -4%,rgba(31,168,102,.45),transparent 62%),radial-gradient(640px 480px at 98% 4%,rgba(245,197,24,.18),transparent 58%),radial-gradient(760px 620px at 62% 108%,rgba(20,140,110,.40),transparent 62%),linear-gradient(160deg,#06120C 0%,#0B2217 50%,#07150E 100%);--glass:linear-gradient(135deg,rgba(255,255,255,.12),rgba(255,255,255,.04));--glass-line:rgba(255,255,255,.18);--glass-shadow:0 14px 40px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.14)}
+/* glowing orbs behind everything */
+body::before,body::after{content:"";position:fixed;z-index:-1;border-radius:50%;filter:blur(70px);pointer-events:none}
+body::before{width:420px;height:420px;left:-120px;top:38%;background:rgba(40,190,120,.38)}
+body::after{width:360px;height:360px;right:-90px;top:52%;background:rgba(245,197,24,.30)}
+/* ribbed (fluted) glass panel top right, fades out */
+#app{position:relative}
+#app::before{content:"";position:absolute;z-index:-1;right:24px;top:14px;width:min(34%,420px);height:150px;border-radius:28px;pointer-events:none;opacity:.5;
+  background:repeating-linear-gradient(90deg,rgba(8,70,42,.55) 0 5px,rgba(52,190,125,.55) 5px 10px,rgba(255,255,255,.75) 10px 14px,rgba(20,120,76,.45) 14px 20px),linear-gradient(135deg,#0F4A2D,#2FB879);
+  -webkit-mask-image:radial-gradient(ellipse at 100% 0%,#000 0%,rgba(0,0,0,.5) 45%,transparent 75%);mask-image:radial-gradient(ellipse at 100% 0%,#000 0%,rgba(0,0,0,.5) 45%,transparent 75%)}
+/* large light type */
+body #app h1{font-weight:300;letter-spacing:-.02em;font-size:clamp(28px,3.4vw,42px)}
+body #app .cph h1{font-size:clamp(24px,2.6vw,32px)}
+.kpi b,.tf-tile b,.tp-tile b{font-size:34px;font-weight:300;letter-spacing:-.02em}
+.next h2,.mgcard h2{font-weight:500}
+.card h2,.tf-card h2{font-weight:500}
+/* hero: ribbed highlight + inner glass */
+.next,.player{position:relative;overflow:hidden}
+.next::after{content:"";position:absolute;right:-30px;top:-30px;width:180px;height:180px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.35),transparent 65%);pointer-events:none}
+/* pills and buttons like the reference */
+.btn,.btn-y,.btn-n,.btn-g{border-radius:999px}
+.btn-g{background:rgba(255,255,255,.55);border:1px solid #fff;-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
+.cpi.is-cur,.cpi.is-next{border:1.5px solid rgba(245,197,24,.85);box-shadow:0 6px 22px rgba(245,197,24,.22)}
+@media (max-width:700px){#app::before{display:none}body::before,body::after{filter:blur(50px)}}
+@media (prefers-reduced-motion:no-preference){.cpi,.card,.tf-row,.mgcard{transition:transform .18s,box-shadow .18s,background .18s}.card:hover,.tf-row:hover{transform:translateY(-1px)}}
+@media print{#app::before,body::before,body::after{display:none}}
 @media (max-width:700px){:root{--blur:blur(10px) saturate(150%)}.card,.cph,.cps{border-radius:16px}}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){:root{--glass:rgba(255,255,255,.92);--glass-hi:#fff}}
 @media (prefers-reduced-transparency:reduce){:root{--glass:#fff;--glass-hi:#fff}}
