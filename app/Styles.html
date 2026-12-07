@@ -863,6 +863,14 @@ body #app .cph h1{font-size:clamp(24px,2.6vw,32px)}
 .cbanner.cb-onb,.cbanner.cb-stm,.cbanner.cb-psr{background:radial-gradient(circle at 92% 14%,rgba(245,197,24,.55),transparent 42%),repeating-linear-gradient(90deg,rgba(255,255,255,.10) 0 3px,transparent 3px 8px),var(--hero)}
 .ccard{border-radius:20px}
 .ctitle{font-weight:500;font-size:22px}
+/* dark mode: text that used the dark green must be light green */
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) :is(.mgi[aria-current="page"],.chkbtn.btn,.chkbtn.btn-y,.cps.here .cpsn,.mgtn[aria-current="true"],.mgslidetxt b,.mglay summary,.lsbar .btn[aria-pressed="true"],.pgchips button,.tkind,.mlink,.tg-pre){color:#8FE3B5}}
+:root[data-theme="dark"] :is(.mgi[aria-current="page"],.chkbtn.btn,.chkbtn.btn-y,.cps.here .cpsn,.mgtn[aria-current="true"],.mgslidetxt b,.mglay summary,.lsbar .btn[aria-pressed="true"],.pgchips button,.tkind,.mlink,.tg-pre){color:#8FE3B5}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .chkmk.ok{color:#0B1811}}
+:root[data-theme="dark"] .chkmk.ok{color:#0B1811}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) :is(.btn-g,.link,.backpill,.schip:hover,.mgbar .btn-g,.mgb .btn-g,.tf-it:hover b){color:#8FE3B5;border-color:rgba(143,227,181,.45)}:root:not([data-theme="light"]) .sbox,:root:not([data-theme="light"]) .sbtn{background:rgba(255,255,255,.08);color:var(--fg)}}
+:root[data-theme="dark"] :is(.btn-g,.link,.backpill,.schip:hover,.mgbar .btn-g,.mgb .btn-g,.tf-it:hover b){color:#8FE3B5;border-color:rgba(143,227,181,.45)}
+:root[data-theme="dark"] .sbox,:root[data-theme="dark"] .sbtn{background:rgba(255,255,255,.08);color:var(--fg)}
 @media (max-width:700px){:root{--blur:blur(10px) saturate(150%)}.card,.cph,.cps{border-radius:16px}}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){:root{--glass:rgba(255,255,255,.92);--glass-hi:#fff}}
 @media (prefers-reduced-transparency:reduce){:root{--glass:#fff;--glass-hi:#fff}}
