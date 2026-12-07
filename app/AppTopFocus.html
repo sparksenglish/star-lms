@@ -139,7 +139,7 @@ function trainerHome(){
 function navMount(){const n=document.getElementById("tnav");if(n){n.hidden=true;n.innerHTML=""}}
 function trShell(body){
   const D=tfData(),nrev=D.rev.length,cur=UI.sel?"users":(UI.tTab||"home");
-  const menu=[{v:"home",l:"Top Focus",ic:"home"},{v:"courses",l:"Courses",ic:"book"},{v:"users",l:"Teachers",ic:"user"},{h:""},{v:"review",l:"Review",ic:"task",n:nrev||""},{v:"settings",l:"Settings",ic:"gear"}];
+  const menu=[{v:"home",l:"Top Focus",ic:"home"},{v:"courses",l:"Courses",ic:"book"},{v:"users",l:"Teachers",ic:"user"},{h:""},{v:"review",l:"Review",ic:"task",n:nrev||""},...(D.me&&D.me.master?[{v:"centers",l:"Centers",ic:"people"}]:[]),{v:"settings",l:"Settings",ic:"gear"}];
   const nav=`<nav class="mgnav lhnav" aria-label="Trainer menu">${menu.map(m=>m.h!=null?`<div class="mgsep"></div>`:`<button type="button" class="mgi" data-act="ttab" data-v="${m.v}" aria-current="${cur===m.v||(m.v==="courses"&&cur==="content")?"page":"false"}">${lic(m.ic)}<span>${esc(m.l)}</span>${m.n?`<b class="mgn">${m.n}</b>`:""}</button>`).join("")}</nav>`;
   const sel=`<div class="mgselect"><label class="eyebrow" for="tsel">Go to</label><select class="inp" id="tsel" data-mgc="tshell">${menu.filter(m=>m.v).map(m=>`<option value="${m.v}" ${m.v===cur?"selected":""}>${esc(m.l)}</option>`).join("")}</select></div>`;
   return sel+`<div class="mg lh">${nav}<div class="mgpanel">${body}</div></div>`}
@@ -150,6 +150,43 @@ function trReviewView(){
   const body=f==="todo"?(D.rev.length?`<section class="tf-card">${tfReview(D)}</section>`:`<section class="tf-card"><p class="tf-done">You're up to date. Nothing is waiting for review.</p></section>`):D.use.map(c=>reviewView(D.me,D.mine,c)).join("");
   return `<div class="tf"><section class="tf-head"><div class="eyebrow">Trainer \u00b7 ${esc(D.me.name)}</div><h1>Review</h1><p class="muted" style="margin:6px 0 0">Everything waiting for your feedback, oldest first. Saving opens the next one.</p></section>${pills}${st}
    ${body}</div>`}
+/* Centers (master trainers): New Hire Checklist reminder, one email per center. The email is built in Apps Script (CenterRemind.gs); the preview shows exactly what goes out. */
+function crKeep(){const c=UI.cr;if(!c)return;const g=id=>document.getElementById(id);if(g("crdl"))c.dl=g("crdl").value;if(g("crmsg"))c.msg=g("crmsg").value;if(g("crurg"))c.urgent=g("crurg").checked}
+function crLoad(extra){const c=UI.cr||(UI.cr={});c.busy=true;c.err="";
+  srvDo("chkCenterRemind",Object.assign({do:"preview",deadline:c.dl||"",msg:c.msg||"",urgent:c.urgent!==false},extra||{}),r=>{c.busy=false;c.data=c.data&&extra&&extra.centers?{...r,centers:c.data.centers.map(x=>(r.centers||[]).find(y=>y.center===x.center)||x)}:r;if(!c.dl)c.dl=r.deadline;if(!c.sel)c.sel=(r.centers||[]).filter(x=>!x.sentToday).map(x=>x.center);render()},
+    e=>{c.busy=false;c.err=(e&&e.message)||"Couldn't load the centers.";render()});render()}
+function trCentersView(){
+  const c=UI.cr;if(!c){UI.cr={urgent:true};setTimeout(()=>crLoad(),0)}
+  const C=UI.cr,D=C.data,st=D&&D.state||{},list=D?D.centers||[]:[],sel=new Set(C.sel||[]),nSel=list.filter(x=>sel.has(x.center)&&!x.sentToday),
+    rcp=nSel.reduce((a,x)=>a+1+x.bcc.length,0),pv=C.pv&&list.find(x=>x.center===C.pv);
+  const sw=`<section class="tf-card"><header><h2>Every two weeks</h2><p>When this is on, STAR LMS sends the same email to every center with open items, every two weeks at 08:00 (Jakarta). The deadline is 3 days after sending.</p></header>
+    <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><button type="button" class="btn ${st.on?"":"primary"}" data-act="crsw" data-v="${st.on?"0":"1"}" ${C.busy?"disabled":""}>${st.on?"Turn off":"Turn on"}</button>
+    <span class="chip ${st.on?"ok":""}">${st.on?"On":"Off"}</span>${st.on?`<span class="muted">Next: ${esc(st.next||"")}</span>`:""}${st.last?`<span class="muted">Last sent: ${esc(st.last)}</span>`:""}</div></section>`;
+  const rows=list.map(x=>`<tr><td><input type="checkbox" data-act="crpick" data-v="${esc(x.center)}" aria-label="Select ${esc(x.center)}" ${sel.has(x.center)&&!x.sentToday?"checked":""} ${x.sentToday?"disabled":""}></td>
+    <td><b>${esc(x.center)}</b>${x.sentToday?`<br><span class="muted">Already emailed today</span>`:""}</td><td>${x.n}</td><td>${esc(x.batches.join(", "))}</td>
+    <td>${esc(x.to||"No email")}${x.toNote?`<br><span class="muted">${esc(x.toNote)}</span>`:""}</td><td>${x.bcc.length}</td>
+    <td><button type="button" class="btn" data-act="crpv" data-v="${esc(x.center)}" ${C.busy?"disabled":""}>Preview</button></td></tr>`).join("");
+  const table=!D?`<p class="muted">${C.err?esc(C.err):"Loading the centers…"}</p>`:list.length?`<div class="tbl"><table class="mgtable"><thead><tr><th></th><th>Center</th><th>New hires</th><th>Batches</th><th>To</th><th>BCC</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`:`<p class="tf-done">Every new hire has completed the checklist, or none is open yet. Nothing to send.</p>`;
+  const preview=pv?`<section class="tf-card"><header><h2>Preview: ${esc(pv.center)}</h2><p><b>Subject:</b> ${esc(pv.subject)}<br><b>To:</b> ${esc(pv.to||"-")}${pv.toNote?` (${esc(pv.toNote)})`:""}<br><b>BCC (${pv.bcc.length}):</b> ${esc(pv.bcc.join(", ")||"nobody")}</p></header>
+    <iframe sandbox title="Email preview" style="width:100%;height:460px;border:1px solid var(--line);border-radius:12px;background:#fff" srcdoc="${esc(pv.html)}"></iframe></section>`:"";
+  const res=C.res?`<section class="tf-card"><header><h2>Sent</h2></header><ul>${C.res.map(r=>`<li><b>${esc(r.center)}</b>: ${r.ok?`emailed ${esc(r.to)} + ${r.bcc} BCC`:`<span style="color:var(--bad,#b00020)">not sent. ${esc(r.why)}</span>`}</li>`).join("")}</ul></section>`:"";
+  return `<div class="tf"><section class="tf-head"><div class="eyebrow">Master trainer</div><h1>Centers</h1><p class="muted" style="margin:6px 0 0">New hires who have not finished the New Hire Checklist, one email per center. The center gets the email and the new hires with something open are in BCC.</p></section>
+    ${C.err&&D?`<p class="err" role="alert">${esc(C.err)}</p>`:""}${sw}
+    <section class="tf-card"><header><h2>Send a reminder now</h2><p>Pick the deadline, check the preview, then send. A center can be emailed once per day.</p></header>
+      <div class="stack"><label class="eyebrow" for="crdl">Deadline</label><input class="inp" type="date" id="crdl" value="${esc(C.dl||"")}" style="max-width:220px">
+      <label class="eyebrow" for="crmsg">Extra message (optional)</label><textarea class="inp" id="crmsg" rows="3" maxlength="1000">${esc(C.msg||"")}</textarea>
+      <label class="opt"><input type="checkbox" id="crurg" ${C.urgent!==false?"checked":""}><span>Mark as URGENT in the subject</span></label></div>
+      ${table}
+      ${list.length?`<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="button" class="btn primary" data-act="crsend" ${!nSel.length||C.busy?"disabled":""}>${C.busy?"Working…":`Send to ${nSel.length} center${nSel.length===1?"":"s"}`}</button><span class="muted">${rcp} recipients in total (BCC counts toward the daily email limit)</span></div>`:""}</section>${preview}${res}</div>`}
+Object.assign(ACT,{
+  crsw:d=>{crKeep();const on=d.v==="1";srvDo("reminders",{key:"center",on},()=>{const s=UI.cr&&UI.cr.data;if(s)s.state=Object.assign({},s.state,{on});toast(on?"Center reminders are on.":"Center reminders are off.");crLoad()},e=>toast((e&&e.message)||"Couldn't change it."))},
+  crpick:d=>{crKeep();const c=UI.cr,s=new Set(c.sel||[]);s.has(d.v)?s.delete(d.v):s.add(d.v);c.sel=[...s];render()},
+  crpv:d=>{crKeep();UI.cr.pv=d.v;crLoad({centers:[d.v]})},
+  crsend:()=>{crKeep();const c=UI.cr,ns=(c.sel||[]);if(!c.dl){toast("Pick the deadline date first.");return}
+    if(!confirm("Send the reminder to "+ns.length+" center"+(ns.length===1?"":"s")+" now? The new hires with open items will get it in BCC."))return;
+    c.busy=true;c.err="";c.res=null;render();
+    srvDo("chkCenterRemind",{do:"send",deadline:c.dl,msg:c.msg||"",urgent:c.urgent!==false,centers:ns},r=>{c.busy=false;c.res=r.result||[];toast("Done.");crLoad()},e=>{c.busy=false;c.err=(e&&e.message)||"Couldn't send.";render()})}
+});
 /* Saving a review: one click on Approve or Ask for a revision; the next task opens in place. */
 function tfBusy(on,b){UI.tfBusy=!!on;const p=document.getElementById("tfpanel");if(!p)return;
   p.querySelectorAll("button,textarea,input").forEach(x=>{x.disabled=!!on});
