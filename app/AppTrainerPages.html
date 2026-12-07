@@ -128,7 +128,7 @@ function psCenterPage(me,mine,name){
 
 /* ---------- Course page: Academic Onboarding / ST Mastery batches, Presale by center ---------- */
 /* Course sub-tabs: same as before; Presale's first tab is "Centers" (Presale is grouped by center, not by batch). */
-function courseTabs(c){const ct=UI.ctab||"batches",rc=revCount(mineFor(meT()),c),t=[["batches",c==="psr"?"Centers":"Batches"],["review",`Tasks to review${rc?` (${rc})`:""}`],["content","Course content"],...(c==="psr"?[["toolkit","Presale Toolkit"]]:c==="stm"?[["toolkit","ST Toolkit"]]:[]),...(c==="onb"&&!meT()?.isCenter?[["chk","New Hire Checklist"]]:[]),...pagesOf(c).map(p=>["pg:"+p.id,p.name+(p.status==="trainers"?" \u00b7 trainers only":"")])];
+function courseTabs(c){const ct=UI.ctab||"batches",rc=revCount(mineFor(meT()),c),t=[["batches",c==="psr"?"Centers":"Batches"],["content","Course content"],...(c==="psr"?[["toolkit","Presale Toolkit"]]:c==="stm"?[["toolkit","ST Toolkit"]]:[]),...(c==="onb"&&!meT()?.isCenter?[["chk","New Hire Checklist"]]:[]),...pagesOf(c).map(p=>["pg:"+p.id,p.name+(p.status==="trainers"?" \u00b7 trainers only":"")])];
   return `<div class="filters noprint" role="tablist" aria-label="${esc(COURSE[c])}">${t.map(([k,l])=>`<button role="tab" aria-pressed="${ct===k}" data-act="ctab" data-v="${k}">${l}</button>`).join("")}</div>`}
 function courseView(me,mine,c){
   const ct=UI.ctab||"batches";
@@ -136,7 +136,6 @@ function courseView(me,mine,c){
     const bs=[...new Set(enrolled(mine,c).map(u=>u.batch))].sort((a,b)=>b-a);return tpBatch(me,mine,c,bs.length?bs[0]:"all")}
   const head=`<nav class="crumb"><button class="backpill" data-act="thome"><span aria-hidden="true">\u2190</span> Courses</button><span class="muted">/</span><b>${COURSE[c]}</b></nav><section class="tp-head"><div class="eyebrow">${COURSE_INFO[c].tag}</div><h1>${COURSE[c]}</h1></section>${courseTabs(c)}`;
   if(ct==="content"){UI.cc=c;return head+contentView(true)}
-  if(ct==="review")return head+reviewView(me,mine,c);
   if(ct==="chk")return head+chkTable(mine);
   if(String(ct).startsWith("pg:"))return head+(pagesOf(c).some(p=>"pg:"+p.id===ct)?pageView(ct.slice(3)):`<p class="muted">This tab was removed.</p>`);
   return head+`<div class="cols"><div class="stack">${c==="psr"?toolkitView():toolkitView(TOOLKIT_ST,STK_LAB)}</div></div>`}

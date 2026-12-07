@@ -117,7 +117,7 @@ function tfRows(D){
   ].filter(r=>r.n);
   if(!L.length)return `<p class="tf-done">You're up to date. Nothing needs you right now.</p>`;
   const O=Object.assign({rev:true},UI.tfOpen||{});
-  return L.map(r=>`<div class="tf-row"><button type="button" class="tf-rowbtn" data-act="tfx" data-v="${r.k}" aria-expanded="${!!O[r.k]}"><span class="tf-plus" aria-hidden="true">${O[r.k]?"\u2212":"+"}</span><span class="tf-rowt"><b>${esc(r.t)}</b><span>${esc(r.d)}</span></span><span class="tf-n ${r.cls||""}">${r.n}</span></button>${O[r.k]?`<div class="tf-body">${r.body()}</div>`:""}</div>`).join("")}
+  return L.map(r=>r.k==="rev"?`<div class="tf-row"><button type="button" class="tf-rowbtn" data-act="ttab" data-v="review"><span class="tf-plus" aria-hidden="true">\u2192</span><span class="tf-rowt"><b>${esc(r.t)}</b><span>${esc(r.d)} Open Review.</span></span><span class="tf-n ${r.cls||""}">${r.n}</span></button></div>`:`<div class="tf-row"><button type="button" class="tf-rowbtn" data-act="tfx" data-v="${r.k}" aria-expanded="${!!O[r.k]}"><span class="tf-plus" aria-hidden="true">${O[r.k]?"\u2212":"+"}</span><span class="tf-rowt"><b>${esc(r.t)}</b><span>${esc(r.d)}</span></span><span class="tf-n ${r.cls||""}">${r.n}</span></button>${O[r.k]?`<div class="tf-body">${r.body()}</div>`:""}</div>`).join("")}
 function tfBatches(D){
   const now=Date.now(),T=trainings(D.mine).filter(t=>D.use.includes(t.c)&&(t.c==="onb"?now>=t.b-7*DAY&&now<t.b+21*DAY:t.s.n>t.s.done+t.s.locked));
   if(!T.length)return "";
@@ -135,15 +135,21 @@ function trainerHome(){
    <section class="tf-tiles" aria-label="Totals">${tile("Teachers",D.people.length)}${tile("In training",D.inTr)}${tile("Not started",D.notSt)}${tile("Waiting for you",waiting,waiting?"tf-amber":"")}${tile("Needs attention",D.att.length,D.att.length?"tf-red":"")}</section>
    <section class="tf-card" aria-labelledby="tfh"><header><h2 id="tfh">Top Focus</h2><p>What needs you now, most urgent first. Each list opens with +. A list disappears when you're up to date.</p></header>${tfRows(D)}</section>
    ${typeof cpDaysCard==="function"?cpDaysCard():""}${tfBatches(D)}</div>`}
-/* Header tabs: Top Focus, Courses, Teachers, Settings (trainers); Home, Settings (participants). Same behaviour as before, new names. */
-function navMount(){let n=document.getElementById("tnav");const show=!!UI.auth&&!UI.pwMust&&!UI.pwOpen&&!UI.center&&UI.auth.kind==="trainer";   /* participants navigate with the left menu only */
-  if(!n){const b=document.querySelector(".top-in .brand");if(!b)return;n=document.createElement("nav");n.id="tnav";n.className="tnav";n.setAttribute("aria-label","Main");b.after(n)}
-  n.hidden=!show;if(!show){n.innerHTML="";return}
-  const tr=UI.auth.kind==="trainer",cur=tr?(UI.tTab||"home"):"home";
-  const L=tr?[["home","Top Focus"],["courses","Courses"],["users","Teachers"],["settings","Settings"]]:[["home","Home"],["settings","Settings"]];
-  const lab=(L.find(x=>x[0]===cur)||L[0])[1];
-  n.innerHTML=`<button class="tnbtn" type="button" data-act="tnav" aria-expanded="${!!UI.navOpen}" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>${lab}</span></button>
-   <div class="tnlist${UI.navOpen?" open":""}">${L.map(([k,l])=>`<button type="button" class="tnl" aria-current="${cur===k?"page":"false"}" ${tr?`data-act="ttab" data-v="${k}"`:`data-act="${k==="home"?"home":"settings"}"`}>${l}</button>`).join("")}</div>`}
+/* Trainers navigate with the left menu (trShell), same component as participants. The old top tabs are gone. */
+function navMount(){const n=document.getElementById("tnav");if(n){n.hidden=true;n.innerHTML=""}}
+function trShell(body){
+  const D=tfData(),nrev=D.rev.length,cur=UI.sel?"users":(UI.tTab||"home");
+  const menu=[{v:"home",l:"Top Focus",ic:"home"},{v:"courses",l:"Courses",ic:"book"},{v:"users",l:"Teachers",ic:"user"},{h:""},{v:"review",l:"Review",ic:"task",n:nrev||""},{v:"settings",l:"Settings",ic:"gear"}];
+  const nav=`<nav class="mgnav lhnav" aria-label="Trainer menu">${menu.map(m=>m.h!=null?`<div class="mgsep"></div>`:`<button type="button" class="mgi" data-act="ttab" data-v="${m.v}" aria-current="${cur===m.v||(m.v==="courses"&&cur==="content")?"page":"false"}">${lic(m.ic)}<span>${esc(m.l)}</span>${m.n?`<b class="mgn">${m.n}</b>`:""}</button>`).join("")}</nav>`;
+  const sel=`<div class="mgselect"><label class="eyebrow" for="tsel">Go to</label><select class="inp" id="tsel" data-mgc="tshell">${menu.filter(m=>m.v).map(m=>`<option value="${m.v}" ${m.v===cur?"selected":""}>${esc(m.l)}</option>`).join("")}</select></div>`;
+  return sel+`<div class="mg lh">${nav}<div class="mgpanel">${body}</div></div>`}
+/* Review: every submission waiting for you, one screen (tasks today; forms, checklist items and reflections join here). */
+function trReviewView(){
+  const D=tfData(),pills=D.cs.length>1?`<div class="filters" role="group" aria-label="Course"><button aria-pressed="${D.f==="all"}" data-act="tfc" data-v="all">All courses</button>${D.cs.map(c=>`<button aria-pressed="${D.f===c}" data-act="tfc" data-v="${c}">${esc(COURSE[c])}</button>`).join("")}</div>`:"";
+  const f=UI.rvf||"todo",st=`<div class="filters" role="group" aria-label="Status">${[["todo","To review"],["rev","Revision requested"],["ok","Approved"]].map(([k,l])=>`<button aria-pressed="${f===k}" data-act="rvf" data-v="${k}">${l}</button>`).join("")}</div>`;
+  const body=f==="todo"?(D.rev.length?`<section class="tf-card">${tfReview(D)}</section>`:`<section class="tf-card"><p class="tf-done">You're up to date. Nothing is waiting for review.</p></section>`):D.use.map(c=>reviewView(D.me,D.mine,c)).join("");
+  return `<div class="tf"><section class="tf-head"><div class="eyebrow">Trainer \u00b7 ${esc(D.me.name)}</div><h1>Review</h1><p class="muted" style="margin:6px 0 0">Everything waiting for your feedback, oldest first. Saving opens the next one.</p></section>${pills}${st}
+   ${body}</div>`}
 /* Saving a review: one click on Approve or Ask for a revision; the next task opens in place. */
 function tfBusy(on,b){UI.tfBusy=!!on;const p=document.getElementById("tfpanel");if(!p)return;
   p.querySelectorAll("button,textarea,input").forEach(x=>{x.disabled=!!on});

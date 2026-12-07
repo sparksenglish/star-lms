@@ -434,6 +434,7 @@ function mgPreviewOpen(id){const it=BY[id];if(!it){toast("This item isn't in the
 
 /* ---------- changes (fields save when you leave them) ---------- */
 const MGC={
+  tshell:el=>ACT.ttab({v:el.value}),
   sx:el=>ACT.mgsx({v:el.value}), ck:el=>ACT.mgck({v:el.value}),
   prog:el=>{UI.cprog=el.value;UI.mrow=null;UI.mpage=null;UI.mpitem=null;UI.newMod=null;render()},
   nmses:el=>{UI.newMod.session=el.value;UI.newMod.type=mgVal("nm-type");UI.newMod.title=mgVal("nm-title");UI.newMod.minutes=mgVal("nm-min");UI.newMod.desc=mgVal("nm-desc");render()},

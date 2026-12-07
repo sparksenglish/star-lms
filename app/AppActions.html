@@ -197,7 +197,7 @@ const ACT={
     if(sc&&!(/^\d{1,3}$/.test(sc)&&+sc<=100)){toast("The score must be a whole number from 0 to 100, or empty.");return}
     srvDo("taskReview",{u:d.u,task:d.id,status:st,text:tx,score:st==="Approved"?sc:""},r=>{Object.assign(((DB.tasks??={})[d.u]??={})[d.id]??={},{status:r.status,fb:r.fb,fbBy:r.by,fbAt:r.at,score:r.score??undefined});UI.rvo=null;
       toast(r.status==="Approved"?"Approved \u00b7 score "+(r.score??100)+".":"Revision requested. "+UBY[d.u].name.split(" ")[0]+" will see your feedback.");render()})},
-  revgo:d=>{ACT.tcourse({v:d.v});UI.ctab="review";render()},
+  revgo:d=>{UI.tfc=d.v;UI.rvf="todo";ACT.ttab({v:"review"})},
   ctab:d=>{stopAudio();UI.ctab=d.v;UI.rvo=null;UI.open=null;UI.quiz=null;UI.result=null;UI.att=null;UI.tb=null;UI.trep=false;if(d.v==="content"){UI.uid="PV";UI.cc=UI.tc}render()},
   useradd:()=>{UI.upload=false;UI.csv=null;UI.uform={id:null};render();document.getElementById("uform")?.scrollIntoView({block:"start"})},
   useredit:d=>{UI.uform={id:d.v};render();document.getElementById("uform")?.scrollIntoView({block:"start"})},
