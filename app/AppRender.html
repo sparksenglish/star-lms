@@ -3,8 +3,7 @@
 const courseCtx=()=>{if(!UI.auth)return "";if(UI.role==="teacher")return UI.course||"";
   if(UI.tTab==="sttk")return "stm";if(UI.tTab==="content")return UI.open?cOf(BY[UI.open]):(UI.cc||"");if(UI.tTab==="courses"&&UI.tc&&!UI.sel)return UI.open?cOf(BY[UI.open]):UI.tc;return ""};
 function acctView(){const me=UBY[UI.uid],row=(k,v)=>v?`<div class="arow2"><span class="eyebrow">${k}</span><span>${v}</span></div>`:"",gm=DB.gmail[UI.uid];
-  return `<nav class="crumb"><button class="backpill" data-act="home"><span aria-hidden="true">\u2190</span> My courses</button><span class="muted">/</span><b>Settings</b></nav>
-  <section class="card stack" style="max-width:640px"><div><h2>My account</h2><p class="muted" style="margin:4px 0 0">To correct your name or other details, ask your trainer.</p></div>
+  return `<section class="card stack" style="max-width:640px"><div><h2>My account</h2><p class="muted" style="margin:4px 0 0">To correct your name or other details, ask your trainer.</p></div>
    <div class="stack" style="gap:2px">${row("Name",esc(me.name))}${row("Position",esc(me.path))}${row("Placement",esc(me.center))}${row("Sign-in email",`<span class="num">${esc(me.email)}</span>`)}${gm?row("Sparks Gmail",`<span class="num">${esc(gm.email)}</span>`):""}${row("Batch",esc(batchLab(me.batch)))}</div></section>
   <section class="card stack" style="max-width:640px"><div><h2>Password</h2><p class="muted" style="margin:4px 0 0">Use at least 6 characters. Forgot it later? Choose <b>Forgot password?</b> on the sign-in page.</p></div>
    <div class="row"><button class="btn btn-n" data-act="pwopen">Change password</button></div></section>`}
@@ -102,14 +101,6 @@ function srchMount(){let s=document.getElementById("srch");const show=!!UI.auth&
    document.addEventListener("click",e=>{if(SRCH.open&&!e.target.closest("#srch"))srchClose()})}
   s.hidden=!show;if(!show&&SRCH.open)srchClose()}
 /* Tabs in the header bar. Trainers: Home, Courses, Users, Settings. Participants: Home, Settings. On phones they fold into a menu. */
-function navMount(){let n=document.getElementById("tnav");const show=!!UI.auth&&!UI.pwMust&&!UI.pwOpen&&!UI.center;
-  if(!n){const b=document.querySelector(".top-in .brand");if(!b)return;n=document.createElement("nav");n.id="tnav";n.className="tnav";n.setAttribute("aria-label","Main");b.after(n)}
-  n.hidden=!show;if(!show){n.innerHTML="";return}
-  const tr=UI.auth.kind==="trainer",cur=tr?(UI.tTab||"home"):(UI.acct?"settings":"home");
-  const L=tr?[["home","Home"],["courses","Courses"],["users","Users"],["settings","Settings"]]:[["home","Home"],["settings","Settings"]];
-  const lab=(L.find(x=>x[0]===cur)||L[0])[1];
-  n.innerHTML=`<button class="tnbtn" type="button" data-act="tnav" aria-expanded="${!!UI.navOpen}" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>${lab}</span></button>
-   <div class="tnlist${UI.navOpen?" open":""}">${L.map(([k,l])=>`<button type="button" class="tnl" aria-current="${cur===k?"page":"false"}" ${tr?`data-act="ttab" data-v="${k}"`:`data-act="${k==="home"?"home":"settings"}"`}>${l}</button>`).join("")}</div>`}
 function render(){UI.navOpen=false;render0();fillMedia();navMount();srchMount();try{hlApply()}catch(e){}try{mgAfter()}catch(e){}}
 function render0(){
   if(document.body)document.body.dataset.course=courseCtx();
@@ -117,7 +108,7 @@ function render0(){
   if(!UI.auth){stopAudio();document.getElementById("app").innerHTML=loginView();return}
   if(UI.pwMust||UI.pwOpen){stopAudio();document.getElementById("app").innerHTML=pwView();return}
   if(!(UI.open&&BY[UI.open].type==="module"&&(UI.role==="teacher"||previewing()))) stopAudio();
-  if(UI.role==="teacher"){const su=UI.uid,sp=!UI.acct&&!UI.slsaLater&&UI.open!==SLSA_AFTER&&slsaDue(su)&&!UBY[su].slsaSeen&&!UBY[su].slsa;
+  if(UI.role==="teacher"){const su=UI.uid,sp=UI.lsec!=="profile"&&!UI.slsaLater&&UI.open!==SLSA_AFTER&&slsaDue(su)&&!UBY[su].slsaSeen&&!UBY[su].slsa;
     if(sp)stopAudio();document.getElementById("app").innerHTML=sp?slsaPage(su):learnerHub();return}   /* learnerHub: AppLearnerHome (left menu + panel) */
   if(UI.center){document.getElementById("app").innerHTML=UI.sel&&UBY[UI.sel]?centerDetail(UI.sel):centerView();return}
   document.getElementById("app").innerHTML=(UI.sel||UI.tTab==="users"?trainerView():UI.tTab==="courses"?coursesHub():UI.tTab==="settings"?settingsHub():trainerHome());   /* coursesHub, settingsHub: AppManage (master trainers get the Manage tools) */

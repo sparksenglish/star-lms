@@ -20,6 +20,10 @@ const parts = man.files.map(([nm]) => {
   if (h < 0 || e < 0) throw new Error(nm + ': start or end line missing');
   return L.slice(h + 1, e).join('\n');
 });
+// No stacking: a top-level function may be declared once. A second declaration in a later file would silently replace the first.
+{ const seen = {}, dup = [];
+  parts.forEach((t, i) => { for (const m of t.matchAll(/^function ([A-Za-z0-9_$]+)\(/gm)) { if (seen[m[1]]) dup.push(m[1] + ' (' + seen[m[1]] + ' and ' + man.files[i][0] + ')'); else seen[m[1]] = man.files[i][0]; } });
+  if (dup.length) throw new Error('Function declared twice: ' + dup.join(', ') + '. Replace the old one instead of adding a new one.'); }
 const appJs = 'window.startApp=function(B){\n' + parts.join('\n') + '\n};\n';
 const build = createHash('sha256').update(appJs + read('Index.html') + read('Styles.html') + read('api.js')).digest('hex').slice(0, 8);
 writeFileSync(join(OUT, 'app.js'), appJs);

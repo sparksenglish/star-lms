@@ -136,10 +136,10 @@ function trainerHome(){
    <section class="tf-card" aria-labelledby="tfh"><header><h2 id="tfh">Top Focus</h2><p>What needs you now, most urgent first. Each list opens with +. A list disappears when you're up to date.</p></header>${tfRows(D)}</section>
    ${typeof cpDaysCard==="function"?cpDaysCard():""}${tfBatches(D)}</div>`}
 /* Header tabs: Top Focus, Courses, Teachers, Settings (trainers); Home, Settings (participants). Same behaviour as before, new names. */
-function navMount(){let n=document.getElementById("tnav");const show=!!UI.auth&&!UI.pwMust&&!UI.pwOpen&&!UI.center;
+function navMount(){let n=document.getElementById("tnav");const show=!!UI.auth&&!UI.pwMust&&!UI.pwOpen&&!UI.center&&UI.auth.kind==="trainer";   /* participants navigate with the left menu only */
   if(!n){const b=document.querySelector(".top-in .brand");if(!b)return;n=document.createElement("nav");n.id="tnav";n.className="tnav";n.setAttribute("aria-label","Main");b.after(n)}
   n.hidden=!show;if(!show){n.innerHTML="";return}
-  const tr=UI.auth.kind==="trainer",cur=tr?(UI.tTab||"home"):(UI.acct?"settings":"home");
+  const tr=UI.auth.kind==="trainer",cur=tr?(UI.tTab||"home"):"home";
   const L=tr?[["home","Top Focus"],["courses","Courses"],["users","Teachers"],["settings","Settings"]]:[["home","Home"],["settings","Settings"]];
   const lab=(L.find(x=>x[0]===cur)||L[0])[1];
   n.innerHTML=`<button class="tnbtn" type="button" data-act="tnav" aria-expanded="${!!UI.navOpen}" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>${lab}</span></button>

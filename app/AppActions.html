@@ -16,18 +16,21 @@ const ACT={
     chkBusy(true,'[data-act="chkfusend"]',"Sending\u2026");
     srvDo("chkFollow",{u,items,msg},r=>{chkBusy(false);((DB.fups??={})[u]??=[]).push(r);UI.chkFu=null;toast(r.to?"Follow-up sent to "+r.to+".":"Follow-up saved. No email was sent.");render()},chkFail)},
   chkseen:d=>{srvDo("chkSeen",{id:d.v},r=>{for(const k in DB.fups||{}){const f=(DB.fups[k]||[]).find(x=>x.id===r.id);if(f)Object.assign(f,r)}render()})},
-  chkgo:()=>{UI.acct=false;UI.course="onb";UI.tab="chk";UI.session=null;UI.open=null;render();scrollTo(0,0)},
+  chkgo:()=>{stopAudio();UI.lsec="chk";UI.course=null;UI.task=null;UI.open=null;UI.quiz=null;UI.result=null;render();scrollTo(0,0)},
   slsalater:()=>{UI.slsaLater=true;if(!UBY[UI.uid].slsaSeen)slsaMark("seen");else render()},
   tnav:()=>{UI.navOpen=!UI.navOpen;navMount()},
   role:d=>{UI.role=d.v;UI.open=null;UI.quiz=null;UI.result=null;UI.sel=null;render();scrollTo(0,0)},
-  tab:d=>{UI.tab=d.v;UI.open=null;UI.quiz=null;render()},
-  course:d=>{if(!cOpen(UI.uid,d.v))return;UI.acct=false;UI.course=d.v;UI.tab="journey";UI.session=null;UI.open=null;UI.quiz=null;UI.result=null;render();scrollTo(0,0)},
-  home:()=>{UI.acct=false;UI.course=null;UI.tab="journey";UI.open=null;UI.quiz=null;UI.result=null;render();scrollTo(0,0)},
+  tab:d=>{const v=d.v;   /* participants (7 Dec): no course tabs; results, reflections and questions live in Profile, the checklist has its own page */
+    if(UI.role==="teacher"&&/^(scores|reflections|questions)$/.test(v)){UI.lsec="profile";UI.ptab=v;UI.course=null;UI.task=null;UI.open=null;UI.quiz=null;render();scrollTo(0,0);return}
+    if(UI.role==="teacher"&&v==="chk")return ACT.chkgo();
+    UI.tab=v==="tasks"?"journey":v;UI.task=null;UI.open=null;UI.quiz=null;render()},
+  course:d=>{if(!cOpen(UI.uid,d.v))return;UI.lsec=null;UI.task=null;UI.course=d.v;UI.tab="journey";UI.session=null;UI.open=null;UI.quiz=null;UI.result=null;render();scrollTo(0,0)},
+  home:()=>{UI.lsec=null;UI.task=null;UI.course=null;UI.tab="journey";UI.open=null;UI.quiz=null;UI.result=null;render();scrollTo(0,0)},
   session:d=>{UI.mapOpen=false;UI.tab="journey";UI.session=+d.v;if(UI.role==="teacher")UI.course=SB(+d.v).c;UI.open=null;UI.quiz=null;UI.result=null;render()},
-  open:d=>{const it=BY[d.id];if(blockers(UI.uid,it).length||timeLock(UI.uid,it))return;UI.mapOpen=false;UI.tab="journey";if(UI.role==="teacher")UI.course=cOf(it);else UI.cc=cOf(it);UI.open=d.id;UI.session=it.s;UI.quiz=null;UI.result=null;UI.seekMsg="";
+  open:d=>{const it=BY[d.id];if(blockers(UI.uid,it).length||timeLock(UI.uid,it))return;UI.mapOpen=false;UI.tab="journey";if(UI.role==="teacher")UI.course=cOf(it);else UI.cc=cOf(it);UI.open=d.id;UI.task=null;UI.lsec=null;UI.session=it.s;if(matchMedia("(max-width:900px)").matches){UI.lsOut=false;UI.lsAsk=false}UI.quiz=null;UI.result=null;UI.seekMsg="";
     if(it.type==="module"&&!P(UI.uid,it.id).started&&UI.uid!=="PV"){P(UI.uid,it.id).started=Date.now();log(UI.uid,"Started module",it.id);SRV.progress(it.id)}
     render();if(it.type==="module")loadPart(false);document.getElementById("app").scrollIntoView({block:"start"})},
-  back:()=>{UI.open=null;UI.quiz=null;UI.result=null;render()},
+  back:()=>{UI.open=null;UI.task=null;UI.quiz=null;UI.result=null;render()},
   play:()=>{const c=ctx();if(!c)return;if(c.part.src&&!MEDIA.url[c.part.src]){loadPart(true);return}UI.seekMsg="";
     if(playing()){stopAudio();paintPlayer();return}
     const d0=pdur(c);if((c.p.pos||0)>=d0-0.3){c.p.pos=0;if(c.part.src)AEL.currentTime=0}
@@ -96,7 +99,7 @@ const ACT={
   mapopen:()=>{UI.mapOpen=true;render();const m=document.getElementById("mapcol");if(m)m.scrollTop=0},
   mapclose:()=>{UI.mapOpen=false;render()},
   taskedit:d=>{UI.taskEdit=d.id;render()},
-  opentask:d=>{const t=TASKS.find(x=>x.id===d.id);if(!taskOpen(UI.uid,t))return;UI.tab="tasks";UI.open=null;render();const el=document.getElementById("task-"+d.id);if(el&&el.scrollIntoView)el.scrollIntoView({block:"start"})},
+  opentask:d=>{const t=TASKS.find(x=>x.id===d.id);if(!t||!taskOpen(UI.uid,t))return;stopAudio();UI.lsec=null;UI.course="onb";UI.tab="journey";UI.open=null;UI.quiz=null;UI.task=d.id;if(matchMedia("(max-width:900px)").matches){UI.lsOut=false;UI.lsAsk=false}render();scrollTo(0,0)},
   taskcancel:()=>{UI.taskEdit=null;render()},
   fclear:()=>{UI.batch="all";UI.fCenter="all";UI.fRole="all";UI.fTrainer="all";UI.filter="all";render()},
   tk:d=>{UI.tk=d.v;render()},
@@ -215,7 +218,7 @@ const ACT={
       render()},e=>bad(e.message||"Couldn't save. Try again."))},
   stprofile:()=>{const me=meT(),n=(document.getElementById("st-name").value||"").trim(),pb=(document.getElementById("st-prep").value||"").trim();if(!n){toast("Your name can't be empty.");return}
     srvDo("profile",{name:n,prepBy:pb},r=>{me.name=r.trainer.name;me.prepBy=r.trainer.prepBy||"";toast("Profile saved.");render()})},
-  settings:()=>{if(UI.auth&&UI.auth.kind==="trainer"){UI.sel=null;UI.tTab="settings"}else{UI.acct=true;UI.open=null;UI.quiz=null}render();scrollTo(0,0)},
+  settings:()=>{if(UI.auth&&UI.auth.kind==="trainer"){UI.sel=null;UI.tTab="settings"}else{UI.lsec="profile";UI.ptab="account";UI.course=null;UI.task=null;UI.open=null;UI.quiz=null}render();scrollTo(0,0)},
   pwopen:()=>{UI.pwOpen=true;UI.pwErr="";render();scrollTo(0,0);setTimeout(()=>document.getElementById("pw0")?.focus(),0)},
   pwlater:()=>{if(UI.pwMust&&B.viaCode)return;UI.pwMust=false;UI.pwOpen=false;UI.pwErr="";render()},
   trreset:d=>{const t=TRAINERS.find(x=>x.id===d.v);if(!t||t.id===UI.auth.id)return;if(!confirm(DEFAULT_PW?"Reset "+t.name+"'s password to the default ("+DEFAULT_PW+")?":"Reset "+t.name+"'s password? They'll sign in with an emailed code next time and create a new one."))return;

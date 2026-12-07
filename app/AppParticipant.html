@@ -9,7 +9,7 @@ function teacherView(){
   if(UI.tab==="sttk"&&cur!=="stm") UI.tab="journey";
   let nx;
   if(!n&&cur==="onb"&&!tasksDone(u)){const left=TASKS.filter(t=>!taskSub(u,t.id));
-    nx=`<div class="eyebrow">Almost there</div><h2>Submit your onboarding tasks</h2><p class="meta" style="margin:0">${left.length} of ${TASKS.length} still to submit: ${left.map(t=>esc(t.title)).join(", ")}. Due ${fmtDay(taskDue(u))}.</p><button class="btn btn-y" data-act="tab" data-v="tasks">Open onboarding tasks \u2192</button>`}
+    nx=`<div class="eyebrow">Almost there</div><h2>Submit your onboarding tasks</h2><p class="meta" style="margin:0">${left.length} of ${TASKS.length} still to submit: ${left.map(t=>esc(t.title)).join(", ")}. Due ${fmtDay(taskDue(u))}.</p><button class="btn btn-y" data-act="opentask" data-id="${left[0].id}">Open onboarding tasks \u2192</button>`}
   else if(!n&&cur==="onb"){const nxt=myCourses(u).filter(c=>c!=="onb");
     nx=`<div class="eyebrow">Course complete</div><h2>Academic Onboarding complete</h2><p class="meta" style="margin:0">${nxt.length?nxt.map(c=>COURSE[c]).join(" and ")+(nxt.length>1?" are":" is")+" now open.":"Well done. Your trainer will follow up on next steps."}</p>${nxt.length?`<div class="row">${nxt.map(c=>`<button class="btn btn-y" data-act="course" data-v="${c}">Open ${COURSE[c]} \u2192</button>`).join("")}</div>`:`<button class="btn btn-y" data-act="home">Back to my courses</button>`}`}
   else if(!n&&cur==="stm") nx=`<div class="eyebrow">Course complete</div><h2>Senior Teacher Mastery complete</h2><p class="meta" style="margin:0">Keep the ST Toolkit handy for your weekly tracker work and mentoring.</p><button class="btn btn-y" data-act="tab" data-v="sttk">Open the ST Toolkit \u2192</button>`;
@@ -25,45 +25,34 @@ function teacherView(){
   const ci=lmsItems(cur), tm=Math.floor(ci.reduce((a,i)=>a+itSecs(i),0)/60), mins=tm>=60?`${Math.floor(tm/60)} h${tm%60?" "+tm%60+" min":""}`:tm+" min";
   /* Participant redesign, stage 2 (7 Dec 2026): a calm header, the whole outline on the Journey tab, a side column; a lesson gets outline | slide | questions. Rules and saves are unchanged. */
   const header=`<section class="cph"><div class="cphl"><div class="eyebrow">Sparks English</div><h1>${COURSE[cur]}</h1><p class="muted">${cSess(cur).length} ${cur==="psr"&&CPMODE?"checkpoints":"sessions"} · ${ci.length} items · ${mins}</p></div>
-    <div class="cphr"><div class="row" style="gap:12px;flex-wrap:nowrap"><div class="bar lightbar" style="flex:1"><i style="width:${pct}%"></i></div><b class="num">${pct}%</b></div><small class="muted num">${done} of ${its.length} items done${cur==="onb"?` · ${TASKS.filter(t=>taskSub(u,t.id)).length} of ${TASKS.length} tasks`:""}</small></div></section>${rv?`<section class="card row rvmode" style="padding:14px 18px"><div><b>Review mode</b><div class="muted" style="font-size:13px">You've finished ${esc(COURSE[cur])}. Every module and slide stays open to read again, with no waiting. Quizzes show your results; they can't be retaken.</div></div><button class="btn btn-g sp" data-act="tab" data-v="scores">My results →</button></section>`:""}`;
-  const tl=[["journey","Journey"],["scores",rv?"My results":"My Scores"],["reflections","My Reflections"],["questions","My Questions"]];
-  if(cur==="onb") tl.splice(1,0,["tasks",`Onboarding tasks (${TASKS.filter(t=>taskSub(u,t.id)).length}/${TASKS.length})`]);
-  if(cur==="onb"&&chkAud(u)){const cs=chkSum(u);tl.splice(tl.findIndex(t=>t[0]==="tasks")+1,0,["chk",`New Hire Checklist (${cs.pct}%)`])}
-  if(UI.tab==="chk"&&!(cur==="onb"&&chkAud(u))) UI.tab="journey";
-  if(cur==="psr") tl.push(["toolkit","Presale Toolkit"]);
-  if(cur==="stm") tl.push(["sttk","ST Toolkit"]);
-  for(const p of pagesOf(cur)) tl.push(["pg:"+p.id,esc(p.name)]);
-  if(String(UI.tab).startsWith("pg:")&&!pagesOf(cur).some(p=>"pg:"+p.id===UI.tab)) UI.tab="journey";
-  const tabs=`<div class="tabs" role="tablist">${tl.map(([k,l])=>`<button role="tab" aria-selected="${UI.tab===k}" data-act="tab" data-v="${k}">${l}</button>`).join("")}</div>`;
-  let main;
-  if(UI.tab==="scores") main=scoresCard(u,false);
-  else if(UI.tab==="reflections") main=reflectionsCard(u,false);
-  else if(UI.tab==="questions") main=questionsCard(u);
-  else if(UI.tab==="tasks"&&cur==="onb") main=tasksView(u);
-  else if(UI.tab==="toolkit") main=toolkitView();
-  else if(UI.tab==="sttk") main=toolkitView(TOOLKIT_ST,STK_LAB);
-  else if(UI.tab==="chk") main=chkView(u);
-  else if(String(UI.tab).startsWith("pg:")) main=pageView(UI.tab.slice(3));
-  else main=UI.open?itemView(u,BY[UI.open]):cur==="psr"&&CPMODE?cpCard(u,UI.session):cpOutline(u,cur);
-  if(UI.tab==="journey"&&UI.open&&BY[UI.open]) return lessonLayout(u,cur,BY[UI.open],main);
-  if(UI.tab!=="journey") return header+tabs+`<div class="stack">${main}</div>`;
-  return header+tabs+(cur==="psr"&&CPMODE?cpMap(u):"")+`<div class="cpgrid"><div class="stack" style="min-width:0">${main}</div><aside class="cpside">${cpSide(u,nx)}</aside></div>`;
+    <div class="cphr"><div class="row" style="gap:12px;flex-wrap:nowrap"><div class="bar lightbar" style="flex:1"><i style="width:${pct}%"></i></div><b class="num">${pct}%</b></div><small class="muted num">${done} of ${its.length} steps done</small></div></section>${rv?`<section class="card row rvmode" style="padding:14px 18px"><div><b>Review mode</b><div class="muted" style="font-size:13px">You've finished ${esc(COURSE[cur])}. Every module and slide stays open to read again, with no waiting. Quizzes show your results; they can't be retaken.</div></div><button class="btn btn-g sp" data-act="tab" data-v="scores">My results →</button></section>`:""}`;
+  /* 7 Dec: no course tabs. The course page is the outline; resources (toolkits, course pages) open from links under it; results, reflections and questions live in Profile; the checklist has its own page. */
+  const res=[...(cur==="psr"?[["toolkit","Presale Toolkit"]]:[]),...(cur==="stm"?[["sttk","ST Toolkit"]]:[]),...pagesOf(cur).map(p=>["pg:"+p.id,p.name])];
+  if(UI.tab!=="journey"&&!res.some(r=>r[0]===UI.tab)) UI.tab="journey";
+  if(UI.task){const t=TASKS.find(x=>x.id===UI.task);
+    if(t&&cur==="onb"&&taskOpen(u,t)) return lessonLayout(u,cur,{s:(BY[t.after]||{}).s,crumb:"Task: "+t.title},taskCard(u,t));
+    UI.task=null}
+  if(UI.tab!=="journey"){const r=res.find(x=>x[0]===UI.tab);
+    const main=UI.tab==="toolkit"?toolkitView():UI.tab==="sttk"?toolkitView(TOOLKIT_ST,STK_LAB):pageView(UI.tab.slice(3));
+    return `<div class="lsbar"><nav class="crumb" aria-label="Breadcrumb"><button class="link" data-act="tab" data-v="journey">${esc(COURSE[cur])}</button><span class="muted">/</span><b>${esc(r[1])}</b></nav></div><div class="stack">${main}</div>`}
+  if(UI.open&&BY[UI.open]) return lessonLayout(u,cur,BY[UI.open],itemView(u,BY[UI.open]));
+  const foot=`<nav class="cpfoot" aria-label="More in this course">${res.map(([k,l])=>`<button class="btn btn-g" data-act="tab" data-v="${k}">${esc(l)}</button>`).join("")}<button class="btn btn-g" data-act="tab" data-v="scores">${rv?"Your results":"Your scores"}</button></nav>`;
+  const showNx=!n||timeLock(u,n);
+  return header+(showNx?`<section class="card cpnext stack">${nx}</section>`:"")+(cur==="psr"&&CPMODE?cpMap(u)+cpCard(u,UI.session):cpOutline(u,cur))+foot;
 }
-/* the side column of the course page: what to do next, what is due, scores */
-function cpSide(u,nx){return `<section class="card cpnext stack">${nx}</section>${mgCard("Due soon","",lhWeekHtml(lhWeek(u).slice(0,4)))}${scoreTiles(u)}`}
 /* the whole outline: a card per session (the current one open), each item a row */
-function cpOutline(u,cur){
+function cpOutline(u,cur,compact){
   const n=nextItem(u), lockAll=!cOpen(u,cur)||(cur==="onb"&&!onbStarted(u));
   const row=it=>{const st=state(u,it),[c,l]=CHIP[st],b=blockers(u,it),isN=n&&n.id===it.id,lk=st==="locked"||lockAll;
     const sub=st==="locked"?(timeLock(u,it)?"Opens "+dayTxt(openAt(u,it)):"Complete first: "+b.map(x=>short(BY[x])).join(", ")):`${KN(it)} · ${durTxt(it)} · ${req(it)}`;
-    return `<button class="cpi ${st==="done"?"is-done":""} ${isN&&!lk?"is-next":""}" ${lk?"disabled":""} data-act="open" data-id="${it.id}">${itIcon(it,st==="done"||st==="attended")}<span class="cpit"><b>${esc(it.title)}</b><small>${esc(sub)}</small></span>${isN&&!lk?`<span class="cpgo">${it.type==="module"&&P(u,it.id).started?"Continue":"Start"}</span>`:`<span class="chip ${c}">${st==="locked"?"🔒 ":""}${l}</span>`}</button>`};
+    return `<button class="cpi ${st==="done"?"is-done":""} ${isN&&!lk?"is-next":""} ${UI.open===it.id?"is-cur":""}" ${lk?"disabled":""} data-act="open" data-id="${it.id}">${itIcon(it,st==="done"||st==="attended")}<span class="cpit"><b>${esc(it.title)}</b><small>${esc(sub)}</small></span>${isN&&!lk?`<span class="cpgo">${it.type==="module"&&P(u,it.id).started?"Continue":"Start"}</span>`:`<span class="chip ${c}">${st==="locked"?"🔒 ":""}${l}</span>`}</button>`};
   const cards=cSess(cur).map((S,k)=>{const all=ITEMS.filter(i=>i.s===S.n),its=all.filter(i=>!isSkipIt(i)),tk=cur==="onb"&&sessTask(S.n),tkd=tk&&taskSub(u,tk.id),
     tot=its.length+(tk?1:0), dn=its.filter(i=>isDone(u,i)).length+(tkd?1:0), full=tot&&dn>=tot, op=mapOpen(S,n), here=n&&n.s===S.n;
     const tkRow=tk?(()=>{const open=taskOpen(u,tk)&&!lockAll,late=!tkd&&Date.now()>taskDue(u);
-      return `<button class="cpi ${tkd?"is-done":""}" ${open?"":"disabled"} data-act="opentask" data-id="${tk.id}">${itIcon(null,!!tkd,"task")}<span class="cpit"><b>Onboarding task: ${esc(tk.title)}</b><small>${tkd?`Submitted ${fmt(tkd.at)} · ${TASK_W}% of this session`:open?`Submit a link · counts ${TASK_W}% of this session · due ${fmtDay(taskDue(u))}`:`Complete first: ${esc(short(BY[tk.after]))}`}</small></span><span class="chip ${tkd?"c-done":!open?"":late?"c-bad":"c-wait"}">${tkd?"Submitted":!open?"🔒 Locked":late?"Overdue":"To submit"}</span></button>`})():"";
+      return `<button class="cpi ${tkd?"is-done":""} ${UI.task===tk.id?"is-cur":""}" ${open?"":"disabled"} data-act="opentask" data-id="${tk.id}">${itIcon(null,!!tkd,"task")}<span class="cpit"><b>Onboarding task: ${esc(tk.title)}</b><small>${tkd?`Submitted ${fmt(tkd.at)} · ${TASK_W}% of this session`:open?`Submit a link · counts ${TASK_W}% of this session · due ${fmtDay(taskDue(u))}`:`Complete first: ${esc(short(BY[tk.after]))}`}</small></span><span class="chip ${tkd?"c-done":!open?"":late?"c-bad":"c-wait"}">${tkd?"Submitted":!open?"🔒 Locked":late?"Overdue":"To submit"}</span></button>`})():"";
     return `<section class="cps ${op?"open":""} ${here?"here":""} ${full?"full":""}"><button class="cpsh" data-act="jtoggle" data-v="${S.n}" aria-expanded="${op}"><span class="cpsn" aria-hidden="true">${full?"✓":k+1}</span><span class="cpst"><small>Session ${k+1} · ${sessDur(S.n)}</small><b>${esc(S.title)}</b></span><span class="cpsc num" aria-label="${dn} of ${tot} done">${dn}/${tot}</span><span class="chev" aria-hidden="true"></span></button>
      ${op?`<div class="cpsb">${S.goal?`<p class="muted">${esc(S.goal)}</p>`:""}${all.map(row).join("")}${tkRow}</div>`:""}</section>`}).join("");
-  return `<div class="cpo">${cards}<label class="mall"><input type="checkbox" data-act="jall" ${UI.jall?"checked":""}> Open all sessions</label></div>`;
+  return `<div class="cpo ${compact?"cpo-s":""}">${cards}<label class="mall"><input type="checkbox" data-act="jall" ${UI.jall?"checked":""}> Open all sessions</label></div>`;
 }
 const COURSE_INFO={
  onb:{tag:"Everyone \u00b7 Start here",who:"L&D Team",blurb:"Get to know Seven Retail and Sparks English, your teacher persona, conduct and safeguarding, and the Sparks Way of Teaching.",ini:"AO",cls:"cb-onb"},
@@ -87,17 +76,6 @@ function homeView(){
   ${slsaCard(u)}${chkCard(u)}
   <section aria-label="My courses"><h2 style="font-size:16px;font-weight:700;margin-bottom:12px">My courses</h2><div class="cgrid">${myCourses(u).map(card).join("")}</div></section>`;
 }
-function sessionCard(u,s){
-  const S=SB(s), its=ITEMS.filter(i=>i.s===s), lm=its.filter(i=>!isSkipIt(i)), d=lm.filter(i=>isDone(u,i)).length, n=nextItem(u), tk=S.c==="onb"?sessTask(s):null, sp=S.c==="onb"?sessPct(u,s):Math.round(d/lm.length*100);
-  const tkRow=tk?(()=>{const x=taskSub(u,tk.id),open=taskOpen(u,tk),late=!x&&Date.now()>taskDue(u);
-    return `<button class="item ${x?"is-done":""}" ${open?"":"disabled"} data-act="opentask" data-id="${tk.id}">${itIcon(null,!!x,"task")}<span style="min-width:0"><b>Onboarding task: ${esc(tk.title)}</b><small>${x?`Onboarding task \u00b7 submitted ${fmt(x.at)} \u00b7 ${TASK_W}% of this session`:open?`Submit a link \u00b7 counts ${TASK_W}% of this session \u00b7 due ${fmtDay(taskDue(u))}`:`Complete first: ${esc(short(BY[tk.after]))}`}</small></span><span class="chip ${x?"c-done":!open?"":late?"c-bad":"c-wait"}">${x?"Submitted":!open?"\ud83d\udd12 Locked":late?"Overdue":"To submit"}</span></button>`})():"";
-  return `<section class="card"><div class="row"><div><div class="eyebrow">${COURSE[S.c]} \u00b7 Session ${sNo(s)} of ${cSess(S.c).length} \u00b7 ${sessDur(s)}</div><h2 style="margin-top:4px">${esc(S.title)}</h2></div><div class="sp num muted" style="font-size:13px">${sp}%</div></div>
-  <p class="muted" style="margin:6px 0 0;max-width:62ch">${esc(S.goal)}</p>
-  <div class="bar lightbar" style="margin-top:12px"><i style="width:${sp}%"></i></div>
-  <div class="items">${its.map(it=>{const st=state(u,it),[c,l]=CHIP[st],b=blockers(u,it);
-    const sub=st==="locked"?(timeLock(u,it)?"Opens "+dayTxt(openAt(u,it)):"Complete first: "+b.map(x=>short(BY[x])).join(", ")):`${KN(it)} \u00b7 ${durTxt(it)} \u00b7 ${req(it)}`;
-    return `<button class="item ${st==="done"?"is-done":""} ${n&&n.id===it.id?"is-next":""}" ${st==="locked"?"disabled":""} data-act="open" data-id="${it.id}">${itIcon(it,st==="done"||st==="attended")}<span style="min-width:0"><b>${esc(it.title)}</b><small>${esc(sub)}</small></span><span class="chip ${c}">${st==="locked"?"\ud83d\udd12 ":""}${l}</span></button>`}).join("")}${tkRow}</div></section>`;
-}
 const MTAG={task:["TASK","tg-task"],reflection:["REFLECT","tg-refl"],pre_test:["PRE","tg-pre"],post_test:["POST","tg-post"],check:["QUIZ","tg-quiz"],live:["LIVE","tg-live"],discussion:["MEET","tg-live"],sim:["SIM","tg-live"]};
 const shownSess=()=>UI.open&&BY[UI.open]?BY[UI.open].s:UI.session;
 const mapOpen=(S,n)=>(UI.jopen||{})[S.n]??(!!UI.jall||S.n===(shownSess()??(n?n.s:null)));
@@ -119,25 +97,4 @@ function journeyCard(u,only){
    return `<section class="card cmap" aria-label="Course map"><div class="row" style="gap:8px"><span class="eyebrow">Course map \u00b7 ${ss.length} sessions</span><small class="num muted sp">${lock?"\u{1F512}":pct+"%"}</small></div>
     <div class="mcards">${cards}</div>
     <label class="mall"><input type="checkbox" data-act="jall" ${UI.jall?"checked":""}> Open all sessions</label></section>`}).join("")}
-function scoreTiles(u){
-  if(isST(u)&&(UI.role==="teacher"?UI.course==="stm":onbDone(u))){const ci=cItems("stm"),ck=ci.filter(i=>i.type==="check"),md=ci.filter(i=>i.type==="module"),bs=ck.map(i=>best(u,i.id)).filter(x=>x!=null),avg=bs.length?Math.round(bs.reduce((a,b)=>a+b,0)/bs.length):null,n=nextItem(u);
-   return `<section class="card"><div class="row"><h2>My scores</h2><button class="link sp" data-act="tab" data-v="scores">Details</button></div><div class="tiles">
-   <div class="tile"><div class="eyebrow">Modules done</div><b class="num">${md.filter(i=>isDone(u,i)).length} / ${md.length}</b></div>
-   <div class="tile"><div class="eyebrow">Checks passed</div><b class="num">${ck.filter(i=>isDone(u,i)).length} / ${ck.length}</b></div>
-   <div class="tile"><div class="eyebrow">Average best score</div><b class="num">${avg==null?"Pending":avg+"%"}</b></div>
-   <div class="tile"><div class="eyebrow">Current</div><b style="font-size:14px">${n?sLab(n.s):"Complete"}</b></div></div></section>`}
-  const m0=best(u,"ONB-1.3");
-  const mine=ITEMS.filter(i=>myCourses(u).includes(cOf(i)));
-  const posts=mine.filter(i=>i.type==="post_test"), passed=posts.filter(i=>isDone(u,i)).length;
-  const pres=mine.filter(i=>i.type==="pre_test"), pre=pres.filter(i=>ATT(u,i.id).length);
-  const tnames=a=>a.map(i=>esc(short(i).replace(/ (Pre|Post)-Test$/i,""))).join(", ");
-  const ps=psrDone(u)?(TR(u,"PSR-5.2")?.o==="support"?"Cleared with support":"Cleared"):doneCount(u,"psr")?"In progress":psrOpen(u)?"Not started":"Locked";
-  return `<section class="card"><div class="row"><h2>My scores</h2><button class="link sp" data-act="tab" data-v="scores">Details</button></div><div class="tiles">
-   <div class="tile"><div class="eyebrow">Module 0 Readiness Check</div><b class="num" ${m0==null?'style="font-size:14px"':""}>${m0==null?"Not taken yet":"Best "+m0+"%"}</b><small class="tnote">The quiz after NH 0.1 and NH 0.2. Pass mark 80%.</small></div>
-   <div class="tile"><div class="eyebrow">Post-tests passed</div><b class="num">${passed} of ${posts.length}</b><small class="tnote">${tnames(posts)}</small></div>
-   <div class="tile"><div class="eyebrow">Pre-tests taken</div><b class="num">${pre.length} of ${pres.length}</b><small class="tnote">No pass mark: they show what you know before each module.</small></div>
-   <div class="tile"><div class="eyebrow">Trainer's readiness decision</div><b style="font-size:14px">${esc(DB.readiness[u]?.decision||"Not decided yet")}</b><small class="tnote">Your trainer decides after you finish Academic Onboarding.</small></div>
-   <div class="tile" style="grid-column:1/-1"><div class="eyebrow">Presale clearance</div><b style="font-size:14px">${esc(ps)}</b></div></div></section>`;
-}
-
 /* end of AppParticipant */

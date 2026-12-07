@@ -4,35 +4,47 @@
    Home: "Continue where you left off", "This week" (live sessions, task and checklist due dates), My courses, and a side
    column with progress, the checklist and questions. Inside a module the menu steps aside so the lesson has the room.
    Only the layout changes: every rule, state and save is the existing one. */
-const LH_IC={home:"M4 11l8-7 8 7v9H4zM10 20v-6h4v6",book:MG_IC.book,clip:MG_IC.clip,task:MG_IC.task,q:MG_IC.q,gear:"M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z",lock:"M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3",meet:"M4 7h11v10H4zM15 10l5-3v10l-5-3",play:MG_IC.play};
+const LH_IC={user:"M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c.8-4 4-6 8-6s7.2 2 8 6",home:"M4 11l8-7 8 7v9H4zM10 20v-6h4v6",book:MG_IC.book,clip:MG_IC.clip,task:MG_IC.task,q:MG_IC.q,gear:"M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z",lock:"M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3",meet:"M4 7h11v10H4zM15 10l5-3v10l-5-3",play:MG_IC.play};
 const lic=(n,s=18)=>`<svg class="mgic" width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><path d="${LH_IC[n]||""}"/></svg>`;
 function learnerHub(){
+  /* 7 Dec: one home for every screen. Left menu = Home, each course, New Hire Checklist, Profile. No top tabs, no course tabs. */
   const u=UI.uid;
-  if(UI.open&&UI.course)return teacherView();   /* the lesson gets the whole width */
-  const cs=myCourses(u), s=UI.acct?"settings":UI.lsec?UI.lsec:UI.course?"c:"+UI.course:"home", ck=chkAud(u)?chkSum(u):null;
-  const menu=[{v:"home",l:"Home",ic:"home"},{h:"My courses"},...cs.map(c=>({v:"c:"+c,l:COURSE[c],ic:cOpen(u,c)?"book":"lock",dis:!cOpen(u,c)})),{h:"My work"},
-    ...(ck?[{v:"chk",l:"New Hire Checklist",ic:"clip",n:ck.ret||"",bad:ck.overdue}]:[]),...(cs.includes("onb")?[{v:"tasks",l:"Onboarding tasks",ic:"task",n:TASKS.length-TASKS.filter(t=>taskSub(u,t.id)).length||""}]:[]),
-    {v:"questions",l:"My questions",ic:"q"},{v:"settings",l:"Settings",ic:"gear"}];
-  const nav=`<nav class="mgnav lhnav" aria-label="Your STAR">${menu.map(m=>m.h?`<div class="mgh">${esc(m.h)}</div>`:`<button type="button" class="mgi" data-act="lnav" data-v="${m.v}" ${m.dis?"disabled":""} aria-current="${s===m.v?"page":"false"}">${lic(m.ic)}<span>${esc(m.l)}</span>${m.n?`<b class="mgn ${m.bad?"bad":""}">${m.n}</b>`:""}</button>`).join("")}</nav>`;
-  const body=s==="settings"?acctView():s==="chk"?chkView(u):s==="tasks"?tasksView(u):s==="questions"?questionsCard(u):s.startsWith("c:")?teacherView():learnerHome(u);
+  if(UI.course&&(UI.open||UI.task))return teacherView();   /* a step gets the whole width */
+  const cs=myCourses(u), ck=chkAud(u)?chkSum(u):null;
+  if(UI.lsec==="chk"&&!ck)UI.lsec=null;
+  const s=UI.lsec||(UI.course?"c:"+UI.course:"home");
+  const menu=[{v:"home",l:"Home",ic:"home"},{h:"My courses"},...cs.map(c=>({v:"c:"+c,l:COURSE[c],ic:cOpen(u,c)?"book":"lock",dis:!cOpen(u,c)})),{h:""},
+    ...(ck?[{v:"chk",l:"New Hire Checklist",ic:"clip",n:ck.overdue?"!":ck.ret||"",bad:ck.overdue}]:[]),{v:"profile",l:"Profile",ic:"user"}];
+  const nav=`<nav class="mgnav lhnav" aria-label="Your STAR">${menu.map(m=>m.h!=null?(m.h?`<div class="mgh">${esc(m.h)}</div>`:`<div class="mgsep"></div>`):`<button type="button" class="mgi" data-act="lnav" data-v="${m.v}" ${m.dis?"disabled":""} aria-current="${s===m.v?"page":"false"}">${lic(m.ic)}<span>${esc(m.l)}</span>${m.n?`<b class="mgn ${m.bad?"bad":""}">${m.n}</b>`:""}</button>`).join("")}</nav>`;
+  const body=s==="profile"?profileView(u):s==="chk"?chkView(u):s.startsWith("c:")?teacherView():learnerHome(u);
   const sel=`<div class="mgselect"><label class="eyebrow" for="lhsel">Go to</label><select class="inp" id="lhsel" data-mgc="lnav">${menu.filter(m=>m.v&&!m.dis).map(m=>`<option value="${m.v}" ${m.v===s?"selected":""}>${esc(m.l)}</option>`).join("")}</select></div>`;
   return sel+`<div class="mg lh">${nav}<div class="mgpanel">${body}</div></div>`;
 }
+/* Profile: your results, reflections, questions and account, in one place */
+function profileView(u){
+  const user=UBY[u], P0=[["scores","Results"],["reflections","Reflections"],["questions","Questions"],["account","Account"]];
+  if(!P0.some(p=>p[0]===UI.ptab))UI.ptab="scores";
+  const body=UI.ptab==="reflections"?reflectionsCard(u,false):UI.ptab==="questions"?questionsCard(u):UI.ptab==="account"?acctView():scoresCard(u,false);
+  return `<div class="mgtitle"><div><h1>${esc(user.name)}</h1><p class="muted">${esc(user.path)} \u00b7 ${esc(user.center)}</p></div></div>
+   <div class="tabs" role="tablist">${P0.map(([k,l])=>`<button role="tab" aria-selected="${UI.ptab===k}" data-act="ptab" data-v="${k}">${l}</button>`).join("")}</div><div class="stack">${body}</div>`;
+}
 /* the next thing to do: the first open course with a next item */
 function lhNext(u){for(const c of myCourses(u)){if(!cOpen(u,c))continue;const n=nextItem(u,c);if(n)return {c,n}}return null}
-/* this week: live sessions to join, task and checklist due dates (next 7 days, and anything overdue) */
+/* To do: live sessions to join, each onboarding task, the checklist; the next 14 days and anything overdue. Each row opens the thing's one home. */
 function lhWeek(u){
-  const now=Date.now(), end=now+7*DAY, out=[];
+  const now=Date.now(), end=now+14*DAY, out=[];
   for(const c of myCourses(u)){if(!cOpen(u,c))continue;
     for(const it of lmsItems(c)){if(it.rule!=="self_confirmed"||isDone(u,it)||blockers(u,it).length&&!timeLock(u,it))continue;const t=Math.max(openAt(u,it),0);if(t>end)continue;
-      out.push({t:t||now,kind:"live",title:it.title,sub:COURSE[c]+(timeLock(u,it)?" · opens "+dayTxt(t):" · open now"),meet:it.meet,id:it.id,c})}}
-  if(myCourses(u).includes("onb")&&cOpen(u,"onb")){const left=TASKS.filter(t=>!taskSub(u,t.id));const d=taskDue(u);if(left.length&&d<end)out.push({t:d,kind:"due",title:left.length+" onboarding task"+(left.length>1?"s":"")+" to submit",sub:"Due 23:59",late:now>d,go:"tasks"})}
-  const k=chkAud(u)?chkSum(u):null;if(k&&!k.complete&&k.due&&k.due<end)out.push({t:k.due,kind:"due",title:"New Hire Checklist: "+k.left+" left",sub:k.overdue?"Overdue":"Due",late:k.overdue,go:"chk"});
-  return out.sort((a,b)=>a.t-b.t).slice(0,6);
+      out.push({t:t||now,kind:"live",title:it.title,sub:COURSE[c]+(timeLock(u,it)?" \u00b7 opens "+dayTxt(t):" \u00b7 open now"),meet:it.meet,id:it.id,c})}}
+  if(myCourses(u).includes("onb")&&cOpen(u,"onb")){const d=taskDue(u);
+    for(const t of TASKS){if(taskSub(u,t.id))continue;const op=taskOpen(u,t);if(!op)continue;
+      out.push({t:d,kind:"due",title:"Task: "+t.title,sub:op?(now>d?"Overdue":"Due "+fmtDay(d)):"Opens after "+short(BY[t.after]),late:op&&now>d,task:op?t.id:null})}}
+  const k=chkAud(u)?chkSum(u):null;if(k&&!k.complete&&k.due&&k.due<end)out.push({t:k.due,kind:"due",title:"New Hire Checklist: "+k.left+" left",sub:k.overdue?"Overdue":"Due "+fmtDay(k.due),late:k.overdue,chk:1});
+  return out.sort((a,b)=>(b.late?1:0)-(a.late?1:0)||a.t-b.t).slice(0,8);
 }
 function lhWeekHtml(wk){
   return wk.length?`<ul class="lhweek">${wk.map(e=>{const d=new Date(e.t);return `<li><span class="lhdate ${e.late?"late":""}"><b class="num">${d.getDate()}</b><small>${d.toLocaleDateString("en-GB",{weekday:"short"})}</small></span><span class="lhwt"><b>${esc(e.title)}</b><small class="${e.late?"t-bad":"muted"}">${esc(e.sub)}</small></span>
-    ${e.meet&&e.kind==="live"?`<a class="btn btn-g" href="${esc(e.meet)}" target="_blank" rel="noopener">${lic("meet",16)} Join</a>`:e.go?`<button class="link" data-act="lnav" data-v="${e.go}">Open</button>`:`<button class="link" data-act="lgo" data-c="${e.c}" data-id="${e.id}">Open</button>`}</li>`}).join("")}</ul>`:`<p class="muted" style="margin:0">Nothing due this week.</p>`;
+    ${e.meet&&e.kind==="live"?`<a class="btn btn-g" href="${esc(e.meet)}" target="_blank" rel="noopener">${lic("meet",16)} Join</a>`:e.chk?`<button class="link" data-act="chkgo">Open</button>`:e.task?`<button class="link" data-act="opentask" data-id="${e.task}">Open</button>`:e.kind==="due"?"":`<button class="link" data-act="lgo" data-c="${e.c}" data-id="${e.id}">Open</button>`}</li>`}).join("")}</ul>`:`<p class="muted" style="margin:0">Nothing due in the next two weeks.</p>`;
 }
 function learnerHome(u){
   const user=UBY[u], nx=lhNext(u), wk=lhWeek(u), ck=chkAud(u)?chkSum(u):null, cs=myCourses(u);
@@ -48,20 +60,16 @@ function learnerHome(u){
   const card=c=>{const lock=!cOpen(u,c), pct=coursePct(u,c), n=nextItem(u,c), I=COURSE_INFO[c];
     return `<button class="lhcourse ${I.cls} ${lock?"locked":""}" data-act="lnav" data-v="c:${c}" ${lock?"disabled":""}><span class="lhband" aria-hidden="true"></span><span class="lhct"><small class="muted">${esc(I.tag)}</small><b>${esc(COURSE[c])}</b>
       <small class="muted">${lock?(c==="onb"?"Starts "+esc(dayTxt(user.batch)):"Opens after Academic Onboarding"):!n?"Completed":pct+"% done"}</small></span>${lock?lic("lock"):`<span class="lhring" style="--p:${pct}"><span class="num">${pct}%</span></span>`}</button>`};
-  const side=`<aside class="lhside"><div class="mgtile"><span class="muted">Your progress</span><b class="num">${done} / ${items.length}</b><small class="muted">items done</small></div>
-    ${ck?`<button class="mgtile lhbtn" data-act="lnav" data-v="chk"><span class="muted">New Hire Checklist</span><b class="num">${ck.done} / ${ck.req}</b><small class="${ck.overdue?"t-bad":ck.ret?"t-wait":"muted"}">${ck.complete?"Complete":ck.overdue?"Overdue":ck.ret?ck.ret+" returned to you":ck.due?"Due "+esc(fmtDay(ck.due)):""}</small></button>`:""}
-    <button class="mgtile lhbtn" data-act="lnav" data-v="questions"><span class="muted">My questions</span><b class="num">${qs.length}</b><small class="muted">${qs.length?qd+" talked through with your trainer":"Ask from any slide"}</small></button></aside>`;
-  return `<div class="mgtitle"><div><h1>Welcome back, ${esc(user.name.split(" ")[0])}</h1><p class="muted">${esc(user.center)} · ${esc(user.path)}</p></div></div>
-   <div class="lhgrid"><div class="stack" style="gap:16px">${slsaCard(u)}${cont}${mgCard("This week","",week)}<section class="stack" style="gap:10px"><h2 class="lhh2">My courses</h2><div class="lhcourses">${cs.map(card).join("")}</div></section></div>${side}</div>`;
+  return `<div class="mgtitle"><div><h1>Welcome back, ${esc(user.name.split(" ")[0])}</h1><p class="muted">${esc(user.center)} \u00b7 ${esc(user.path)}</p></div></div>
+   <div class="stack lhone">${slsaCard(u)}${cont}${mgCard("To do","",week)}<section class="stack" style="gap:10px"><h2 class="lhh2">My courses</h2><div class="lhcourses">${cs.map(card).join("")}</div></section></div>`;
 }
 Object.assign(ACT,{
-  lnav:d=>{const v=d.v;stopAudio();UI.open=null;UI.quiz=null;UI.result=null;UI.acct=v==="settings";UI.lsec=/^(chk|tasks|questions)$/.test(v)?v:null;
+  lnav:d=>{const v=d.v;stopAudio();UI.open=null;UI.task=null;UI.quiz=null;UI.result=null;UI.lsec=/^(chk|profile)$/.test(v)?v:null;
     if(v.startsWith("c:")){const c=v.slice(2);if(!cOpen(UI.uid,c))return;UI.course=c;UI.tab="journey";UI.session=null}else UI.course=null;render();scrollTo(0,0)},
-  lgo:d=>{UI.lsec=null;UI.acct=false;UI.course=d.c;UI.tab="journey";UI.session=null;ACT.open({id:d.id})}
+  ptab:d=>{UI.ptab=d.v;render()},
+  lgo:d=>{UI.lsec=null;UI.course=d.c;UI.tab="journey";UI.session=null;ACT.open({id:d.id})}
 });
 MGC.lnav=el=>ACT.lnav({v:el.value});
-/* the existing buttons (course crumbs, Home, Settings) also leave the My work pages */
-for(const k of ["home","course","settings"]){const f=ACT[k];ACT[k]=(d,e)=>{UI.lsec=null;return f(d,e)}}
 
 /* ---------- Participant redesign, stage 2 (7 Dec 2026): the lesson layout ----------
    Outline (left, can be hidden) | the item | "Ask a question" (right, modules only, can be closed). On a phone the outline and
@@ -78,10 +86,10 @@ function askPanel(u,it){
    <div class="lsqs"><div class="eyebrow">Earlier questions${mine.length?" ("+mine.length+")":""}</div>${mine.length?qList(mine,false):`<p class="muted" style="margin:6px 0 0;font-size:12.5px">None yet. Anything you ask here goes to your trainer.</p>`}</div></aside>`;
 }
 function lessonLayout(u,cur,it,main){
-  const locked=timeLock(u,it), isMod=it.type==="module"&&!locked&&u!=="PV", o=lsOutOn(), a=isMod&&lsAskOn();
-  const bar=`<div class="lsbar"><nav class="crumb" aria-label="Breadcrumb"><button class="link" data-act="back">${esc(COURSE[cur])}</button><span class="muted">/</span><span>${esc(sFull(it.s))}</span><span class="muted">/</span><b>${esc(short(it))}</b></nav>
+  const isMod=!!it.id&&it.type==="module"&&!timeLock(u,it)&&u!=="PV", o=lsOutOn(), a=isMod&&lsAskOn();
+  const bar=`<div class="lsbar"><nav class="crumb" aria-label="Breadcrumb"><button class="link" data-act="back">${esc(COURSE[cur])}</button><span class="muted">/</span>${it.s!=null?`<span>${esc(sFull(it.s))}</span><span class="muted">/</span>`:""}<b>${esc(it.crumb||short(it))}</b></nav>
     <span class="sp row" style="gap:8px"><button class="btn btn-g" data-act="lsout" aria-pressed="${o}">Outline</button>${isMod?`<button class="btn btn-g" data-act="lsask" aria-pressed="${a}">Ask a question</button>`:""}</span></div>`;
-  const out=o?`<aside class="lsout" aria-label="Course outline"><div class="row lsxh"><b>Course outline</b><button class="link sp" data-act="lsclose">Close</button></div>${journeyCard(u,cur)}</aside>`:"";
+  const out=o?`<aside class="lsout" aria-label="Course outline"><div class="row lsxh"><b>Course outline</b><button class="link sp" data-act="lsclose">Close</button></div>${cur==="psr"&&CPMODE?journeyCard(u,cur):cpOutline(u,cur,true)}</aside>`:"";
   return bar+`<div class="lsn ${o?"o":""} ${a?"a":""}">${out}<div class="stack lsmain" style="min-width:0">${main}</div>${a?askPanel(u,it):""}</div>${(o||a)?`<div class="lscrim" data-act="lsclose"></div>`:""}`;
 }
 Object.assign(ACT,{
@@ -89,5 +97,4 @@ Object.assign(ACT,{
   lsask:()=>{UI.lsAsk=!lsAskOn();if(UI.lsAsk&&!lsWide())UI.lsOut=false;render();try{paintPlayer()}catch(e){}},
   lsclose:()=>{if(!lsWide()){UI.lsOut=false;UI.lsAsk=false}render();try{paintPlayer()}catch(e){}}
 });
-{const f=ACT.open;ACT.open=(d,e)=>{if(!lsWide()){UI.lsOut=false;UI.lsAsk=false}return f(d,e)}}
 /* end of AppLearnerHome */

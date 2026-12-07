@@ -327,11 +327,6 @@ const TR=(u,id)=>(DB.trainer[u]??={})[id];
 function log(u,ev,id,t){const x={t:t??Date.now(),ev,id};(DB.log[u]??=[]).push(x);if(u===UI.uid&&UI.role==="teacher"&&!SERVER_EV.test(ev))SRV.queueLog(x)}
 
 const msTxt=ms=>{const s=Math.max(0,Math.round(ms/1000));return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0")};
-function addAttempt(u,id,correct,total,t,wrong){
-  const a=ATT(u,id), it=BY[id], pct=Math.round(correct/total*100);
-  const rec={no:a.length+1,score:correct,max:total,pct,passed:it.pass?pct>=it.pass:null,at:t,wrong:wrong||[]};
-  rec.dur=t<NOW-36e5?Math.round((3+((total*7+correct*3)%9))*60e3):null; a.push(rec); return rec;
-}
 let QSEQ=10;
 const qWhere=q=>{const it=BY[q.item];return `${it.code} ${short(it)} \u00b7 slide ${q.slide}`};
 function qList(list,trainer){return `<div class="stack" style="gap:8px">${list.slice().sort((a,b)=>a.item.localeCompare(b.item)||a.slide-b.slide).map(q=>`<div class="qrow"><div style="min-width:0"><div class="muted" style="font-size:12px">${trainer&&q.u?`<b style="color:var(--fg)">${esc(UBY[q.u].name)}</b> \u00b7 `:""}${esc(qWhere(q))} \u00b7 ${fmt(q.at)}</div><div>${esc(q.text)}</div></div>${q.status==="discussed"?`<span class="chip c-done">Discussed</span>`:trainer?`<button class="btn btn-g" data-act="qdone" data-u="${q.u}" data-v="${q.id}" style="padding:6px 12px">Mark discussed</button>`:`<span class="chip">Open</span>`}</div>`).join("")}</div>`}

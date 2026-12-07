@@ -24,18 +24,18 @@ function tkBlock(b){
 /* item views */
 function itemHead(u,it){
   const st=state(u,it),[c,l]=CHIP[st];
-  return `<button class="backpill" data-act="back"><span aria-hidden="true">\u2190</span> Back to ${esc(COURSE[cOf(it)]||"my course")}</button>
-  <div class="row" style="margin-top:8px"><div style="min-width:0"><div class="eyebrow">${esc(sFull(it.s))} \u00b7 ${KN(it)} \u00b7 ${durTxt(it)}</div><h2 style="margin-top:4px">${esc(it.title)}</h2></div>${st==="join"?"":`<span class="chip ${c} sp">${l}</span>`}</div>
+  return `<div class="row"><div style="min-width:0"><div class="eyebrow">${esc(sFull(it.s))} \u00b7 ${KN(it)} \u00b7 ${durTxt(it)}</div><h2 style="margin-top:4px">${esc(it.title)}</h2></div>${st==="join"?"":`<span class="chip ${c} sp">${l}</span>`}</div>
   <p class="muted" style="margin:6px 0 0;max-width:62ch">${esc(it.desc)}</p>`;
 }
 function nextBtn(u,it){return ""}
-/* Floating "Up next" bar: shown on an item page once that item is done and something else is next. */
+/* "Up next": a line under a finished step, pointing at the next one in the same course. */
 function upNext(u,it){
   if(UI.role!=="teacher"||UI.quiz)return "";
   const nx=nextItem(u,cOf(it));if(!nx||nx.id===it.id)return "";   /* up next stays in the same course (11 Nov) */
   const lock=timeLock(u,nx),blk=blockers(u,nx).length;
   const go=lock?`<span class="upwhen">Opens ${esc(dayTxt(openAt(u,nx)))}</span>`:blk?"":`<button class="btn btn-y" data-act="open" data-id="${nx.id}">Continue <span aria-hidden="true">\u2192</span></button>`;
-  return `<div class="uppad" aria-hidden="true"></div><nav class="upnext" aria-label="Up next"><div class="uptxt"><small>Up next \u00b7 ${esc(sLab(nx.s))}</small><b>${esc(short(nx))}</b></div>${go}</nav>`;
+  if(!isDone(u,it))return "";
+  return `<nav class="upline" aria-label="Up next"><div class="uptxt"><small class="muted">Up next \u00b7 ${esc(sLab(nx.s))}</small><b>${esc(short(nx))}</b></div>${go}</nav>`;
 }
 /* Activity icons: Google Meet / trainer discussion = video camera, slides + audio = monitor with play, quiz = question mark. */
 const SVG={
@@ -123,13 +123,6 @@ function gmailErr(v){
 const ccqRaw=(it,i)=>(CCQ[it.id]||{})[(partsOf(it)[i]||{}).n];
 /* Teaching Assistants see the TA version of a check when one exists; everyone else sees the teacher version. */
 const ccqFor=(it,i)=>{const q=ccqRaw(it,i);return q&&q.ta&&UI.role==="teacher"&&UBY[UI.uid]?.type==="ta"?{...q,...q.ta,ta:null,isTA:true}:q};
-function askBox(u,it,part,last){
-  const mine=(DB.questions[u]||[]).filter(q=>q.item===it.id), here=mine.filter(q=>q.slide===part.n);
-  const where=cOf(it)==="psr"?"your presale simulation":cOf(it)==="stm"?"your next check-in with your Teacher Leader or L&D":"the next Readiness Discussion";
-  const form=`<div class="stack" style="gap:8px"><textarea id="askq" rows="2" placeholder="${last?"Anything you\u2019d like to clarify from this module?":"What would you like to clarify about this slide?"}">${esc(UI.askDraft||"")}</textarea><div class="row"><button class="btn btn-n" data-act="ask" style="padding:8px 14px">Send question</button><span class="muted" style="font-size:12.5px">Optional. Your trainer will go over questions in ${where}.</span></div></div>`;
-  if(last) return `<div class="ccq stack" style="gap:10px"><div class="eyebrow">Before you finish \u00b7 your questions</div>${mine.length?`<p class="muted" style="margin:0;font-size:13px">You asked ${mine.length} question${mine.length>1?"s":""} in this module. They'll be discussed in ${where}.</p>${qList(mine,false)}`:`<p class="muted" style="margin:0;font-size:13px">Any questions about this module? Add them here and your trainer will go over them in ${where}.</p>`}${form}</div>`;
-  return `<details class="askq" ${UI.askOpen?"open":""}><summary>Have a question about this slide?${here.length?` <span class="chip c-progress">${here.length} asked</span>`:""}</summary><div class="stack" style="gap:10px;margin-top:10px">${here.length?qList(here,false):""}${form}</div></details>`;
-}
 function questionsCard(u){
   const mine=DB.questions[u]||[];
   return `<section class="card stack"><h2>My questions</h2>${mine.length?`<p class="muted" style="margin:0">${isST(u)?"Your Teacher Leader or L&D goes over your Senior Teacher Mastery questions at your next check-in.":`Your trainer goes over onboarding questions in the Readiness Discussion at the end of Session 2 or Session 4, and presale questions in your presale simulation.`}</p>${qList(mine,false)}`:`<p class="muted" style="margin:0">You haven't asked any questions yet. On any module slide, open "Have a question about this slide?" to send one to your trainer.</p>`}</section>`;
@@ -205,10 +198,6 @@ function taskCard(u,t){
     :`<form class="stack" style="gap:8px" data-task="${t.id}" id="tf-${t.id}"><label class="eyebrow" for="tc-${t.id}">Colleague you discussed with</label><input class="inp" id="tc-${t.id}" placeholder="Name" value="${esc(sub?.colleague||"")}"><label class="eyebrow" for="tn-${t.id}">Key decisions or notes (optional)</label><textarea id="tn-${t.id}" rows="3" placeholder="e.g. Scenario 3: separate the student calmly, report to TL/SA, don't promise secrecy">${esc(sub?.note||"")}</textarea><label class="opt"><input type="checkbox" id="tk-${t.id}" ${sub?"checked":""}><span>We completed the \u201cWhat Would You Do?\u201d group discussion and I can justify my decisions.</span></label><div class="row"><button class="btn btn-n" type="submit">${sub?"Update submission":"Submit task"}</button>${edit?`<button class="link" type="button" data-act="taskcancel">Cancel</button>`:""}</div></form>`;
   const done=sub&&!edit?`<div class="note"><b>Submitted</b> \u00b7 ${fmt(sub.at)}${sub.link?` \u00b7 <a href="${esc(sub.link)}" target="_blank" rel="noopener">Open your document \u2197</a>`:""}${sub.colleague?` \u00b7 with ${esc(sub.colleague)}`:""}${sub.note?`<div style="margin-top:4px">${esc(sub.note)}</div>`:""}${sub.fb?`<div class="note" style="margin-top:8px;background:var(--surface)"><b>Feedback from ${esc(sub.fbBy||"your trainer")}${sub.fbAt?" \u00b7 "+fmt(sub.fbAt):""}</b><div>${esc(sub.fb)}</div></div>`:""}${sub.status==="Approved"?`<div class="muted" style="margin-top:6px;font-size:12.5px">Approved by your trainer. Nothing more to do.</div>`:`<div style="margin-top:6px"><button class="link" data-act="taskedit" data-id="${t.id}">${sub.status==="Needs revision"?"Update your submission":"Edit submission"}</button></div>`}</div>`:"";
   return `<section class="card stack" id="task-${t.id}">${head}${body}${done}${form}</section>`;
-}
-function tasksView(u){
-  const n=TASKS.filter(t=>taskSub(u,t.id)).length;
-  return `<section class="card stack"><h2>Onboarding tasks</h2><p class="muted" style="margin:0;font-size:13px">Each task opens when you finish its module and counts ${TASK_W}% of that session's progress.</p><p class="muted" style="margin:0">${n} of ${TASKS.length} submitted \u00b7 due ${fmtDay(taskDue(u))}. Each task appears at the end of its module, and you can submit or update it here any time.</p></section>`+TASKS.map(t=>taskOpen(u,t)?taskCard(u,t):`<section class="card stack" id="task-${t.id}" style="opacity:.7"><div class="row"><div><div class="eyebrow">Onboarding task ${t.n} of ${TASKS.length}</div><h2 style="margin-top:4px">${esc(t.title)}</h2></div><span class="chip sp">\ud83d\udd12 Locked</span></div><p class="muted" style="margin:0">Opens when you finish ${esc(short(BY[t.after]))}.</p></section>`).join("");
 }
 function moduleView(u,it){
   const pv=u==="PV";
