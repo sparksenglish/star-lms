@@ -779,4 +779,57 @@ div.chksec{margin-top:10px}
   .mgtree{max-height:none}.mgslide{grid-template-columns:1fr}.mgsplit.open{grid-template-columns:1fr}.mgdrawer{position:static}
   .mgkey{grid-template-columns:1fr;gap:8px}.mgbar{position:static}
 }
+
+/* ===== Glass look: one set of tokens for every card, tile, panel and menu (frosted glass on a soft green gradient) ===== */
+:root{
+  --glass:rgba(255,255,255,.58); --glass-hi:rgba(255,255,255,.78); --glass-line:rgba(255,255,255,.75); --glass-edge:rgba(20,80,50,.10);
+  --glass-shadow:0 8px 30px rgba(20,80,50,.10),inset 0 1px 0 rgba(255,255,255,.8); --blur:blur(18px) saturate(160%);
+  --mesh:radial-gradient(900px 600px at 8% -5%,rgba(52,168,105,.30),transparent 60%),radial-gradient(800px 560px at 100% 0%,rgba(245,197,24,.20),transparent 55%),radial-gradient(900px 700px at 70% 105%,rgba(40,111,77,.26),transparent 60%),linear-gradient(160deg,#E9F5EE 0%,#DDEFE4 45%,#EEF6EA 100%);
+  --hero:linear-gradient(135deg,#1D5A3C 0%,#2C8556 60%,#3FA36B 100%);
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --glass:rgba(22,48,34,.55); --glass-hi:rgba(28,60,43,.78); --glass-line:rgba(255,255,255,.10); --glass-edge:rgba(0,0,0,.35);
+  --glass-shadow:0 8px 30px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.08);
+  --mesh:radial-gradient(900px 600px at 8% -5%,rgba(52,168,105,.28),transparent 60%),radial-gradient(800px 560px at 100% 0%,rgba(245,197,24,.10),transparent 55%),radial-gradient(900px 700px at 70% 105%,rgba(30,90,62,.45),transparent 60%),linear-gradient(160deg,#0A1710 0%,#0E2218 50%,#0B1811 100%);
+  --hero:linear-gradient(135deg,#16452F 0%,#1F6B47 70%,#2A8556 100%)}}
+:root[data-theme="dark"]{
+  --glass:rgba(22,48,34,.55); --glass-hi:rgba(28,60,43,.78); --glass-line:rgba(255,255,255,.10); --glass-edge:rgba(0,0,0,.35);
+  --glass-shadow:0 8px 30px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.08);
+  --mesh:radial-gradient(900px 600px at 8% -5%,rgba(52,168,105,.28),transparent 60%),radial-gradient(800px 560px at 100% 0%,rgba(245,197,24,.10),transparent 55%),radial-gradient(900px 700px at 70% 105%,rgba(30,90,62,.45),transparent 60%),linear-gradient(160deg,#0A1710 0%,#0E2218 50%,#0B1811 100%);
+  --hero:linear-gradient(135deg,#16452F 0%,#1F6B47 70%,#2A8556 100%)}
+body{margin:0;background:var(--mesh) fixed;background-color:var(--bg);min-height:100vh}
+/* big surfaces: frosted */
+.top,.card,.ccard,.kpi,.mcard,.chktbl,.mgcard,.mgtile,.mgnav,.mgtree,.mgbar,.lhcont,.lhcourse,.cph,.cps,.lsout,.lsask,.mgslide,.pgbox,.pgacc,.chkf,.rform,.item,.pt{
+  background:var(--glass);border:1px solid var(--glass-line);box-shadow:var(--glass-shadow);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
+.top{border-radius:0;border-width:0 0 1px;border-color:var(--glass-line);background:var(--glass-hi)}
+.card,.ccard,.mcard,.mgcard,.cph,.cps,.lsout,.lsask,.lhcourse,.lhcont{border-radius:20px}
+/* floating layers: more solid so text stays readable over content */
+.spanel,.mgmenu,.mgdrawer,.mgq,.sbox,.sbtn{background:var(--glass-hi);border:1px solid var(--glass-line);box-shadow:0 14px 40px rgba(20,80,50,.18);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
+/* small pieces: light glass, no extra blur (keeps it fast) */
+.cpi,.upline,.mgchip,.mgpills,.schip,.filters button,.tnbtn,.backpill,.btn-g,.mgbar .btn-g,.mgb .btn-g,.mnum,.lhring span,.pgsearch,.pgq,.pgempty,.pgkey,.rqa>div{background:rgba(255,255,255,.45);border-color:var(--glass-line)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .cpi,:root:not([data-theme="light"]) .upline,:root:not([data-theme="light"]) .mgchip,:root:not([data-theme="light"]) .schip,:root:not([data-theme="light"]) .filters button,:root:not([data-theme="light"]) .tnbtn,:root:not([data-theme="light"]) .backpill,:root:not([data-theme="light"]) .btn-g{background:rgba(255,255,255,.06)}}
+:root[data-theme="dark"] .cpi,:root[data-theme="dark"] .upline,:root[data-theme="dark"] .mgchip,:root[data-theme="dark"] .schip,:root[data-theme="dark"] .filters button,:root[data-theme="dark"] .tnbtn,:root[data-theme="dark"] .backpill,:root[data-theme="dark"] .btn-g{background:rgba(255,255,255,.06)}
+.cpi{box-shadow:none}
+.cpi.is-cur,.cpi.is-next{background:var(--glass-hi);border-color:rgba(245,197,24,.7)}
+.cpi:hover:not(:disabled){background:var(--glass-hi);transform:translateY(-1px);transition:transform .15s,background .15s}
+/* green hero blocks: gradient with a soft light edge */
+.next,.player{background:var(--hero);border:1px solid rgba(255,255,255,.22);box-shadow:0 12px 34px rgba(29,90,60,.28),inset 0 1px 0 rgba(255,255,255,.28)}
+.btn-n,.tabs button[aria-selected="true"],.filters button[aria-pressed="true"],.seg button[aria-pressed="true"],.mgpill[aria-selected="true"],.tnl[aria-current="page"],.mgchip.big[aria-pressed="true"],.wk li.on,.pgb-R{background:var(--hero)}
+.btn-y{background:linear-gradient(135deg,#F7CF3F,#F5C518 60%,#EDB80E);box-shadow:0 4px 14px rgba(245,197,24,.35)}
+.bar i{background:linear-gradient(90deg,#F5C518,#FFE27A)}
+.lightbar i{background:linear-gradient(90deg,#1D5A3C,#3FA36B)}
+input,select,textarea{background:rgba(255,255,255,.7)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) input,:root:not([data-theme="light"]) select,:root:not([data-theme="light"]) textarea{background:rgba(255,255,255,.06)}}
+:root[data-theme="dark"] input,:root[data-theme="dark"] select,:root[data-theme="dark"] textarea{background:rgba(255,255,255,.06)}
+/* trainer/center screens use the same glass tokens (their own styles load later, so the selectors are prefixed) */
+body .tf-card,body .tf-tile,body .tf-panel,body .tf-list,body .tp-tbl,body .tp-hcard,body .tp-tile,body .tp-list,body .bk-day{background:var(--glass);border:1px solid var(--glass-line);box-shadow:var(--glass-shadow);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
+body .tf-card,body .tp-hcard,body .bk-day{border-radius:20px}
+body .tf-row,body .tf-pick,body .tf-prev,body .bk-slot,body .bk-cell,body .cp-d,body .hi-p,body .dm-res{background:rgba(255,255,255,.45);border-color:var(--glass-line)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) body .tf-row,:root:not([data-theme="light"]) body .tf-pick,:root:not([data-theme="light"]) body .tf-prev,:root:not([data-theme="light"]) body .bk-slot,:root:not([data-theme="light"]) body .bk-cell,:root:not([data-theme="light"]) body .cp-d,:root:not([data-theme="light"]) body .hi-p,:root:not([data-theme="light"]) body .dm-res{background:rgba(255,255,255,.06)}}
+:root[data-theme="dark"] body .tf-row,:root[data-theme="dark"] body .tf-pick,:root[data-theme="dark"] body .tf-prev,:root[data-theme="dark"] body .bk-slot,:root[data-theme="dark"] body .bk-cell,:root[data-theme="dark"] body .cp-d,:root[data-theme="dark"] body .hi-p,:root[data-theme="dark"] body .dm-res{background:rgba(255,255,255,.06)}
+body .tf-row:hover,body .tf-pick:hover{background:var(--glass-hi)}
+@media (max-width:700px){:root{--blur:blur(10px) saturate(150%)}.card,.cph,.cps{border-radius:16px}}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){:root{--glass:rgba(255,255,255,.92);--glass-hi:#fff}}
+@media (prefers-reduced-transparency:reduce){:root{--glass:#fff;--glass-hi:#fff}}
+@media print{body{background:#fff!important}.card,.cph,.cps{backdrop-filter:none;box-shadow:none}}
 </style>
