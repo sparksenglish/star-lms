@@ -4,7 +4,7 @@ const cvLab=l=>l==="Waiting for you"?"Waiting for trainer":l;
 const cvWhere=(u,me)=>{const x=String(me.center||"").trim().toLowerCase(),p=String(u.center||"").trim().toLowerCase()===x,o=String(u.ojt||"").trim().toLowerCase()===x;return p&&o?"Placement and OJT":p?"Placement":o?"OJT":""};
 function centerView(){
   const me=meT(), mine=mineFor(me), cs=ALLC.filter(c=>enrolled(mine,c).length);
-  const head=`<section class="stack" style="gap:6px"><div class="eyebrow">Center view</div><h1 style="font-size:26px;font-weight:800">${esc(me.center||me.name)}</h1><p class="muted" style="margin:0">${mine.length} teacher${mine.length===1?"":"s"} placed at this center or doing OJT here. View only${mine.some(x=>chkAud(x.id)==="et")?", except approving New Hire Checklist items":""}.</p></section>`;
+  const head=`<section class="stack" style="gap:6px"><div class="eyebrow">Center view</div><h1>${esc(me.center||me.name)}</h1><p class="muted" style="margin:0">${mine.length} teacher${mine.length===1?"":"s"} placed at this center or doing OJT here. View only${mine.some(x=>chkAud(x.id)==="et")?", except approving New Hire Checklist items":""}.</p></section>`;
   if(!cs.length) return head+`<section class="card"><p class="muted" style="margin:0">No teachers from this center are in STAR LMS yet.</p></section>`;
   const c=cs.includes(UI.cvc)?UI.cvc:cs[0], list=enrolled(mine,c), bs=[...new Set(list.map(u=>u.batch))].sort((a,b)=>b-a);
   const b=bs.map(String).includes(String(UI.cvb))?String(UI.cvb):"all", rows0=list.filter(u=>b==="all"||String(u.batch)===b), s=cStats(rows0,c);
@@ -28,7 +28,7 @@ function centerView(){
 function centerDetail(u){
   const me=meT(), user=UBY[u], [sc,sl]=status(u), r=DB.readiness[u], g=DB.gmail[u];
   const prof=`<section class="card stack"><button class="backpill" data-act="unsel"><span aria-hidden="true">\u2190</span> Back</button>
-   <div class="row"><div><div class="eyebrow">${esc(user.path)} \u00b7 ${esc(cvWhere(user,me))}</div><h1 style="font-size:24px;font-weight:800;margin-top:4px">${esc(user.name)}</h1></div><span class="row sp" style="gap:8px"><span class="chip ${sc}">${esc(cvLab(sl))}</span>${slsaChip(u)}${chkChip(u)}</span></div>
+   <div class="row"><div><div class="eyebrow">${esc(user.path)} \u00b7 ${esc(cvWhere(user,me))}</div><h1 style="margin-top:4px">${esc(user.name)}</h1></div><span class="row sp" style="gap:8px"><span class="chip ${sc}">${esc(cvLab(sl))}</span>${slsaChip(u)}${chkChip(u)}</span></div>
    <div class="prof"><div><span class="eyebrow">Courses</span><b>${myCourses(u).map(c=>esc(COURSE[c])).join(" + ")}</b></div><div><span class="eyebrow">Batch</span><b class="num">${batchLab(user.batch)}</b><span class="muted" style="font-size:12px">Joined ${fmtDay(user.enroll)}</span></div>
     <div><span class="eyebrow">Placement</span><b>${esc(user.center||"\u2014")}</b></div><div><span class="eyebrow">OJT</span><b>${esc(user.ojt||"\u2014")}</b></div>
     <div><span class="eyebrow">Email</span><b class="num" style="word-break:break-all">${esc(user.email)}</b>${g&&g.email&&g.email!==user.email?`<span class="muted" style="font-size:12px">Sparks Gmail ${esc(g.email)}</span>`:""}</div>

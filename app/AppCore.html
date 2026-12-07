@@ -93,7 +93,7 @@ function srvDo(action,data,ok,fail){if(BUSY[action])return;BUSY[action]=true;
   return SRV.call(action,data).then(r=>{BUSY[action]=false;ok&&ok(r||{})},e=>{BUSY[action]=false;if(e&&e.error==="auth")return;if(fail)fail(e);else toast((e&&e.message)||"Couldn't save. Check your connection and try again.")})}
 function signOut(){const app=document.getElementById("app");app.innerHTML=`<section class="login card stack" aria-busy="true"><div class="bootspin" aria-hidden="true"></div><p class="muted" style="margin:0;text-align:center">Saving and signing out\u2026</p></section>`;document.getElementById("who").innerHTML="";const tn=document.getElementById("tnav");if(tn)tn.hidden=true;
   SRV.flush().finally(()=>callApi("logout",{}).catch(()=>{}).finally(()=>{store.set(null);window.TOKEN=null;signedOutCard("You're signed out.")}))}
-function signedOutCard(t){ENDED=true;stopAudio();document.getElementById("who").innerHTML="";document.getElementById("app").innerHTML=`<section class="login card stack"><img class="loginlogo" src="${LOGO}" alt="Sparks English" width="220" height="44"><h1 style="font-size:22px;font-weight:800">${esc(t)}</h1><a class="btn btn-y" href="${esc(APP_URL)}" target="_top" style="justify-self:stretch;justify-content:center">Sign in again</a></section>`}
+function signedOutCard(t){ENDED=true;stopAudio();document.getElementById("who").innerHTML="";document.getElementById("app").innerHTML=`<section class="login card stack"><img class="loginlogo" src="${LOGO}" alt="Sparks English" width="220" height="44"><h1>${esc(t)}</h1><a class="btn btn-y" href="${esc(APP_URL)}" target="_top" style="justify-self:stretch;justify-content:center">Sign in again</a></section>`}
 let ENDED=false;
 function sessionEnded(){if(ENDED)return;store.set(null);window.TOKEN=null;signedOutCard("Your session has ended. Please sign in again.")}
 addEventListener("pagehide",()=>{try{SRV.flush()}catch(e){}});
@@ -193,7 +193,7 @@ function loginView(){
   const demo=[...TRAINERS.map(t=>[t.email,"Trainer \u00b7 "+t.name]),...USERS.map(u=>[u.email,u.name+" \u00b7 "+(nextItem(u.id)?sLab(nextItem(u.id).s):"Complete")])];
   return `<section class="login card stack">
     <img class="loginlogo" src="logo.png" alt="Sparks English" width="220" height="44">
-    <div class="stack" style="gap:6px"><div class="eyebrow">Sparks Teacher Academic Readiness</div><h1 style="font-size:26px;font-weight:800">Sign in to STAR LMS</h1>
+    <div class="stack" style="gap:6px"><div class="eyebrow">Sparks Teacher Academic Readiness</div><h1>Sign in to STAR LMS</h1>
     <p class="muted" style="margin:0">Use the email your trainer registered for your batch. On your first sign-in, use the default password from your trainer, then set your own.</p></div>
     <form id="loginform" class="stack" style="gap:10px" novalidate>
       <label class="eyebrow" for="lemail">Email</label><input class="inp" id="lemail" type="email" autocomplete="username" inputmode="email" value="${esc(UI.loginDraft||"")}" placeholder="you@example.com">
@@ -207,7 +207,7 @@ function loginView(){
 }
 const meAcc=()=>!UI.auth?null:UI.auth.kind==="trainer"?TRAINERS.find(t=>t.id===UI.auth.id):UBY[UI.auth.id];
 function pwView(){const first=UI.pwMust, forced=first&&B.viaCode;
-  return `<section class="login card stack" id="pwcard"><div class="stack" style="gap:6px"><div class="eyebrow">${first?"Welcome to STAR LMS":"Your account"}</div><h1 style="font-size:24px;font-weight:800">${first?"Set your own password":"Change password"}</h1>
+  return `<section class="login card stack" id="pwcard"><div class="stack" style="gap:6px"><div class="eyebrow">${first?"Welcome to STAR LMS":"Your account"}</div><h1>${first?"Set your own password":"Change password"}</h1>
    <p class="muted" style="margin:0">${forced?`You signed in with an emailed code. Create a password now: you'll use it with your email the next time you sign in.`:first?`You signed in with the default password. Choose your own so only you can open your account.`:"Use at least 6 characters. You'll use it the next time you sign in."}</p></div>
    <form id="pwform" class="stack" style="gap:12px" novalidate>
     ${first?"":`<label class="stack" style="gap:6px"><span class="eyebrow">Current password</span><input class="inp" id="pw0" type="password" autocomplete="current-password"></label>`}

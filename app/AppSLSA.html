@@ -10,7 +10,7 @@ function slsaLeft(u){
   return its.concat(tk).concat(myCourses(u).includes("psr")&&!psrDone(u)?["Presale Readiness (opens after Academic Onboarding)"]:[])}
 function slsaPage(u){const left=aoP(u)?[]:slsaLeft(u);
   return `<section class="card stack slsa" style="gap:14px;max-width:720px;margin:24px auto"><div class="eyebrow">NH 04 Post-Test passed</div>
-  <h1 style="font-size:clamp(22px,4vw,28px);font-weight:800">Well done, ${esc(UBY[u].name.split(" ")[0])}! Your next step is the SLSA Teacher LMS</h1>
+  <h1>Well done, ${esc(UBY[u].name.split(" ")[0])}! Your next step is the SLSA Teacher LMS</h1>
   <p style="margin:0">As a <b>Public Speaking Teacher</b>, you continue your training in the <b>SLSA Teacher LMS</b>. Press the button to open it in a new tab.</p>
   <div class="row" style="gap:10px">${slsaBtn(u,"Go to SLSA Teacher LMS")}<button class="btn btn-n" data-act="slsalater">Back to STAR LMS</button></div>
   ${left.length?`<div class="note"><b>Still to finish in STAR LMS</b><ul style="margin:6px 0 0 18px">${left.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`:""}

@@ -45,7 +45,7 @@ const bootEsc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">
 const LOGIN_HEAD=`<img class="loginlogo" src="${LOGO}" alt="Sparks English" width="220" height="44">`;
 function bootLogin(msg,email){
   document.getElementById("app").innerHTML=`<section class="login card stack">${LOGIN_HEAD}
-    <div class="stack" style="gap:6px"><div class="eyebrow">Sparks Teacher Academic Readiness</div><h1 style="font-size:26px;font-weight:800">Sign in to STAR LMS</h1>
+    <div class="stack" style="gap:6px"><div class="eyebrow">Sparks Teacher Academic Readiness</div><h1>Sign in to STAR LMS</h1>
     <p class="muted" style="margin:0">Use the email your trainer registered for your batch.</p></div>
     <form id="bootform" class="stack" style="gap:10px" novalidate>
       <label class="eyebrow" for="lemail">Email</label><input class="inp" id="lemail" type="email" autocomplete="username" inputmode="email" value="${bootEsc(email||"")}" placeholder="you@example.com">
@@ -63,7 +63,7 @@ function bootLogin(msg,email){
 function bootCode(step,email,msg,good){
   const two=step===2;
   document.getElementById("app").innerHTML=`<section class="login card stack">${LOGIN_HEAD}
-    <div class="stack" style="gap:6px"><div class="eyebrow">Sign in with a code</div><h1 style="font-size:24px;font-weight:800">${two?"Check your email":"Email me a sign-in code"}</h1>
+    <div class="stack" style="gap:6px"><div class="eyebrow">Sign in with a code</div><h1>${two?"Check your email":"Email me a sign-in code"}</h1>
     <p class="muted" style="margin:0">${two?`If <b>${bootEsc(email)}</b> is registered in STAR LMS, a 6-digit code is on its way. It works once, for 10 minutes. Check your spam folder if it doesn't arrive.`:"Type the email your trainer registered for you. We'll email you a code; after you sign in, you'll create a new password."}</p></div>
     <form id="codeform" class="stack" style="gap:10px" novalidate data-step="${two?2:1}">
       <label class="eyebrow" for="cemail">Email</label><input class="inp" id="cemail" type="email" autocomplete="username" inputmode="email" value="${bootEsc(email||"")}" ${two?"readonly":""} placeholder="you@example.com">
@@ -128,12 +128,12 @@ function loadApp(parts){
   let at="";if(err&&err.lineno){let ln=err.lineno-1;for(const p of parts){if(ln<=p.lines){const L=p.js.split("\n")[ln-1]||"";at=` in ${p.name}, line ${ln}, col ${err.colno}: ${L.slice(Math.max(0,(err.colno||1)-60),(err.colno||1)+40)}`;break}ln-=p.lines}}
   return (err&&err.message||"The app code didn't load.")+at;
 }
-function showLoadFail(){document.getElementById("app").innerHTML=`<section class="login card stack"><h1 style="font-size:22px">The app didn't finish loading</h1><p class="muted" style="margin:0">Sign-in worked, but the main app code is missing or incomplete. In the Apps Script editor, check that every App file (App1, App2, \u2026) is there and was pasted completely, then deploy a new version.</p>${BOOT_ERRS.length?`<p class="muted" style="margin:0;font-size:12.5px">Browser error: <code>${bootEsc(BOOT_ERRS.join(" \u00b7 "))}</code></p>`:""}</section>`;}
+function showLoadFail(){document.getElementById("app").innerHTML=`<section class="login card stack"><h1>The app didn't finish loading</h1><p class="muted" style="margin:0">Sign-in worked, but the main app code is missing or incomplete. In the Apps Script editor, check that every App file (App1, App2, \u2026) is there and was pasted completely, then deploy a new version.</p>${BOOT_ERRS.length?`<p class="muted" style="margin:0;font-size:12.5px">Browser error: <code>${bootEsc(BOOT_ERRS.join(" \u00b7 "))}</code></p>`:""}</section>`;}
 function bootStart(data){
   window.TOKEN=data.token;store.set(data.token);
   if(typeof window.startApp!=="function"){bootWait("Opening your training\u2026");
     CODE.then(parts=>{const e=loadApp(parts);if(e){BOOT_ERRS.push(e);showLoadFail();return}bootStart(data)},x=>{CODE=callApi("code",{});BOOT_ERRS.push((x&&x.message)||"Couldn't load the app code.");showLoadFail()});return}
-  try{startApp(data)}catch(e){console.error(e);document.getElementById("app").innerHTML=`<section class="login card stack"><h1 style="font-size:22px">Something went wrong while opening your training</h1><p class="muted">Please reload the page. If it keeps happening, tell your trainer: <code>${bootEsc(e&&e.message)}</code></p></section>`}
+  try{startApp(data)}catch(e){console.error(e);document.getElementById("app").innerHTML=`<section class="login card stack"><h1>Something went wrong while opening your training</h1><p class="muted">Please reload the page. If it keeps happening, tell your trainer: <code>${bootEsc(e&&e.message)}</code></p></section>`}
 }
 document.addEventListener("submit",e=>{
   if(e.target.id!=="bootform")return;e.preventDefault();

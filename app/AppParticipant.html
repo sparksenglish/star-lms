@@ -72,7 +72,7 @@ function homeView(){
       <div class="cbody"><p class="cblurb">${I.blurb}</p><div class="cnext">${c==="onb"&&aoP(u)?"<b>Passed before STAR LMS.</b> Every module stays open to review.":next}</div>
         ${lock?"":`<div class="row" style="gap:10px"><div class="bar lightbar" style="flex:1;height:6px"><i style="width:${pct}%"></i></div><small class="num muted">${pct}%</small></div>`}</div>
       <div class="cfoot">${status}${lock?"":`<button class="btn btn-n sp" data-act="course" data-v="${c}">${d||(!n)?"Open":"Start"} course \u2192</button>`}</div></article>`};
-  return `<section class="stack" style="gap:4px"><div class="eyebrow">STAR LMS \u00b7 Sparks Teacher Academic Readiness</div><h1 style="font-size:clamp(24px,4vw,30px);font-weight:800">Welcome, ${esc(user.name.split(" ")[0])}</h1><p class="muted" style="margin:0">${esc(user.center)} \u00b7 ${esc(user.path)}. Choose a course to continue.</p></section>
+  return `<section class="stack" style="gap:4px"><div class="eyebrow">STAR LMS \u00b7 Sparks Teacher Academic Readiness</div><h1>Welcome, ${esc(user.name.split(" ")[0])}</h1><p class="muted" style="margin:0">${esc(user.center)} \u00b7 ${esc(user.path)}. Choose a course to continue.</p></section>
   ${slsaCard(u)}${chkCard(u)}
   <section aria-label="My courses"><h2 style="font-size:16px;font-weight:700;margin-bottom:12px">My courses</h2><div class="cgrid">${myCourses(u).map(card).join("")}</div></section>`;
 }
