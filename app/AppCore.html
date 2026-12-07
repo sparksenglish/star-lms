@@ -81,8 +81,14 @@ const SRV={dirty:{},timer:null,logs:[],ltimer:null,
   /* module progress is saved shortly after it changes (slide completed, slide changed, paused) */
   progress(id){if(UI.role!=="teacher"||UI.uid==="PV")return;this.dirty[id]=1;clearTimeout(this.timer);this.timer=setTimeout(()=>this.flush(),15000)},
   queueLog(x){this.logs.push(x);clearTimeout(this.ltimer);this.ltimer=setTimeout(()=>this.flush(),30000)},
-  flush(){clearTimeout(this.timer);clearTimeout(this.ltimer);const jobs=[];
-    for(const id of Object.keys(this.dirty)){delete this.dirty[id];const p=P(UI.uid,id);if(p.done&&!p.started)continue;
+  sent:{},
+  /* force: the page is being left or hidden, so send everything. Otherwise a save that only moves the audio position
+     (same slide, nothing finished) is held back for 45 s: the server would not store it either. */
+  flush(force){clearTimeout(this.timer);clearTimeout(this.ltimer);const jobs=[];
+    for(const id of Object.keys(this.dirty)){const p=P(UI.uid,id);if(p.done&&!p.started){delete this.dirty[id];continue}
+      const sig=[p.heard||0,p.part||0,p.done?1:0,UI.finishing===id?1:0].join("|"),last=this.sent[id];
+      if(!force&&last&&last.sig===sig&&Date.now()-last.t<45000)continue;
+      delete this.dirty[id];this.sent[id]={sig,t:Date.now()};
       jobs.push(this.call("progress",{item:id,started:p.started,heard:p.heard||0,part:p.part||0,pos:Math.round(p.pos||0),furthest:Math.round(p.furthest||0),done:!!p.done||UI.finishing===id})
         .catch(e=>{if(e&&e.error!=="auth")toast(e.message||"Your progress couldn't be saved. Check your connection.")}))}
     if(this.logs.length){const ev=this.logs.splice(0,60);jobs.push(this.call("log",{events:ev}).catch(()=>{}))}
@@ -92,12 +98,12 @@ const BUSY={};
 function srvDo(action,data,ok,fail){if(BUSY[action])return;BUSY[action]=true;
   return SRV.call(action,data).then(r=>{BUSY[action]=false;ok&&ok(r||{})},e=>{BUSY[action]=false;if(e&&e.error==="auth")return;if(fail)fail(e);else toast((e&&e.message)||"Couldn't save. Check your connection and try again.")})}
 function signOut(){const app=document.getElementById("app");app.innerHTML=`<section class="login card stack" aria-busy="true"><div class="bootspin" aria-hidden="true"></div><p class="muted" style="margin:0;text-align:center">Saving and signing out\u2026</p></section>`;document.getElementById("who").innerHTML="";const tn=document.getElementById("tnav");if(tn)tn.hidden=true;
-  SRV.flush().finally(()=>callApi("logout",{}).catch(()=>{}).finally(()=>{store.set(null);window.TOKEN=null;signedOutCard("You're signed out.")}))}
+  SRV.flush(true).finally(()=>callApi("logout",{}).catch(()=>{}).finally(()=>{store.set(null);window.TOKEN=null;signedOutCard("You're signed out.")}))}
 function signedOutCard(t){ENDED=true;stopAudio();document.getElementById("who").innerHTML="";document.getElementById("app").innerHTML=`<section class="login card stack"><img class="loginlogo" src="${LOGO}" alt="Sparks English" width="220" height="44"><h1>${esc(t)}</h1><a class="btn btn-y" href="${esc(APP_URL)}" target="_top" style="justify-self:stretch;justify-content:center">Sign in again</a></section>`}
 let ENDED=false;
 function sessionEnded(){if(ENDED)return;store.set(null);window.TOKEN=null;signedOutCard("Your session has ended. Please sign in again.")}
-addEventListener("pagehide",()=>{try{SRV.flush()}catch(e){}});
-document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")try{SRV.flush()}catch(e){}});
+addEventListener("pagehide",()=>{try{SRV.flush(true)}catch(e){}});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")try{SRV.flush(true)}catch(e){}});
 
 /* ---------- Slide images and audio (Drive files, fetched through the server) ---------- */
 const MEDIA={url:{},pend:{}};
