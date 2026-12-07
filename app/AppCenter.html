@@ -18,16 +18,11 @@ function centerView(){
 }
 function centerDetail(u){
   const me=meT(), user=UBY[u], [sc,sl]=status(u), r=DB.readiness[u], g=DB.gmail[u];
-  const journey=`<section class="card"><h2>Progress</h2>${SESSIONS.filter(S=>myCourses(u).includes(S.c)).map(S=>`<div style="margin-top:14px"><div class="eyebrow">${COURSE[S.c]} \u00b7 ${esc(sFull(S.n))}</div>${ITEMS.filter(i=>i.s===S.n).map(it=>{const st=state(u,it),[cc,ll]=CHIP[st];
-     let extra=""; if(it.type==="module"&&P(u,it.id).done) extra=" \u00b7 finished "+fmt(P(u,it.id).done);
-     const l2=latest(u,it.id); if(l2) extra=` \u00b7 ${ATT(u,it.id).length} attempt${ATT(u,it.id).length>1?"s":""}, latest ${l2.pct}%`;
-     if(it.type==="reflection"||it.rule==="reflected"){const x=(DB.reflections[u]||{})[it.id];if(x&&x.at)extra=" \u00b7 submitted "+fmt(x.at)}
-     return `<div class="titem">${itIcon(it,st==="done"||st==="attended")}<div style="min-width:0"><b style="font-weight:600">${esc(it.title)}</b><div class="muted" style="font-size:12px">${KN(it)}${extra}</div></div><span class="chip ${cc}">${ll}</span></div>`}).join("")}</div>`).join("")}</section>`;
   const T=myCourses(u).flatMap(c=>REVTASKS(c).map(t=>({...t,c})));
   const tasks=T.length?`<section class="card stack"><h2>Tasks</h2>${T.map(t=>{const x=taskSub(u,t.id),s2=tScore(x);
     return `<div class="titem">${itIcon(null,!!x&&x.status==="Approved","task")}<div style="min-width:0"><b style="font-weight:600">${esc(t.title)}</b><div class="muted" style="font-size:12px">${esc(COURSE[t.c])}${x?` \u00b7 submitted ${fmt(x.at)}`:""}</div></div>
      <span class="row" style="gap:6px;justify-content:flex-end">${x?`<span class="chip ${TSC(x)}">${TSL(x)}${s2!=null?" \u00b7 "+s2:""}</span>${x.link?`<a class="btn btn-g" style="padding:6px 12px" href="${esc(x.link)}" target="_blank" rel="noopener">Open \u2197</a>`:""}`:`<span class="chip">Not submitted</span>`}</span></div>`}).join("")}</section>`:"";
-  return `<div class="tp">${tpHeadCard(u)}<div class="stack">${chkCenterCard(u)}${scoresCard(u,true)}${tasks}${journey}</div></div>`;
+  return `<div class="tp">${tpHeadCard(u)}<div class="stack">${chkCenterCard(u)}${tpTab(u,"overview",tpMain(u))}${tasks}</div></div>`;
 }
 const aoBtn=u=>!meT()?.master||meT()?.isCenter?"":aoP(u)?`<button class="link" data-act="aopass" data-v="${u}" data-on="0">Undo "onboarding passed"</button>`
   :onbDone(u)?"":`<button class="btn btn-g" style="padding:6px 12px" data-act="aopass" data-v="${u}" data-on="1">Onboarding already passed</button>`;
