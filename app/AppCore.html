@@ -79,8 +79,8 @@ const SERVER_EV=/^(Signed in|Confirmed joining|Submitted|Asked a question|Change
 const SRV={dirty:{},timer:null,logs:[],ltimer:null,
   call(action,data){return callApi(action,data).catch(e=>{if(e&&e.error==="busy")return new Promise(r=>setTimeout(r,2000)).then(()=>callApi(action,data));throw e}).catch(e=>{if(e&&e.error==="auth")sessionEnded();throw e})},
   /* module progress is saved shortly after it changes (slide completed, slide changed, paused) */
-  progress(id){if(UI.role!=="teacher"||UI.uid==="PV")return;this.dirty[id]=1;clearTimeout(this.timer);this.timer=setTimeout(()=>this.flush(),4000)},
-  queueLog(x){this.logs.push(x);clearTimeout(this.ltimer);this.ltimer=setTimeout(()=>this.flush(),5000)},
+  progress(id){if(UI.role!=="teacher"||UI.uid==="PV")return;this.dirty[id]=1;clearTimeout(this.timer);this.timer=setTimeout(()=>this.flush(),15000)},
+  queueLog(x){this.logs.push(x);clearTimeout(this.ltimer);this.ltimer=setTimeout(()=>this.flush(),30000)},
   flush(){clearTimeout(this.timer);clearTimeout(this.ltimer);const jobs=[];
     for(const id of Object.keys(this.dirty)){delete this.dirty[id];const p=P(UI.uid,id);if(p.done&&!p.started)continue;
       jobs.push(this.call("progress",{item:id,started:p.started,heard:p.heard||0,part:p.part||0,pos:Math.round(p.pos||0),furthest:Math.round(p.furthest||0),done:!!p.done||UI.finishing===id})
