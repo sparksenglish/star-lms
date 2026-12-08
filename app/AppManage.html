@@ -241,7 +241,7 @@ function mgSlidePanel(I,s){
        <label class="opt" style="padding:8px 10px"><input type="checkbox" id="ms-ol" data-mgc="slide" ${lay.ol?"checked":""}><span>Number the main points</span></label>
        ${ta("cols","Columns: first line is the title, next lines the points; an empty line between columns",lay.cols,4)}${ta("tbl","Table: headings on the first line, then one row per line; cells separated by |",lay.tbl,4)}
        <div class="fgrid"><label>Quote<input class="inp" id="ms-q" data-mgc="slide" value="${esc(lay.q||"")}"></label><label>Note under the quote<input class="inp" id="ms-qi" data-mgc="slide" value="${esc(lay.qi||"")}"></label></div>
-       ${ta("links","Links: one per line, Label | https://...",lay.links,3)}</div></details>`:""}`);
+       ${ta("links","Links",lay.links,3).replace("<textarea ","<textarea data-links=\"1\" ")}</div></details>`:""}`);
 }
 function mgChecksPanel(I,checks,S){
   const one=q=>`<div class="mgq" data-row="${esc(q.CheckID)}"><div class="row"><b class="num">${esc(q.CheckID)}</b><label class="row" style="gap:6px;font-size:13px">After slide<select class="inp" data-mgc="chk" data-k="SlideNo" style="width:auto">${S.map(s=>`<option value="${s.no}" ${+q.SlideNo===s.no?"selected":""}>${s.no}</option>`).join("")}</select></label><span class="sp"></span>${mgConfirm("qc:"+q.CheckID,"Delete","mgchkdel",`data-v="${esc(q.CheckID)}"`,"link")}</div>
@@ -265,7 +265,7 @@ function mgQuizPanel(I){
    (Q.qs.length?Q.qs.map(one).join(""):`<div class="mgempty">No questions yet. Add one, or import a CSV file.</div>`);
 }
 function mgReflPanel(I){return mgHead("Reflection questions","One question per line. Saved when you leave the box.")+mgCard("","",`<textarea class="inp" id="mr-q" data-mgc="refl" rows="8">${esc(I.questions||"")}</textarea>`)}
-function mgTaskPanel(I){return mgHead("Task instructions","Saved when you leave a box.")+mgCard("","",`<label class="mglab">Steps (one per line)<textarea class="inp" id="mt-steps" data-mgc="task" rows="7">${esc(I.steps||"")}</textarea></label><label class="mglab">Resources (one per line: Label | https://...)<textarea class="inp" id="mt-res" data-mgc="task" rows="4">${esc(I.resources||"")}</textarea></label>`)}
+function mgTaskPanel(I){return mgHead("Task instructions","Saved when you leave a box.")+mgCard("","",`<label class="mglab">Steps (one per line)<textarea class="inp" id="mt-steps" data-mgc="task" rows="7">${esc(I.steps||"")}</textarea></label><label class="mglab">Resources (one per line: Label | https://...)<textarea class="inp" id="mt-res" data-links="1" data-mgc="task" rows="4">${esc(I.resources||"")}</textarea></label>`)}
 
 /* ---------- Sessions, onboarding tasks, checklist items: one row at a time ---------- */
 const MG_ROWS={
@@ -285,7 +285,7 @@ function mgRowsView(tab,c){
   const form=r=>{const isNew=!r;r=r||{};return `<div class="mgdrawer stack"><div class="row"><h3>${isNew?"New":esc(T.label(r)||r[idc])}</h3><span class="num muted">${esc(r[idc]||"")}</span><button class="link sp" data-act="mgrowclose">Close</button></div>
     ${isNew?`<label class="mglab">ID (${esc(idc)})<input class="inp" id="mrow-id" value="${esc(T.newId(P)+(L.length+1))}"></label>`:""}
     <div class="fgrid">${T.fields.filter(([k])=>has(k)&&T.fields.find(f=>f[0]===k)[2]!=="area").map(([k,l,t])=>`<label>${esc(l)}<input class="inp" data-mgc="${isNew?"":"row"}" data-k="${k}" data-tab="${tab}" data-id="${esc(r[idc]||"")}" type="${t==="number"?"number":t==="url"?"url":"text"}" value="${esc(r[k]??"")}"></label>`).join("")}</div>
-    ${T.fields.filter(([k,,t])=>has(k)&&t==="area").map(([k,l])=>`<label class="mglab">${esc(l)}<textarea class="inp" rows="3" data-mgc="${isNew?"":"row"}" data-k="${k}" data-tab="${tab}" data-id="${esc(r[idc]||"")}">${esc(r[k]??"")}</textarea></label>`).join("")}
+    ${T.fields.filter(([k,,t])=>has(k)&&t==="area").map(([k,l])=>`<label class="mglab">${esc(l)}<textarea class="inp" rows="3" ${k==="Links"?"data-links=\"1\" ":""}data-mgc="${isNew?"":"row"}" data-k="${k}" data-tab="${tab}" data-id="${esc(r[idc]||"")}">${esc(r[k]??"")}</textarea></label>`).join("")}
     ${isNew?`<div class="row"><button class="btn btn-y" data-act="mgrowadd" data-v="${tab}">Add</button><button class="link" data-act="mgrowclose">Cancel</button></div>`:`<div class="row">${mgConfirm("row:"+r[idc],"Delete","mgrowdel",`data-v="${esc(r[idc])}" data-tab="${tab}"`,"link")}</div>`}</div>`};
   const rows=L.map(r=>`<tr class="click" data-act="mgrowopen" data-v="${esc(r[idc])}" tabindex="0" aria-current="${open===String(r[idc])}"><td class="num" style="padding-left:16px">${esc(r[idc])}</td><td><b class="mgt">${esc(T.label(r)||"")}</b></td><td class="muted num">${esc(r[T.sort]??"")}</td></tr>`).join("");
   return mgHead(T.title,T.sub,`<button class="btn btn-y" data-act="mgrowopen" data-v="__new">${ic("plus",16)} New</button>`)+`<div class="mgsplit${open?" open":""}">`+mgCard("","",L.length?`<div class="tbl"><table class="mgtable"><thead><tr><th style="padding-left:16px">ID</th><th>${tab==="ChecklistItems"?"Task":"Title"}</th><th>${esc(T.sort)}</th></tr></thead><tbody>${rows}</tbody></table></div>`:`<div class="mgempty">Nothing here yet.</div>`)+
@@ -470,6 +470,34 @@ const MGC={
   row:el=>{const tab=el.dataset.tab,id=el.dataset.id,k=el.dataset.k;mgCall({do:"rowSave",tab,id,set:{[k]:el.type==="number"&&el.value!==""?+el.value:el.value}}).then(r=>{const R=MG.rows[tab],i=R.rows.findIndex(x=>String(x[R.head[0]])===id);if(i>=0&&r.row)R.rows[i]=Object.assign({},R.rows[i],r.row);MG.dirty=true},e=>toast(e.message||"Not saved."))},
   grp:el=>{const i=+el.closest("[data-gi]").dataset.gi;UI.mgroup.rows[i][el.dataset.k]=el.value;if(!UI.mgroup.dirty){UI.mgroup.dirty=true;const b=document.querySelector('[data-act="mggsave"]');if(b)b.disabled=false}}
 };
+/* ---------- Link boxes ("Label | https://..." one per line) are edited as rows; the text box stays behind "Edit as text" ---------- */
+const LK={
+  parse(t){const out=[];let bad=false;String(t||"").split(/\r?\n/).forEach(l=>{l=l.trim();if(!l)return;const re=/https?:\/\/\S+/g;let m,at=0,n=0;while((m=re.exec(l))){out.push({label:l.slice(at,m.index).replace(/^[|\s]+|[|\s]+$/g,"").trim(),u:m[0]});at=m.index+m[0].length;n++}if(!n||l.slice(at).trim())bad=true});return{rows:out,bad}},
+  check(rows){for(const r of rows){if(!r.label&&!r.u)continue;if(!/^https?:\/\/\S+$/i.test(r.u))return"Each link must start with https:// (check the link next to “"+(r.label||"an empty label")+"”).";if(/https?:\/\/|\|/.test(r.label))return"A label cannot contain a link or the | sign: “"+r.label.slice(0,40)+"”."}return""},
+  row(r){return`<div class="lk-row" style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 8px"><input class="inp" data-lk="l" aria-label="Link label" placeholder="Label, e.g. T2T Rubric" value="${esc(r.label||"")}" style="flex:2 1 180px;min-width:0"><input class="inp" data-lk="u" type="url" inputmode="url" aria-label="Link address" placeholder="https://..." value="${esc(r.u||"")}" style="flex:3 1 260px;min-width:0"><button type="button" class="btn" data-lk="x" aria-label="Remove this link">Remove</button></div>`},
+  build(ta){
+    const box=document.createElement("div");box.className="lk";box.style.cssText="margin:6px 0";const parsed=LK.parse(ta.value);
+    const draw=rows=>{box.innerHTML=`<div data-lk="rows">${rows.map(LK.row).join("")}</div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button type="button" class="btn" data-lk="add">Add link</button><button type="button" class="btn" data-lk="mode" aria-pressed="false">Edit as text</button></div><p class="muted" data-lk="pv" style="margin:8px 0 0;font-size:13px"></p><p class="err" role="alert" data-lk="err" style="margin:6px 0 0" hidden></p>`;preview()};
+    const read=()=>[...box.querySelectorAll(".lk-row")].map(r=>({label:r.querySelector('[data-lk="l"]').value.trim(),u:r.querySelector('[data-lk="u"]').value.trim()}));
+    const err=m=>{const e=box.querySelector('[data-lk="err"]');e.textContent=m;e.hidden=!m};
+    const preview=()=>{const L=read().filter(r=>r.u);box.querySelector('[data-lk="pv"]').innerHTML=L.length?"Teachers see: "+L.map(r=>`<span class="chip">${esc(r.label||"Open link")} ↗</span>`).join(" "):"No links yet."};
+    const sync=()=>{const rows=read(),m=LK.check(rows);err(m);preview();if(m)return;const v=rows.filter(r=>r.u).map(r=>r.label?r.label+" | "+r.u:r.u).join("\n");if(v!==ta.value){ta.value=v;ta.dispatchEvent(new Event("change",{bubbles:true}))}};
+    box.addEventListener("change",e=>{if(e.target.matches('[data-lk="l"],[data-lk="u"]'))sync()});
+    box.addEventListener("input",e=>{if(e.target.matches('[data-lk="l"],[data-lk="u"]'))preview()});
+    box.addEventListener("paste",e=>{const t=e.target;if(!t.matches('[data-lk="u"],[data-lk="l"]'))return;const txt=(e.clipboardData||window.clipboardData).getData("text"),P=LK.parse(txt);if(P.rows.length<2)return;   // one link pastes normally; several are split into rows
+      e.preventDefault();const here=t.closest(".lk-row"),keep=read().filter((r,i)=>(r.label||r.u)&&!(here&&[...box.querySelectorAll(".lk-row")][i]===here&&!r.u));draw(keep.concat(P.rows));sync()});
+    box.addEventListener("click",e=>{const b=e.target.closest("button[data-lk]");if(!b)return;const k=b.dataset.lk;
+      if(k==="add"){box.querySelector('[data-lk="rows"]').insertAdjacentHTML("beforeend",LK.row({}));const i=box.querySelectorAll('[data-lk="l"]');i[i.length-1].focus()}
+      else if(k==="x"){b.closest(".lk-row").remove();sync();box.querySelector('[data-lk="add"]').focus()}
+      else if(k==="mode"){const on=b.getAttribute("aria-pressed")!=="true";b.setAttribute("aria-pressed",on);b.textContent=on?"Back to link rows":"Edit as text";
+        if(on){box.querySelector('[data-lk="rows"]').hidden=true;ta.hidden=false;ta.focus()}else{const P=LK.parse(ta.value);ta.hidden=true;box.querySelector('[data-lk="rows"]').hidden=false;if(P.bad){err("Some lines have no link. Fix them as text first.");b.setAttribute("aria-pressed","true");b.textContent="Back to link rows";ta.hidden=false;box.querySelector('[data-lk="rows"]').hidden=true;return}draw(P.rows);err("")}}});
+    if(parsed.bad){draw([]);box.querySelector('[data-lk="rows"]').hidden=true;ta.hidden=false;const b=box.querySelector('[data-lk="mode"]');b.setAttribute("aria-pressed","true");b.textContent="Back to link rows";err("Some lines have no link, so they are shown as text. Fix them, then go back to the link rows.")}
+    else{draw(parsed.rows.length?parsed.rows:[{}]);ta.hidden=true}
+    ta.parentNode.insertBefore(box,ta);
+  },
+  scan(root){(root.querySelectorAll?root.querySelectorAll("textarea[data-links]:not([data-lkdone])"):[]).forEach(t=>{t.dataset.lkdone="1";LK.build(t)})}
+};
+new MutationObserver(ms=>{ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.nodeType===1)LK.scan(n.matches&&n.matches("textarea[data-links]")?n.parentNode:n)}))}).observe(document.documentElement,{childList:true,subtree:true});
 document.addEventListener("change",e=>{const el=e.target.closest("[data-mgc]");if(!el||!el.dataset.mgc)return;MGC[el.dataset.mgc]?.(el,e)});
 document.addEventListener("submit",e=>{const f=e.target.closest("[data-mgform]");if(!f)return;e.preventDefault();if(f.dataset.mgform==="logq"){MG.logQ=mgVal("mglogq").trim();MG.logs={};render()}});
 /* after each render: recordings in the slide panel */
