@@ -11,7 +11,7 @@ const MG_P={onb:"ONB",psr:"PSR",stm:"STM"}, MG_C={ONB:"onb",PSR:"psr",STM:"stm"}
 const MG_TYPE={module:"Module",pre_test:"Pre-test",post_test:"Post-test",check:"Check",task:"Task",reflection:"Reflection"};
 const isMaster=()=>{const m=meT();return !!(m&&m.master)};
 /* a small set of line icons (24px grid, stroke) */
-const MG_IC={user:"M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20c1.5-3.5 4.5-5 8-5s6.5 1.5 8 5",people:"M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c1-3 3.5-4.5 6.5-4.5s5.5 1.5 6.5 4.5M16 4.3a3.5 3.5 0 0 1 0 6.4M18 15.6c1.7.6 2.9 2 3.5 4.4",
+const MG_IC={home:"M4 11l8-7 8 7v9h-5v-6H9v6H4z",user:"M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20c1.5-3.5 4.5-5 8-5s6.5 1.5 8 5",people:"M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c1-3 3.5-4.5 6.5-4.5s5.5 1.5 6.5 4.5M16 4.3a3.5 3.5 0 0 1 0 6.4M18 15.6c1.7.6 2.9 2 3.5 4.4",
  sliders:"M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M16 4v4M10 10v4M18 16v4",pulse:"M3 12h4l2.5-6 5 12 2.5-6h4",list:"M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01",
  play:"M7 5l12 7-12 7z",book:"M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5",cal:"M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",task:"M5 4h14v16H5zM9 9l2 2 4-4M9 15h6",
  page:"M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5",box:"M4 7l8-4 8 4v10l-8 4-8-4zM4 7l8 4 8-4M12 11v10",chat:"M4 5h16v11H9l-5 4z",clip:"M8 4h8v3H8zM6 6H5v15h14V6h-1M9 12h6M9 16h4",
@@ -52,12 +52,50 @@ const mgConfirm=(key,label,act,extra="",cls="btn btn-g")=>UI.mgSure===key?`<span
 function settingsHub(){
   if(!isMaster())return settingsView();
   const s=UI.sx||"acct", H=MG.health, st=H&&H.store, n=st?(st.failing||[]).length+(st.dead||[]).length:0;
-  const menu=[{act:"mgsx",v:"acct",l:"Your account",ic:"user"},{h:"Manage"},{act:"mgsx",v:"people",l:"People",ic:"people"},{act:"mgsx",v:"app",l:"App settings",ic:"sliders"},
+  const menu=[{act:"mgsx",v:"acct",l:"Your account",ic:"user"},{h:"Manage"},{act:"mgsx",v:"people",l:"People",ic:"people"},{act:"mgsx",v:"centers",l:"Center accounts",ic:"home"},{act:"mgsx",v:"app",l:"App settings",ic:"sliders"},
     {act:"mgsx",v:"health",l:"Health",ic:"pulse",n:n||"",bad:true},{act:"mgsx",v:"logs",l:"Logs",ic:"list"},{act:"mgsx",v:"jobs",l:"Jobs",ic:"play"}];
-  const body=s==="people"?mgPeople():s==="app"?mgApp():s==="health"?mgHealth():s==="logs"?mgLogs():s==="jobs"?mgJobs():mgHead("Your account","Your profile and password, and the settings every trainer sees.")+`<div class="mgacct">${settingsView()}</div>`;
+  const body=s==="people"?mgPeople():s==="centers"?mgCenters():s==="app"?mgApp():s==="health"?mgHealth():s==="logs"?mgLogs():s==="jobs"?mgJobs():mgHead("Your account","Your profile and password, and the settings every trainer sees.")+`<div class="mgacct">${settingsView()}</div>`;
   return mgShell(menu,s,body,{top:`<div class="mgselect"><label class="eyebrow" for="mgsx">Section</label><select class="inp" id="mgsx" data-mgc="sx">${menu.filter(m=>m.v).map(m=>`<option value="${m.v}" ${m.v===s?"selected":""}>${esc(m.l)}</option>`).join("")}</select></div>`});
 }
 /* ---------- People ---------- */
+/* ---------- Center accounts (master trainers; 9 Dec 2026). Written in Apps Script (CenterAccounts.gs): it writes the Sheet and emails the sign-in instructions. ---------- */
+function mgCaLoad(){if(MG.caBusy)return;MG.caBusy="load";MG.caErr="";srvDo("centerAccounts",{do:"list"},r=>{MG.caBusy="";MG.ca=r;render()},e=>{MG.caBusy="";MG.caErr=(e&&e.message)||"Couldn't load the center accounts.";render()})}
+function mgCaRead(){const g=id=>document.getElementById(id),f=UI.caf;if(!f)return;for(const[k,id]of[["center","ca-name"],["email","ca-email"],["leaders","ca-leaders"]])if(g(id))f[k]=g(id).value}
+function mgCenters(){
+  const D=MG.ca,f=UI.caf,w=!!MG.caBusy;if(!D&&!MG.caBusy&&!MG.caErr)setTimeout(mgCaLoad,0);
+  const head=mgHead("Center accounts","Each center signs in with its own email to see its new teachers and approve their New Hire Checklist items. Teacher leaders get the checklist reminder together with the center.");
+  if(!D)return head+mgCard("","",`<p class="muted" role="status">${MG.caErr?esc(MG.caErr):"Loading the centers… this takes a few seconds."}</p>${MG.caErr?`<button class="btn" data-act="mgcaload">Try again</button>`:""}`);
+  const form=!f?"":mgCard(f.id?"Edit "+(f.orig||""):"Add a center account",f.id?"Renaming also moves the new hires placed at this center (or doing OJT here) to the new name.":"The center gets an email with the sign-in steps as soon as you add it.",
+   `<div class="fgrid"><label>Center name<input class="inp" id="ca-name" list="ca-names" value="${esc(f.center||"")}" placeholder="SE-KELAPA GADING" autocomplete="off"></label>
+    <label>Sign-in email<input class="inp" id="ca-email" type="email" value="${esc(f.email||"")}" placeholder="sparks.center@seven-retail.com" autocomplete="off"></label></div>
+    <datalist id="ca-names">${D.gaps.map(g=>`<option value="${esc(g.center)}">`).join("")}</datalist>
+    <label style="display:block;margin-top:10px">Teacher leaders <span class="muted">(optional, separate with commas)</span><input class="inp" id="ca-leaders" value="${esc(f.leaders||"")}" placeholder="name@gmail.com, name2@gmail.com" autocomplete="off"></label>
+    ${f.id?`<p class="muted" style="margin:8px 0 0;font-size:13px">Changing the email sends the sign-in steps to the new address, and the center creates a new password.</p>`:""}
+    ${MG.caErr?`<div class="rv wrong" role="alert" style="margin-top:10px">${esc(MG.caErr)}</div>`:""}
+    <div class="row" style="margin-top:12px"><button class="btn btn-y" data-act="mgcasave" ${w?"disabled":""}>${MG.caBusy==="save"?`<span class="mgspin"></span>Saving…`:f.id?"Save changes":"Add center"}</button><button class="link" data-act="mgcaclose">Cancel</button></div>`);
+  const msg=MG.caMsg?`<div class="note" role="status" style="margin:0 0 12px">${esc(MG.caMsg)}</div>`:"";
+  const rows=D.centers.map(c=>`<tr${c.active?"":` style="opacity:.6"`}><td style="padding-left:16px;min-width:170px"><b style="font-weight:600">${esc(c.center)}</b><div class="muted num" style="font-size:12px">${c.n} placed${c.ojt?` · ${c.ojt} OJT`:""}</div></td>
+    <td style="word-break:break-all">${esc(c.email)}</td><td style="word-break:break-all;font-size:13px">${c.leaders.length?esc(c.leaders.join(", ")):`<span class="muted">None</span>`}</td>
+    <td><span class="chip ${c.active?"c-done":""}">${c.active?"Active":"Off"}</span></td><td class="num muted" style="font-size:13px">${c.lastLogin?esc(fmt(c.lastLogin)):"Never"}</td>
+    <td style="min-width:120px"><div style="display:flex;flex-direction:column;gap:2px;align-items:flex-start"><button class="link" data-act="mgcaedit" data-v="${esc(c.id)}" ${w?"disabled":""}>Edit</button><button class="link" data-act="mgcaonoff" data-v="${esc(c.id)}" ${w?"disabled":""}>${c.active?"Turn off":"Turn on"}</button><button class="link" data-act="mgcaresend" data-v="${esc(c.id)}" ${w||!c.active?"disabled":""}>Resend sign-in steps</button></div></td></tr>`).join("");
+  const list=mgCard(`${D.centers.length} center account${D.centers.length===1?"":"s"}`,"",`<div class="tbl"><table class="mgtable"><thead><tr><th style="padding-left:16px">Center</th><th>Sign-in email</th><th>Teacher leaders</th><th>Status</th><th>Last sign-in</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`,
+    `<button class="btn btn-y" data-act="mgcaadd" ${w?"disabled":""}>Add center account</button>`);
+  const gaps=D.gaps.length?mgCard("New hires at centers with no account",`These center names are used by new hires, but no center can sign in for them. Check the name first: if it is a different spelling of an existing center, fix the new hires' placement instead.`,
+    `<ul class="mglist">${D.gaps.map(g=>`<li class="row" style="gap:10px;flex-wrap:wrap"><b>${esc(g.center)}</b><span class="muted">${g.n} placed${g.ojt?` · ${g.ojt} OJT`:""}${g.email?` · ${esc(g.email)}`:""}</span><button class="link" data-act="mgcaadd" data-v="${esc(g.center)}" ${w?"disabled":""}>Add account</button></li>`).join("")}</ul>`):"";
+  return head+msg+form+gaps+list}
+Object.assign(ACT,{
+  mgcaload:()=>{MG.caErr="";mgCaLoad()},
+  mgcaadd:d=>{const g=d.v&&MG.ca.gaps.find(x=>x.center===d.v);UI.caf={center:d.v||"",email:g?g.email:"",leaders:g?g.leaders.join(", "):""};MG.caErr="";MG.caMsg="";render();setTimeout(()=>{const e=document.getElementById(d.v?"ca-email":"ca-name");e&&e.focus();scrollTo(0,0)},0)},
+  mgcaedit:d=>{const c=MG.ca.centers.find(x=>x.id===d.v);UI.caf={id:c.id,orig:c.center,center:c.center,email:c.email,leaders:c.leaders.join(", "),n:c.n+c.ojt};MG.caErr="";MG.caMsg="";render();setTimeout(()=>{scrollTo(0,0);document.getElementById("ca-name")?.focus()},0)},
+  mgcaclose:()=>{UI.caf=null;MG.caErr="";render()},
+  mgcasave:()=>{mgCaRead();const f=UI.caf;if(!f.center.trim()){MG.caErr="Type the center name.";render();return}
+    if(f.id&&f.center.trim()!==f.orig&&f.n&&!confirm("Rename "+f.orig+" to "+f.center.trim()+"?\n\n"+f.n+" new hire"+(f.n===1?"":"s")+" placed at this center or doing OJT here will move to the new name."))return;
+    MG.caBusy="save";MG.caErr="";render();
+    srvDo("centerAccounts",f.id?{do:"update",id:f.id,center:f.center,email:f.email,leaders:f.leaders}:{do:"add",center:f.center,email:f.email,leaders:f.leaders},r=>{MG.caBusy="";MG.ca=r;MG.caMsg=r.msg||"Saved.";UI.caf=null;if(UI.cr)UI.cr=null;toast(r.msg||"Saved.");render()},e=>{MG.caBusy="";MG.caErr=(e&&e.message)||"Couldn't save.";render()})},
+  mgcaonoff:d=>{const c=MG.ca.centers.find(x=>x.id===d.v),on=!c.active;if(!on&&!confirm("Turn off "+c.center+"? It can no longer sign in and gets no reminder emails. You can turn it on again."))return;
+    MG.caBusy="row";render();srvDo("centerAccounts",{do:"update",id:c.id,active:on},r=>{MG.caBusy="";MG.ca=r;MG.caMsg=c.center+(on?" is on again.":" is off.");render()},e=>{MG.caBusy="";MG.caMsg="";toast((e&&e.message)||"Couldn't change it.");render()})},
+  mgcaresend:d=>{const c=MG.ca.centers.find(x=>x.id===d.v);MG.caBusy="row";render();srvDo("centerAccounts",{do:"resend",id:c.id},r=>{MG.caBusy="";MG.ca=r;MG.caMsg=r.msg;render()},e=>{MG.caBusy="";toast((e&&e.message)||"Couldn't send it.");render()})}
+});
 function mgPeople(){
   const r=UI.syncRes, rp=MG.res.repair;
   const sync=mgCard("Sync from the tracker","Adds new people from the Teacher Onboarding Tracker and updates changed details. Never touches passwords, progress or the assigned trainer, and never removes anyone. The tracker is only read.",
