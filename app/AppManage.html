@@ -284,11 +284,11 @@ function mgSlidePanel(I,s,checks,SL){
    </div></div>`+mgCard("Text","Saved when you leave a field.",`<div class="fgrid"><label>Title in the list<input class="inp" id="ms-title" data-mgc="slide" value="${esc(s.title)}"></label>${text?`<label>Small line above<input class="inp" id="ms-kicker" data-mgc="slide" value="${esc(s.kicker||"")}"></label>`:""}</div>
      ${text?`<label class="mglab">Heading<input class="inp" id="ms-heading" data-mgc="slide" value="${esc(s.heading||"")}"></label>${ta("bullets","Main points (one per line)",s.bullets,5)}<label class="mglab">Footer<input class="inp" id="ms-footer" data-mgc="slide" value="${esc(s.footer||"")}"></label>`:""}
      ${vid?ta("narr","About this video (optional, shown under the video)",s.narr,3):ta("narr","Narration (what the recording says, also read on reading-only slides)",s.narr,5)}
-     ${text?`<details class="mglay" ${lay.cols||lay.tbl||lay.q||lay.links?"open":""}><summary>Layout extras: columns, table, quote, links</summary><div class="stack">
+     ${text?`<details class="mglay" ${lay.cols||lay.tbl||lay.q?"open":""}><summary>Layout extras: columns, table, quote</summary><div class="stack">
        <label class="opt" style="padding:8px 10px"><input type="checkbox" id="ms-ol" data-mgc="slide" ${lay.ol?"checked":""}><span>Number the main points</span></label>
        ${ta("cols","Columns: first line is the title, next lines the points; an empty line between columns",lay.cols,4)}${ta("tbl","Table: headings on the first line, then one row per line; cells separated by |",lay.tbl,4)}
-       <div class="fgrid"><label>Quote<input class="inp" id="ms-q" data-mgc="slide" value="${esc(lay.q||"")}"></label><label>Note under the quote<input class="inp" id="ms-qi" data-mgc="slide" value="${esc(lay.qi||"")}"></label></div>
-       ${ta("links","Links",lay.links,3).replace("<textarea ","<textarea data-links=\"1\" ")}</div></details>`:""}`);
+       <div class="fgrid"><label>Quote<input class="inp" id="ms-q" data-mgc="slide" value="${esc(lay.q||"")}"></label><label>Note under the quote<input class="inp" id="ms-qi" data-mgc="slide" value="${esc(lay.qi||"")}"></label></div></div></details>`:""}
+     ${mgLinksBox(s)}`);
 }
 function mgChkOne(q,S,k){return `<div class="mgq" data-row="${esc(q.CheckID)}"><div class="row">${k?`<b>Question ${k}</b>`:`<b class="num">${esc(q.CheckID)}</b><label class="row" style="gap:6px;font-size:13px">After slide<select class="inp" data-mgc="chk" data-k="SlideNo" style="width:auto">${S.map(s=>`<option value="${s.no}" ${+q.SlideNo===s.no?"selected":""}>${s.no}</option>`).join("")}</select></label>`}<span class="sp"></span>${mgConfirm("qc:"+q.CheckID,"Delete","mgchkdel",`data-v="${esc(q.CheckID)}"`,"link")}</div>
     <label class="mglab">Question<input class="inp" data-mgc="chk" data-k="Question" value="${esc(q.Question)}"></label>
@@ -391,7 +391,7 @@ function mgEd(fn,args,after,opts){return mgDo({do:"ed",fn,args},r=>{after&&after
 function mgSlideData(){const id=UI.mod,s=MG.slides[id].find(x=>"slide:"+x.id===UI.mnode)||MG.slides[id][0];
   const g=k=>{const el=document.getElementById("ms-"+k);return el?el.value:undefined};
   const d={item:id,id:s.id,title:g("title"),narr:g("narr")};
-  if(!s.imgId){Object.assign(d,{kicker:g("kicker"),heading:g("heading"),bullets:g("bullets"),footer:g("footer")});const ol=document.getElementById("ms-ol");if(ol)d.lay={ol:ol.checked,cols:g("cols"),tbl:g("tbl"),q:g("q"),qi:g("qi"),links:g("links")}}
+  if(!s.imgId){Object.assign(d,{kicker:g("kicker"),heading:g("heading"),bullets:g("bullets"),footer:g("footer")});const ol=document.getElementById("ms-ol");if(ol)d.lay={ol:ol.checked,cols:g("cols"),tbl:g("tbl"),q:g("q"),qi:g("qi")}}
   return {s,d}}
 function mgQuizSave(){const Q=UI.quiz,I=MG.info[Q.id];return mgCall({do:"ed",fn:"edSaveModule",args:[{item:Q.id,title:I.title,minutes:I.minutes,desc:I.desc,quiz:Q.qs,pass:Q.pass}]}).then(()=>{I.questions=JSON.parse(JSON.stringify(Q.qs));I.pass=Q.pass;MG.dirty=true},e=>toast(e.message||"Couldn't save the questions."))}
 function mgOpenMod(id){UI.mod=id;UI.mnode="details";UI.quiz=null;UI.mgSure=null;UI.deckAsk=false;UI.tTab="courses";UI.cx="content";UI.tc=null;UI.sel=null;render();scrollTo(0,0)}
@@ -517,6 +517,8 @@ const MGC={
     mgCall({do:"rowSave",tab:"Items",id:UI.mod,set:{[k]:el.type==="number"&&el.value!==""?+el.value:el.value}}).then(r=>{const R=MG.rows.Items;if(R&&r.row){const i=R.rows.findIndex(x=>String(x.ItemID)===UI.mod);if(i>=0)R.rows[i]=Object.assign({},R.rows[i],r.row)}MG.dirty=true},e=>{if(err)err.textContent=e.message||"Not saved."})},
   slide:()=>{const {s,d}=mgSlideData();mgCall({do:"ed",fn:"edSaveText",args:[d]}).then(()=>{Object.assign(s,{title:d.title,narr:d.narr},d.heading!=null?{kicker:d.kicker,heading:d.heading,bullets:d.bullets,footer:d.footer}:{});if(d.lay)s.lay=Object.assign({},s.lay,d.lay);MG.dirty=true;
     const b=document.querySelector(`.mgtn[data-v="slide:${CSS.escape(s.id)}"] span:not(.num)`);},e=>toast(e.message||"Not saved."))},
+  slinks:el=>{const id=UI.mod,{s}=mgSlideData(),P=LK.parse(el.value);if(P.bad)return;
+    mgCall({do:"ed",fn:"edSaveLinks",args:[{item:id,id:s.id,links:P.rows.map(r=>({label:r.label,u:r.u}))}]}).then(r=>{if(r&&r.slide)s.links=r.slide.links;MG.dirty=true},e=>toast(e.message||"Links not saved."))},
   amode:el=>{const id=UI.mod,{s}=mgSlideData();mgCall({do:"ed",fn:"edSetSlideAudio",args:[{item:id,id:s.id,mode:el.value}]}).then(()=>{s.amode=el.value;MG.dirty=true;render()},e=>toast(e.message||"Not saved."))},
   img:async el=>{const f=el.files[0];if(!f)return;if(f.size>10e6){toast("Use an image under 10 MB.");return}const id=UI.mod,{s}=mgSlideData();toast("Uploading the picture…");
     const b64=await mgB64(f);mgEd("edImageUpload",[{item:id,id:s.id,name:f.name,b64}],()=>{delete MG.slides[id];MG.dirty=true})},
@@ -555,12 +557,12 @@ const LK={
     box.addEventListener("paste",e=>{const t=e.target;if(!t.matches('[data-lk="u"],[data-lk="l"]'))return;const txt=(e.clipboardData||window.clipboardData).getData("text"),P=LK.parse(txt);if(P.rows.length<2)return;   // one link pastes normally; several are split into rows
       e.preventDefault();const here=t.closest(".lk-row"),keep=read().filter((r,i)=>(r.label||r.u)&&!(here&&[...box.querySelectorAll(".lk-row")][i]===here&&!r.u));draw(keep.concat(P.rows));sync()});
     box.addEventListener("click",e=>{const b=e.target.closest("button[data-lk]");if(!b)return;const k=b.dataset.lk;
-      if(k==="add"){box.querySelector('[data-lk="rows"]').insertAdjacentHTML("beforeend",LK.row({}));const i=box.querySelectorAll('[data-lk="l"]');i[i.length-1].focus()}
+      if(k==="add"){box.querySelector('[data-lk="rows"]').insertAdjacentHTML("beforeend",LK.row({label:ta.dataset.deflabel||""}));const i=box.querySelectorAll(ta.dataset.deflabel?'[data-lk="u"]':'[data-lk="l"]');i[i.length-1].focus()}
       else if(k==="x"){b.closest(".lk-row").remove();sync();box.querySelector('[data-lk="add"]').focus()}
       else if(k==="mode"){const on=b.getAttribute("aria-pressed")!=="true";b.setAttribute("aria-pressed",on);b.textContent=on?"Back to link rows":"Edit as text";
         if(on){box.querySelector('[data-lk="rows"]').hidden=true;ta.hidden=false;ta.focus()}else{const P=LK.parse(ta.value);ta.hidden=true;box.querySelector('[data-lk="rows"]').hidden=false;if(P.bad){err("Some lines have no link. Fix them as text first.");b.setAttribute("aria-pressed","true");b.textContent="Back to link rows";ta.hidden=false;box.querySelector('[data-lk="rows"]').hidden=true;return}draw(P.rows);err("")}}});
     if(parsed.bad){draw([]);box.querySelector('[data-lk="rows"]').hidden=true;ta.hidden=false;const b=box.querySelector('[data-lk="mode"]');b.setAttribute("aria-pressed","true");b.textContent="Back to link rows";err("Some lines have no link, so they are shown as text. Fix them, then go back to the link rows.")}
-    else{draw(parsed.rows.length?parsed.rows:[{}]);ta.hidden=true}
+    else{draw(parsed.rows.length?parsed.rows:[{label:ta.dataset.deflabel||""}]);ta.hidden=true}
     ta.parentNode.insertBefore(box,ta);
   },
   scan(root){(root.querySelectorAll?root.querySelectorAll("textarea[data-links]:not([data-lkdone])"):[]).forEach(t=>{t.dataset.lkdone="1";LK.build(t)})}
@@ -576,7 +578,7 @@ function mgAfter(){const vp=document.getElementById("mgvprev");if(vp&&!vp._on){v
 setTimeout(()=>{let id=null,bk=null;try{id=sessionStorage.getItem("starlms.preview");bk=JSON.parse(sessionStorage.getItem("starlms.pvback")||"null");sessionStorage.removeItem("starlms.preview");sessionStorage.removeItem("starlms.pvback")}catch(e){}if(id&&UI.auth&&isMaster())mgPreviewOpen(id,bk&&bk.mod===id?bk:null)},0);
 /* Video slide preview in the editor: checks the video plays in the app and keeps its length up to date. */
 function mgVMeta(v){MG.vplay[v.getAttribute("src")]="ok";mgVShow();const c=MG.slides[UI.mod],s=c&&c.find(x=>"slide:"+x.id===UI.mnode)||null;
-  const d=Math.round(v.duration||0);if(s&&d>0&&Math.abs(d-(s.sec||0))>1&&!v._saved){v._saved=1;mgEd("edSlideVideo",[{item:UI.mod,id:s.id,sec:d}],()=>{s.sec=d},{quiet:true,keep:true}).then(()=>{const L=document.querySelector(".mgmedia b.num");if(L)L.textContent=mmss(d)})}}
+  const inf=s&&MG.vinfo[s.id]||{},d=Math.round(v.duration||0);if(s&&!(inf.sec>0)&&inf.done&&d>0&&Math.abs(d-(s.sec||0))>1&&!v._saved){v._saved=1;mgEd("edSlideVideo",[{item:UI.mod,id:s.id,sec:d}],()=>{s.sec=d},{quiet:true,keep:true}).then(()=>{const L=document.querySelector(".mgmedia b.num");if(L)L.textContent=mmss(d)})}}
 function mgVErr(v){MG.vplay[v.getAttribute("src")]="bad";mgVShow()}
 /* Video box (9 Dec 2026): the length comes from Google Drive (edVideoInfo); "Plays in the app" comes from the preview player. Typing the length is only a fallback. */
 MG.vinfo={};MG.vplay={};
@@ -587,7 +589,7 @@ function mgVidLine(s){const inf=MG.vinfo[s.id]||{},pl=MG.vplay[VURL(s.video)];
   return `<div id="mgvline" class="stack" style="gap:4px;font-size:13px"><div>${len} <button class="link" style="font-size:13px" data-act="mgvsecopen" data-v="${esc(s.id)}">Length wrong?</button></div><div id="mgvstat">${play}</div></div>`}
 function mgVShow(){const s=mgCurSlide(),el=document.getElementById("mgvline");if(s&&s.video&&el)el.outerHTML=mgVidLine(s)}
 function mgVInfo(){const s=mgCurSlide();if(!s||!s.video||MG.vinfo[s.id])return;MG.vinfo[s.id]={pending:1};
-  mgCall({do:"ed",fn:"edVideoInfo",args:[{item:UI.mod,id:s.id}]},{quiet:true}).then(r=>{MG.vinfo[s.id]=Object.assign({done:1},r||{});if(r&&r.saved>0)s.sec=r.saved;mgVShow()},()=>{MG.vinfo[s.id]={done:1};mgVShow()})}
+  mgCall({do:"ed",fn:"edVideoInfo",args:[{item:UI.mod,id:s.id}]},{quiet:true}).then(r=>{MG.vinfo[s.id]=Object.assign({done:1},r||{});if(r&&r.saved>0)s.sec=r.saved;mgVShow();const vp=document.getElementById("mgvprev");if(vp&&!(r&&r.sec>0)&&vp.readyState>=1)mgVMeta(vp)},()=>{MG.vinfo[s.id]={done:1};mgVShow()})}
 function mgVidQs(I,s,checks,SL){const qs=checks.filter(q=>+q.SlideNo===s.no);
   return `<div class="mgmedia"><span class="eyebrow">Questions after the video</span><small class="muted">Teachers answer these one by one after watching; each must be right to go on. Saved when you leave a box.</small>
    ${qs.map((q,k)=>mgChkOne(q,SL,k+1)).join("")||`<small class="t-bad">No questions yet: add 1 to 3 so teachers must answer them after watching.</small>`}
@@ -602,4 +604,8 @@ function mgPubForm(I){const nb=I.nextBatch||"";
    <p class="muted" style="margin:0;font-size:13px">The item it replaces is hidden from that batch on; earlier batches keep it and what they did.</p>`:""}
    <label class="opt" style="padding:8px 10px"><input type="checkbox" id="pub-all"><span>Every batch must do it, including people who started or finished already (changes their progress and reports)</span></label>
    <div class="row"><button class="btn btn-y" data-act="mgpublish">Publish</button><button class="link" data-act="mgsureoff">Cancel</button></div></div>`}
+/* "Links on this slide" (9 Dec 2026): every slide, as buttons under the slide (or the video). A new button starts with the slide's name. */
+function mgLinksBox(s){const txt=(s.links||[]).map(x=>x.label+" | "+x.u).join("\n"),dl=String(s.title||"").replace(/^New slide$/,"").trim();
+  return `<div class="mgmedia"><span class="eyebrow">Links on this slide</span><small class="muted">Buttons teachers can open (optional), shown under the ${s.video?"video":"slide"}. Write the button text and paste the link; saved when you leave a box. Up to 12.${(s.links||[]).some(x=>x.l!=null)?" Links from the Google Slides deck stay clickable on the picture too.":""}</small>
+   <textarea class="inp" id="ms-lks" data-links="1" data-mgc="slinks" data-deflabel="${esc(dl)}" rows="3">${esc(txt)}</textarea></div>`}
 /* end of AppManage */
