@@ -101,7 +101,7 @@ function srchMount(){let s=document.getElementById("srch");const show=!!UI.auth&
    document.addEventListener("click",e=>{if(SRCH.open&&!e.target.closest("#srch"))srchClose()})}
   s.hidden=!show;if(!show&&SRCH.open)srchClose()}
 /* Tabs in the header bar. Trainers: Home, Courses, Users, Settings. Participants: Home, Settings. On phones they fold into a menu. */
-function render(){UI.navOpen=false;try{AEL._wp=!AEL.paused&&AEL.isConnected}catch(e){}render0();try{vAttach()}catch(e){}fillMedia();navMount();srchMount();try{hlApply()}catch(e){}try{mgAfter()}catch(e){}}
+function render(){UI.navOpen=false;try{AEL._wp=!AEL.paused&&AEL.isConnected}catch(e){}render0();try{vAttach()}catch(e){}try{const c=ctx();if(c&&document.getElementById("ptime"))ccPaint(c,Math.min(c.p.pos||0,pdur(c)),pdur(c))}catch(e){}fillMedia();navMount();srchMount();try{hlApply()}catch(e){}try{mgAfter()}catch(e){}}
 function render0(){
   if(document.body)document.body.dataset.course=courseCtx();
   document.getElementById("who").innerHTML=whoChip();

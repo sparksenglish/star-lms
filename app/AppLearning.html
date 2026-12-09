@@ -255,7 +255,7 @@ function moduleView(u,it){
   <div class="player${part.read?" read":""}">
     <div class="row"><button class="pbtn" id="pbtn" data-act="play" aria-label="Play or pause">${playIco}</button>
       <div style="min-width:0"><b>Slide ${i+1} of ${N}</b><div class="ptime num" id="ptime">00:00 / ${mmss(part.est)}</div></div>
-      <button class="btn sp" style="background:rgba(255,255,255,.12);color:var(--on-navy)" data-act="rew">\u21ba Back 10s</button></div>
+      ${ccOk(part)?`<button class="btn sp ccbtn" style="background:rgba(255,255,255,${ccOn()?".28":".12"});color:var(--on-navy)" data-act="cc" aria-pressed="${ccOn()}" title="Subtitles">CC</button>`:""}<button class="btn ${ccOk(part)?"":"sp"}" style="background:rgba(255,255,255,.12);color:var(--on-navy)" data-act="rew">\u21ba Back 10s</button></div>
     <div class="track" id="track" data-act="seek" role="slider" aria-label="Position in this slide's audio">
       <div class="heard" id="heard"></div><div class="pos" id="ppos"></div><div class="knob" id="knob"></div></div>
     <div class="pmsg" id="pmsg"></div>
@@ -272,6 +272,26 @@ function moduleView(u,it){
   </section>`;
 }
 const frontierJust=(it,i)=>UI.justCleared===it.id+":"+i;
+/* Narration subtitles (9 Dec 2026): on by default (CC button, remembered on the device), over the bottom of the slide while its audio plays.
+   No timing data exists: the narration is cut into short lines and each line gets a share of the recording by its length. Not on video slides. */
+const CC_KEY="starlms.cc";
+const ccOn=()=>{try{return localStorage.getItem(CC_KEY)!=="off"}catch(e){return true}};
+const ccOk=part=>!!(part&&part.narr&&part.src&&!part.vid&&!part.view&&!part.read);
+const SUBQ={};
+function ccCut(r){const out=[];while(r.length>90){const h=r.slice(0,91);let k=-1;
+    for(let j=h.length-1;j>=35;j--)if(/[,;:\u2014\u2013]/.test(h[j])&&h[j+1]===" "){k=j+1;break}
+    if(k<0){k=h.lastIndexOf(" ");if(k<20)k=90}out.push(r.slice(0,k).trim());r=r.slice(k).trim()}if(r)out.push(r);return out}
+function ccLines(t){t=String(t||"").replace(/\s+/g," ").trim();if(SUBQ[t])return SUBQ[t];
+  const out=(t.match(/.+?(?:[.!?\u2026]+["\u201d')]*(?=\s|$)|$)/g)||[]).map(x=>x.trim()).filter(Boolean).flatMap(ccCut);
+  let tot=0;const w=out.map(l=>{const x=l.length+12;tot+=x;return x});let acc=0;
+  return SUBQ[t]=out.map((l,j)=>{const a=acc/tot;acc+=w[j];return {t:l,a,b:acc/tot}})}
+function ccPaint(c,pos,d){
+  let band=document.getElementById("ccband");
+  if(!ccOk(c.part)||!ccOn()||!(d>0)){if(band)band.remove();return}
+  if(!band){const host=document.querySelector("main .slidewrap, main .pslide");if(!host)return;band=document.createElement("div");band.id="ccband";band.className="ccband";band.setAttribute("aria-hidden","true");host.appendChild(band)}
+  const L=ccLines(c.part.narr),f=Math.min(.9999,Math.max(0,pos/d)),x=(playing()||pos>0.05)?L.find(l=>f>=l.a&&f<l.b):null,txt=x?x.t:"";
+  if(band.textContent!==txt){band.textContent=txt;band.hidden=!txt}
+}
 const playIco='<svg width="20" height="20" viewBox="0 0 24 24"><path fill="currentColor" d="M7 4v16l13-8z"/></svg>';
 const pauseIco='<svg width="20" height="20" viewBox="0 0 24 24"><path fill="currentColor" d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>';
 /* audio engine: one audio part per slide; the learner moves on manually */
@@ -314,6 +334,7 @@ function paintPlayer(){
   q("ptime").textContent=mmss(pos)+" / "+mmss(d);
   q("heard").style.width=fur/d*100+"%"; q("ppos").style.width=pos/d*100+"%"; q("knob").style.left=pos/d*100+"%";
   q("pbtn").innerHTML=playing()?pauseIco:playIco;
+  ccPaint(c,pos,d);
   const last=c.i===c.L.length-1;
   let m;
   if(UI.seekMsg) m=UI.seekMsg;

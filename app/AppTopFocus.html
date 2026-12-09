@@ -28,6 +28,10 @@
 .tf-q:last-child{border-bottom:0}.tf-q>div{flex:1 1 360px;min-width:0}
 .tf-amber{color:var(--warn)!important;font-weight:600}.tf-red{color:var(--bad)!important;font-weight:600}
 .tf-rev{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start;padding:16px 0 6px}
+.tf-rev.nolist .tf-panel{flex-basis:100%}
+.tf-lbtn{order:2;padding:8px 14px}
+.subview iframe{display:block;width:100%;height:min(72vh,760px);border:1px solid var(--line);border-radius:12px;background:#fff}
+.subview iframe.vid{height:auto;aspect-ratio:16/9;background:#000}
 .tf-list{flex:1 1 300px;min-width:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;max-height:520px;overflow-y:auto}
 .tf-pick{display:flex;gap:12px;align-items:center;width:100%;border:0;border-left:3px solid transparent;border-top:1px solid var(--line);background:var(--surface);text-align:left;font:inherit;color:var(--fg);padding:12px 16px;cursor:pointer}
 .tf-pick:first-child{border-top:0}.tf-pick:hover{background:var(--surface-2)}
@@ -83,10 +87,12 @@ function tfReview(D){
   const i=D.rev.indexOf(cur),nx=D.rev[i+1]||(i>0?D.rev[0]:null),u=cur.u,x=cur.x,age=x.at?Math.floor((Date.now()-x.at)/DAY):0;
   const list=D.rev.map(r=>{const a=r.x.at?Math.floor((Date.now()-r.x.at)/DAY):0;return `<button type="button" class="tf-pick" aria-current="${r.key===cur.key}" data-act="tfpick" data-v="${esc(r.key)}"><span><b>${esc(r.u.name)}</b><small>${esc(r.t.title)} \u00b7 ${esc(COURSE[r.c])} \u00b7 ${esc(tfBatch(r.u.batch))}</small></span><small class="${a>=3?"tf-amber":""}">${esc(tfAgo(r.x.at))}</small></button>`}).join("");
   const resub=x.status==="Resubmitted"||(!!x.fb&&revWaiting(x));
-  return `<div class="tf-rev"><div class="tf-list" role="list" aria-label="Tasks waiting">${list}</div>
-   <div class="tf-panel" id="tfpanel"><div class="row" style="align-items:flex-start;gap:12px;flex-wrap:wrap"><div style="flex:1 1 260px;min-width:0"><div class="eyebrow">${esc(COURSE[cur.c])} \u00b7 Task</div><h3>${esc(cur.t.title)}</h3>
+  const hid=rvListHidden(),lb=`<button type="button" class="btn btn-g tf-lbtn" data-act="rvlist" aria-pressed="${hid}">${hid?"Show list ("+D.rev.length+")":"Hide list"}</button>`;
+  return `<div class="tf-rev${hid?" nolist":""}">${hid?"":`<div class="tf-list" role="list" aria-label="Tasks waiting">${list}</div>`}
+   <div class="tf-panel" id="tfpanel"><div class="row" style="align-items:flex-start;gap:12px;flex-wrap:wrap">${lb}<div style="flex:1 1 260px;min-width:0"><div class="eyebrow">${esc(COURSE[cur.c])} \u00b7 Task</div><h3>${esc(cur.t.title)}</h3>
      <p class="muted" style="margin:2px 0 0;font-size:13px"><button class="link" style="font-size:13px;color:var(--navy)" data-act="sel" data-v="${esc(u.id)}">${esc(u.name)}</button> \u00b7 ${esc(u.path||"")}${u.center?" \u00b7 "+esc(u.center):""} \u00b7 ${esc(tfBatch(u.batch))} \u00b7 submitted ${esc(fmt(x.at))}${age>=3?` <span class="tf-amber">(${age} days ago)</span>`:""}</p></div>
-     ${x.link?`<a class="btn btn-g" href="${esc(x.link)}" target="_blank" rel="noopener">Open submission \u2197</a>`:""}</div>
+     ${x.link?`<a class="btn btn-g" href="${esc(x.link)}" target="_blank" rel="noopener">Open in new tab \u2197</a>`:""}</div>
+    ${subView(x.link)}
     ${hiAnswersHtml(cur.t.id,x)}
     ${x.note||x.colleague?`<p class="muted" style="margin:0;font-size:13px">${x.colleague?"With "+esc(x.colleague):""}${x.colleague&&x.note?" \u00b7 ":""}${x.note?esc(x.note):""}</p>`:""}
     ${resub&&x.fb?`<div class="tf-prev"><b style="font-weight:600">Resubmitted after your earlier feedback:</b> ${esc(x.fb)}</div>`:""}
@@ -94,6 +100,20 @@ function tfReview(D){
     <label for="tfrsc"><span>Score <span class="muted" style="font-weight:400">(optional, 0\u2013100; empty = 100 when approved)</span></span><input id="tfrsc" inputmode="numeric" maxlength="3" autocomplete="off"></label>
     <div class="tf-acts"><button class="btn btn-y" data-act="tfrev" data-st="Approved" data-v="${esc(cur.key)}" data-next="${esc(nx?nx.key:"")}">Approve</button><button class="btn btn-g" data-act="tfrev" data-st="Needs revision" data-v="${esc(cur.key)}" data-next="${esc(nx?nx.key:"")}">Ask for a revision</button>
      <span class="muted sp" style="font-size:13px">${nx?"Next: "+esc(nx.u.name)+" \u00b7 "+esc(nx.t.title):"Last task in the list"}</span></div></div></div>`}
+/* Read the submission inside Review (9 Dec 2026): Google's read-only preview of Docs, Slides, Sheets, PDFs and other Drive files, YouTube as a video.
+   Other links still open in a new tab. The list beside it can be hidden (remembered on this device). */
+const RVL_KEY="starlms.rvlist";
+const rvListHidden=()=>{try{return localStorage.getItem(RVL_KEY)==="hide"}catch(e){return false}};
+function subEmbed(link){const s=String(link||"").trim();let m;
+  if(!/^https:\/\//i.test(s))return null;
+  if((m=s.match(/^https:\/\/docs\.google\.com\/(document|spreadsheets|presentation)\/(?:u\/\d+\/)?d\/([\w-]{20,})/)))return {u:"https://docs.google.com/"+m[1]+"/d/"+m[2]+"/preview",k:{document:"Google Doc",spreadsheets:"Google Sheet",presentation:"Google Slides"}[m[1]]};
+  if((m=s.match(/^https:\/\/drive\.google\.com\/(?:u\/\d+\/)?file\/d\/([\w-]{20,})/))||(m=s.match(/^https:\/\/drive\.google\.com\/(?:open|uc)\?(?:.*&)?id=([\w-]{20,})/)))return {u:"https://drive.google.com/file/d/"+m[1]+"/preview",k:"Drive file"};
+  if((m=s.match(/^https:\/\/(?:www\.|m\.)?youtube\.com\/watch\?(?:.*&)?v=([\w-]{6,})/))||(m=s.match(/^https:\/\/youtu\.be\/([\w-]{6,})/))||(m=s.match(/^https:\/\/(?:www\.)?youtube\.com\/(?:shorts|embed|live)\/([\w-]{6,})/)))return {u:"https://www.youtube-nocookie.com/embed/"+m[1],k:"YouTube video",v:1};
+  return null}
+function subView(link){if(!link)return "";const e=subEmbed(link);
+  if(!e)return `<p class="muted" style="margin:0;font-size:13px">This link can't be shown here. Use <b>Open in new tab</b>.</p>`;
+  return `<div class="subview"><iframe src="${esc(e.u)}" title="Submission: ${esc(e.k)}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen class="${e.v?"vid":""}"></iframe>
+   <p class="muted" style="margin:6px 0 0;font-size:12.5px">${esc(e.k)}, read-only. Blank, or Google says you need access? Sign in to Google in this browser with an account that can open the file, or use <b>Open in new tab</b>.</p></div>`}
 function tfItem(u,meta,right,cls){return `<button type="button" class="tf-it" data-act="sel" data-v="${esc(u.id)}"><b>${esc(u.name)}</b><span>${meta}</span>${right?`<em class="${cls||""}">${right}</em>`:""}</button>`}
 function tfRows(D){
   const L=[
@@ -185,6 +205,7 @@ function trCentersView(){
       ${table}
       ${list.length?`<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="button" class="btn primary" data-act="crsend" ${!nSel.length||w?"disabled":""}>${C.busy==="send"?"Sending…":`Send to ${nSel.length} center${nSel.length===1?"":"s"}`}</button><span class="muted">${rcp} recipients in total (BCC counts toward the daily email limit)</span></div>`:""}</section>${preview}${res}${ld}</div>`}
 Object.assign(ACT,{
+  rvlist:()=>{const h=!rvListHidden();try{localStorage.setItem(RVL_KEY,h?"hide":"show")}catch(e){}render()},
   crsw:d=>{crKeep();const on=d.v==="1",c=UI.cr;c.busy="sw";render();srvDo("reminders",{key:"center",on},()=>{c.busy="";toast(on?"Center reminders are on.":"Center reminders are off.");crLoad()},e=>{c.busy="";toast((e&&e.message)||"Couldn't change it.");render()})},
   crb:d=>{crKeep();const c=UI.cr,s=new Set(c.bsel||[]);s.has(d.v)?s.delete(d.v):s.add(d.v);if(!s.size){toast("Keep at least one batch.");return}c.bsel=[...s];c.sel=null;c.pvd=null;render()},
   crgoca:()=>{UI.tTab="settings";UI.sx="centers";UI.sel=null;render();scrollTo(0,0)},

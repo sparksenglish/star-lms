@@ -37,6 +37,7 @@ const ACT={
     if(c.part.src){AEL.play().catch(()=>{UI.seekMsg="Tap play to start the audio.";paintPlayer()})}
     else{ENG.sim=setInterval(()=>{const k=ctx();if(!k){stopAudio();return}if(k.part.vid&&document.hidden)return;const d=pdur(k),t=Math.min(d,(k.p.pos||0)+(k.part.view?0.1:0.25));if(t>=d){tick(d);partEnded();return}tick(t)},100)}
     paintPlayer()},
+  cc:()=>{const on=!ccOn();try{localStorage.setItem(CC_KEY,on?"on":"off")}catch(e){}const b=document.querySelector('[data-act="cc"]');if(b){b.setAttribute("aria-pressed",on);b.style.background="rgba(255,255,255,"+(on?".28":".12")+")"}toast(on?"Subtitles on.":"Subtitles off.");paintPlayer()},
   rew:()=>{const c=ctx();if(!c)return;const t=Math.max(0,(c.p.pos||0)-10);if(c.part.src)AEL.currentTime=t;c.p.pos=t;UI.seekMsg="";paintPlayer()},
   jump:()=>{const c=ctx();if(!c||UI.uid!=="PV")return;const d=pdur(c),t=Math.max(0,d-3);if(!c.free)c.p.furthest=Math.max(c.p.furthest,t);if(c.part.src)AEL.currentTime=t;c.p.pos=t;UI.seekMsg="Jumped to the last 3 seconds of this slide (prototype only).";paintPlayer()},
   seek:(d,e)=>{const c=ctx();if(!c)return;const rc=document.getElementById("track").getBoundingClientRect(),dur=pdur(c),t=Math.max(0,Math.min(1,(e.clientX-rc.left)/rc.width))*dur;
