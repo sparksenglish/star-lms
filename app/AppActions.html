@@ -31,6 +31,7 @@ const ACT={
     if(it.type==="module"&&!P(UI.uid,it.id).started&&UI.uid!=="PV"){P(UI.uid,it.id).started=Date.now();log(UI.uid,"Started module",it.id);SRV.progress(it.id)}
     render();if(it.type==="module")loadPart(false);document.getElementById("app").scrollIntoView({block:"start"})},
   back:()=>{UI.open=null;UI.task=null;UI.quiz=null;UI.result=null;render()},
+  pvback:()=>{const b=UI.pvBack;stopAudio();UI.open=null;UI.task=null;UI.quiz=null;UI.result=null;UI.pvBack=null;if(b)Object.assign(UI,{mod:b.mod,mnode:b.mnode,cx:b.cx,tTab:b.tTab,tc:b.tc,cc:b.cc,ctab:b.ctab});render();scrollTo(0,0)},
   play:()=>{const c=ctx();if(!c)return;if(c.part.src&&!MEDIA.url[c.part.src]){loadPart(true);return}UI.seekMsg="";
     if(playing()){stopAudio();paintPlayer();return}
     const d0=pdur(c);if((c.p.pos||0)>=d0-0.3){c.p.pos=0;if(c.part.src)AEL.currentTime=0}

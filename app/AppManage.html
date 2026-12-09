@@ -441,7 +441,7 @@ Object.assign(ACT,{
   mgsearchone:d=>{const id=d.v;MG.busy["sw:"+id]=true;render();mgCall({do:"job",fn:"searchWords",args:{item:id}},{quiet:true}).then(r=>{(MG.res.sw??={})[id]={text:`${r.filled} of ${r.slides} slides have words${r.missing&&r.missing.length?" (not found in the deck: slide "+r.missing.join(", ")+")":""}.`}},e=>{(MG.res.sw??={})[id]={err:e.message||"Couldn't read the deck."}}).finally(()=>{MG.busy["sw:"+id]=false;render()})},
   mgswall:async()=>{const L=(MG.mods||[]).filter(m=>m.program===MG_P[UI.cprog||"onb"]&&m.deck);MG.busy.swall=true;render();for(const m of L){await ACT.mgsearchone({v:m.id})}MG.busy.swall=false;render()},
   mgaudio:d=>{const id=UI.mod;mgEd("edSetModuleAudio",[{item:id,on:d.v==="on"}],()=>{mgChanged(id)})},
-  mgpreview:()=>{const id=UI.mod;if(MG.info[id]&&MG.info[id].draft){mgDraftPreview(id);return}if(MG.dirty||!BY[id]){try{sessionStorage.setItem("starlms.preview",id)}catch(e){}toast("Loading the latest content…");location.reload();return}mgPreviewOpen(id)},
+  mgpreview:()=>{const id=UI.mod;if(MG.info[id]&&MG.info[id].draft){mgDraftPreview(id);return}if(MG.dirty||!BY[id]){try{sessionStorage.setItem("starlms.preview",id);sessionStorage.setItem("starlms.pvback",JSON.stringify(mgBackState(id)))}catch(e){}toast("Loading the latest content…");location.reload();return}mgPreviewOpen(id)},
   /* slides */
   mgslideadd:d=>{const id=UI.mod;mgEd("edAdd",[{item:id,after:d.v||""}],r=>{mgChanged(id);UI.mnode="slide:"+r.id})},
   mgslidemove:d=>{const id=UI.mod,{s}=mgSlideData();mgEd("edMove",[{item:id,id:s.id,dir:+d.v}],()=>{delete MG.slides[id]})},
@@ -493,10 +493,12 @@ Object.assign(ACT,{
    so it never counts anywhere and nobody else sees it. Loaded fresh each time, so the latest edits show. */
 function mgDraftPreview(id){mgDo({do:"draftPreview",id},r=>{if(!r||!r.item)return;const it=mkItem(r.item),sid=r.item.SessionID;
   it.s=SN[sid]||(SESSIONS.filter(S=>S.c===PMAP[r.item.ProgramID]).slice(-1)[0]||SESSIONS[0]).n;it.draft=1;BY[id]=it;
-  PARTS[id]=(r.slides||[]).slice().sort((a,b)=>num(a.SlideNo,0)-num(b.SlideNo,0)).map(mkPart);if(!PARTS[id].length)delete PARTS[id];
+  const bk=mgBackState(id);PARTS[id]=(r.slides||[]).slice().sort((a,b)=>num(a.SlideNo,0)-num(b.SlideNo,0)).map(mkPart);if(!PARTS[id].length)delete PARTS[id];
   it.secs=(PARTS[id]||[]).reduce((a,x)=>a+x.est,0);delete CCQ[id];(r.checks||[]).forEach(addCheck);
-  delete ((DB.progress||{}).PV||{})[id];mgPreviewOpen(id);toast("Previewing the draft. Participants can't see it until you publish it.")},{keep:true})}
-function mgPreviewOpen(id){const it=BY[id];if(!it){toast("This item isn't in the course yet. Publish it first.");return}UI.cx="teach";UI.mod=null;UI.tTab="courses";UI.tc=cOf(it);UI.cc=UI.tc;UI.ctab="content";UI.open=id;UI.sel=null;render();scrollTo(0,0)}
+  delete ((DB.progress||{}).PV||{})[id];mgPreviewOpen(id,bk);toast("Previewing the draft. Participants can't see it until you publish it.")},{keep:true})}
+/* Preview from the editor remembers where you were, so "Back to the editor" returns to the same module and slide (9 Dec 2026). */
+const mgBackState=id=>({mod:id,mnode:UI.mnode||null,cx:UI.cx,tTab:UI.tTab,tc:UI.tc,cc:UI.cc,ctab:UI.ctab});
+function mgPreviewOpen(id,back){const it=BY[id];if(!it){toast("This item isn't in the course yet. Publish it first.");return}UI.pvBack=back||(UI.mod===id?mgBackState(id):null);UI.cx="teach";UI.mod=null;UI.tTab="courses";UI.tc=cOf(it);UI.cc=UI.tc;UI.ctab="content";UI.open=id;UI.sel=null;render();scrollTo(0,0)}
 
 /* ---------- changes (fields save when you leave them) ---------- */
 const MGC={
@@ -571,7 +573,7 @@ function mgAfter(){const vp=document.getElementById("mgvprev");if(vp&&!vp._on){v
   if(UI.vqFocus){const el=document.querySelector(`[data-row="${UI.vqFocus}"] input[data-k="Question"]`);if(el){UI.vqFocus=null;el.focus();el.scrollIntoView({block:"center"})}}
   document.querySelectorAll("audio[data-maud]").forEach(el=>{const ref=el.getAttribute("data-maud");el.removeAttribute("data-maud");mediaGet(ref).then(u=>{el.src=u}).catch(()=>{})})}
 /* "Preview as participant" after a change reloads the app for the latest content, then opens the item */
-setTimeout(()=>{let id=null;try{id=sessionStorage.getItem("starlms.preview");sessionStorage.removeItem("starlms.preview")}catch(e){}if(id&&UI.auth&&isMaster())mgPreviewOpen(id)},0);
+setTimeout(()=>{let id=null,bk=null;try{id=sessionStorage.getItem("starlms.preview");bk=JSON.parse(sessionStorage.getItem("starlms.pvback")||"null");sessionStorage.removeItem("starlms.preview");sessionStorage.removeItem("starlms.pvback")}catch(e){}if(id&&UI.auth&&isMaster())mgPreviewOpen(id,bk&&bk.mod===id?bk:null)},0);
 /* Video slide preview in the editor: checks the video plays in the app and keeps its length up to date. */
 function mgVMeta(v){MG.vplay[v.getAttribute("src")]="ok";mgVShow();const c=MG.slides[UI.mod],s=c&&c.find(x=>"slide:"+x.id===UI.mnode)||null;
   const d=Math.round(v.duration||0);if(s&&d>0&&Math.abs(d-(s.sec||0))>1&&!v._saved){v._saved=1;mgEd("edSlideVideo",[{item:UI.mod,id:s.id,sec:d}],()=>{s.sec=d},{quiet:true,keep:true}).then(()=>{const L=document.querySelector(".mgmedia b.num");if(L)L.textContent=mmss(d)})}}

@@ -129,7 +129,7 @@ function questionsCard(u){
   return `<section class="card stack"><h2>My questions</h2>${mine.length?`<p class="muted" style="margin:0">${isST(u)?"Your Teacher Leader or L&D goes over your Senior Teacher Mastery questions at your next check-in.":`Your trainer goes over onboarding questions in the Readiness Discussion at the end of Session 2 or Session 4, and presale questions in your presale simulation.`}</p>${qList(mine,false)}`:`<p class="muted" style="margin:0">You haven't asked any questions yet. On any module slide, open "Have a question about this slide?" to send one to your trainer.</p>`}</section>`;
 }
 function previewHead(it){
-  return `<button class="backpill" data-act="back"><span aria-hidden="true">\u2190</span> Back to ${COURSE[cOf(it)]}</button>
+  return `${UI.pvBack&&UI.pvBack.mod===it.id?`<button class="backpill" data-act="pvback"><span aria-hidden="true">\u2190</span> Back to the editor</button>`:`<button class="backpill" data-act="back"><span aria-hidden="true">\u2190</span> Back to ${COURSE[cOf(it)]}</button>`}
   <div class="row" style="margin-top:8px"><div style="min-width:0"><div class="eyebrow">${sLab(it.s)} \u00b7 ${it.code} \u00b7 ${KN(it)} \u00b7 ${durTxt(it)}</div><h2 style="margin-top:4px">${esc(it.title)}</h2></div><span class="chip c-wait sp">Trainer preview</span></div>
   <p class="muted" style="margin:6px 0 0;max-width:62ch">${esc(it.desc)}</p>`;
 }
