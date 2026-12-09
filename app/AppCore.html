@@ -15,19 +15,21 @@ const SESSIONS=C0.sessions.filter(s=>PMAP[s.ProgramID]).sort((a,b)=>PROG_ORDER.i
 const CPMODE=SESSIONS.some(S=>S.c==="psr"&&/^PSR-C\d/.test(S.sid));
 const SN=Object.fromEntries(SESSIONS.map(S=>[S.sid,S.n]));
 const RULE_OF={attendance_record:"trainer_marked"};
-const ITEMS=C0.items.filter(r=>SN[r.SessionID]).sort((a,b)=>SN[a.SessionID]-SN[b.SessionID]||num(a.Order,0)-num(b.Order,0)).map(r=>{
+const ITEMS=C0.items.filter(r=>SN[r.SessionID]).sort((a,b)=>SN[a.SessionID]-SN[b.SessionID]||num(a.Order,0)-num(b.Order,0)).map(r=>mkItem(r));
+function mkItem(r){
   let code=String(r.Code==null?"":r.Code);if(/^\d+$/.test(code))code+=".0";
   const it={id:r.ItemID,s:SN[r.SessionID],code,title:String(r.Title||""),type:r.Type,dur:num(r.DurationMin,0),pre:sp(r.Prerequisites,/[,\s]+/),desc:String(r.Description||""),slides:r.SlidesURL||"",
     rule:RULE_OF[r.CompletionRule]||r.CompletionRule,retake:r.RetakeRule||"",pass:num(r.PassPct,null),fmt:String(r.Format||""),from:num(r.BatchFrom,0),before:num(r.BatchBefore,0),rep:String(r.Replaces||"")};
   if(CPMODE&&r.Type==="reflection"&&PMAP[r.ProgramID]==="psr"&&it.title==="Session reflection")it.title="Checkpoint reflection";
   if(r.MeetURL)it.meet=String(r.MeetURL);
-  return it});
+  return it}
 /* Slides \u2192 PARTS (one entry per slide). Images and audio are Drive file ids, loaded through the server. */
 const DRV=v=>{const m=String(v||"").match(/[-\w]{25,}/);return m?"drv:"+m[0]:""};
 const READ_SEC=5, OFF_RE=/^(off|no|false|0|reading)$/i, ON_RE=/^(on|yes|true|1|audio)$/i;
 const AUD_OFF=Object.fromEntries(C0.items.map(r=>[r.ItemID,OFF_RE.test(String(r.Audio||"").trim())]));
 const PARTS={};
-C0.slides.slice().sort((a,b)=>num(a.SlideNo,0)-num(b.SlideNo,0)).forEach(r=>{
+C0.slides.slice().sort((a,b)=>num(a.SlideNo,0)-num(b.SlideNo,0)).forEach(r=>(PARTS[r.ItemID]??=[]).push(mkPart(r)));
+function mkPart(r){
   const p={n:num(r.SlideNo,0),on:String(r.OnScreenTitle||""),narr:String(r.Narration||""),est:num(r.EstSec,30)};
   if(r.Kicker!=null)p.k=String(r.Kicker);
   if(r.Heading!=null)p.h=String(r.Heading);
@@ -38,19 +40,20 @@ C0.slides.slice().sort((a,b)=>num(a.SlideNo,0)-num(b.SlideNo,0)).forEach(r=>{
   const a=DRV(r.AudioURL);if(a)p.src=a;
   const am=String(r.Audio||"").trim();if(OFF_RE.test(am)||(!ON_RE.test(am)&&AUD_OFF[r.ItemID])){p.read=1;p.view=1;p.est=READ_SEC;delete p.src}
   if(p.video&&/^[-\w]{20,}$/.test(String(p.video))){p.vid=String(p.video);p.src="vid:"+p.vid;delete p.read;delete p.view;delete p.img;p.est=num(r.EstSec,60)}   /* video slide (Drive), 9 Dec 2026 */
-  (PARTS[r.ItemID]??=[]).push(p)});
+  return p}
 const BY=Object.fromEntries(ITEMS.map(i=>[i.id,i]));
 for(const id in PARTS)if(BY[id])BY[id].secs=PARTS[id].reduce((a,x)=>a+x.est,0);
 for(const id in PARTS)if(BY[id]&&PARTS[id].length&&PARTS[id].every(x=>x.read))BY[id].reading=1;   /* every slide is a reading slide */
 /* Quick checks and gates \u2192 CCQ[item][slide]; TA versions sit under .ta */
 const CCQ={};
 const ccqObj=r=>{
-  if((r.Type||"mcq")==="mcq"){const q={q:String(r.Question||""),o:[r.OptionA,r.OptionB,r.OptionC].filter(x=>x!==undefined&&x!=="").map(String),a:"ABC".indexOf(String(r.Answer||"").trim().toUpperCase()),why:String(r.Explanation||"")};
+  if(/^(mcq?|multiple choice)?$/i.test(String(r.Type||"").trim())){const q={q:String(r.Question||""),o:[r.OptionA,r.OptionB,r.OptionC].filter(x=>x!==undefined&&x!=="").map(String),a:"ABC".indexOf(String(r.Answer||"").trim().toUpperCase()),why:String(r.Explanation||"")};
     const fb=[r.FeedbackA,r.FeedbackB,r.FeedbackC];if(fb.some(x=>x!==undefined&&x!=="")){q.fb=fb.map(x=>x==null?"":String(x)).slice(0,q.o.length);while(q.fb.length&&q.fb[q.fb.length-1]==="")q.fb.pop()}return q}
   const ex=pj(r.ExtraJSON,{}),q={type:r.Type,...ex};if(r.Question&&r.Question!==ex.title)q.q=String(r.Question);return q};
-C0.checks.forEach(r=>{const box=(CCQ[r.ItemID]??={}),n=num(r.SlideNo,0);
+C0.checks.forEach(r=>addCheck(r));
+function addCheck(r){const box=(CCQ[r.ItemID]??={}),n=num(r.SlideNo,0);
   if(/teaching assistant/i.test(r.Audience||"")){const t=ccqObj(r);(box[n]??={}).ta={q:t.q,o:t.o,a:t.a,why:t.why,...(t.fb?{fb:t.fb}:{})}}
-  else{const o=ccqObj(r),cur=box[n];if(cur&&(cur.q||cur.type))(cur.more??=[]).push(o);else box[n]=Object.assign(o,cur&&cur.ta?{ta:cur.ta}:{})}});   /* several questions on one slide (video gate questions) go to .more */
+  else{const o=ccqObj(r),cur=box[n];if(cur&&(cur.q||cur.type))(cur.more??=[]).push(o);else box[n]=Object.assign(o,cur&&cur.ta?{ta:cur.ta}:{})}}   /* several questions on one slide (video gate questions) go to .more */
 /* Test questions (answers stay on the server) */
 const QBANK={};
 C0.questions.slice().sort((a,b)=>num(a.QNo,0)-num(b.QNo,0)).forEach(r=>(QBANK[r.ItemID]??=[]).push({topic:String(r.Topic||""),text:String(r.Question||""),opts:[r.A,r.B,r.C,r.D].filter(x=>x!==undefined&&x!=="").map(String),sa:String(r.Type||"").trim().toUpperCase()==="SA"}));
