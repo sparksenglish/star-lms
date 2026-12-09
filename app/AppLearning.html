@@ -122,7 +122,8 @@ function gmailErr(v){
 }
 const ccqRaw=(it,i)=>(CCQ[it.id]||{})[(partsOf(it)[i]||{}).n];
 /* Teaching Assistants see the TA version of a check when one exists; everyone else sees the teacher version. */
-const ccqFor=(it,i)=>{const q=ccqRaw(it,i);return q&&q.ta&&UI.role==="teacher"&&UBY[UI.uid]?.type==="ta"?{...q,...q.ta,ta:null,isTA:true}:q};
+const ccqN=(it,i)=>{const r=ccqRaw(it,i);return r?1+((r.more||[]).length):0}, ccqK=(it,i)=>Math.min((UI.gq||{})[it.id+":"+i]||0,Math.max(0,ccqN(it,i)-1));
+const ccqFor=(it,i)=>{const r=ccqRaw(it,i),k=r?ccqK(it,i):0,q=k&&r.more?r.more[k-1]:r;return q&&q.ta&&UI.role==="teacher"&&UBY[UI.uid]?.type==="ta"?{...q,...q.ta,ta:null,isTA:true}:q};
 function questionsCard(u){
   const mine=DB.questions[u]||[];
   return `<section class="card stack"><h2>My questions</h2>${mine.length?`<p class="muted" style="margin:0">${isST(u)?"Your Teacher Leader or L&D goes over your Senior Teacher Mastery questions at your next check-in.":`Your trainer goes over onboarding questions in the Readiness Discussion at the end of Session 2 or Session 4, and presale questions in your presale simulation.`}</p>${qList(mine,false)}`:`<p class="muted" style="margin:0">You haven't asked any questions yet. On any module slide, open "Have a question about this slide?" to send one to your trainer.</p>`}</section>`;
@@ -205,7 +206,8 @@ function moduleView(u,it){
   const i=Math.min(p.part,N-1), part=L[i], done=!!p.done, frontier=i===p.heard&&!done;
   const pending=frontier&&p.ended&&ccqFor(it,i);
   const lk=part.links||[];
-  const stage=part.img?`<div class="slidewrap"><img class="slideimg" ${mimg(part.img)} alt="Slide ${i+1}: ${esc(part.on)}">${lk.map(x=>`<a class="hot" href="${esc(x.u)}" target="_blank" rel="noopener" style="left:${x.l}%;top:${x.t}%;width:${x.w}%;height:${x.h}%" title="${esc(x.label)}" aria-label="${esc(x.label)}"></a>`).join("")}</div>${lk.length?`<div class="linkrow"><span class="eyebrow">Links on this slide</span>${[...new Map(lk.map(x=>[x.u,x])).values()].map(x=>`<a class="lchip" href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.label)} \u2197</a>`).join("")}</div>`:""}`
+  const stage=part.vid?((UI.vfail||{})[part.vid]?`<div class="slidewrap" style="background:#000"><iframe src="https://drive.google.com/file/d/${encodeURIComponent(part.vid)}/preview" allow="autoplay; fullscreen" allowfullscreen title="Video for slide ${i+1}" style="display:block;width:100%;aspect-ratio:16/9;border:0"></iframe></div><p class="muted" style="margin:6px 0 0;font-size:13px">The video plays in Google's player here. Watch all of it: the questions open after ${mmss(part.est)} while this page stays open.</p>`:`<div class="slidewrap" id="vslot" style="background:#000;aspect-ratio:16/9" aria-label="Video for slide ${i+1}: ${esc(part.on)}"></div>`)
+   :part.img?`<div class="slidewrap"><img class="slideimg" ${mimg(part.img)} alt="Slide ${i+1}: ${esc(part.on)}">${lk.map(x=>`<a class="hot" href="${esc(x.u)}" target="_blank" rel="noopener" style="left:${x.l}%;top:${x.t}%;width:${x.w}%;height:${x.h}%" title="${esc(x.label)}" aria-label="${esc(x.label)}"></a>`).join("")}</div>${lk.length?`<div class="linkrow"><span class="eyebrow">Links on this slide</span>${[...new Map(lk.map(x=>[x.u,x])).values()].map(x=>`<a class="lchip" href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.label)} \u2197</a>`).join("")}</div>`:""}`
    :part.h?pslide(part,i,N)+(lk.length?`<div class="linkrow"><span class="eyebrow">Links on this slide</span>${lk.map(x=>`<a class="lchip" href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.label)} \u2197</a>`).join("")}</div>`:""):`<div class="stage"><div class="stack" style="gap:6px;max-width:46ch"><span class="eyebrow" style="color:var(--yellow)">Slide ${i+1} of ${N}</span><b style="font-size:clamp(17px,2.6vw,24px);line-height:1.3">${esc(part.on)}</b><small style="color:var(--on-navy-muted)">${part.ph?"Slides and audio for this module haven't been added yet.":"The slide image appears here once the deck is added."}</small></div></div>`;
   const strip=L.map((x,j)=>{const h=j<p.heard||done,ok=j<=p.heard||done;return `<button class="pt ${h?"h":""} ${j===i?"cur":""}" data-act="part" data-v="${j}" ${ok?"":"disabled"} aria-label="Slide ${j+1}${h?", complete":ok?"":", locked"}">${h&&j!==i?"\u2713":j+1}</button>`}).join("");
   const cleared=i<p.heard||done, last=i===N-1;
@@ -243,9 +245,9 @@ function moduleView(u,it){
      <div class="rv wrong" id="gmerr" ${UI.gmErr?"":"hidden"}>${esc(UI.gmErr||"")}</div>
      <div class="row"><button class="btn btn-n" type="submit">Submit and continue</button><span class="muted" style="font-size:12.5px">Only @gmail.com addresses are accepted.</span></div></form>`
    :(!q&&gm&&ccqFor(it,i)?.type==="gmail")?`<div class="ccq ok"><b>Sparks Gmail saved:</b> <span class="num">${esc(gm.email)}</span><div style="font-size:12.5px;margin-top:4px">This is now your sign-in email. Your password stays the same.</div></div>`
-   :q?`<div class="ccq stack" style="gap:10px"><div class="eyebrow">Quick check \u00b7 Slide ${i+1}</div><b style="font-size:15px">${esc(q.q)}</b>
+   :q?`<div class="ccq stack" style="gap:10px"><div class="eyebrow">${ccqN(it,i)>1?`Question ${ccqK(it,i)+1} of ${ccqN(it,i)}`:"Quick check"} \u00b7 Slide ${i+1}</div><b style="font-size:15px">${esc(q.q)}</b>
      <fieldset class="stack" style="gap:8px;border:0;margin:0;padding:0">${q.o.map((o,j)=>`<label class="opt"><input type="radio" name="ccq" id="ccq${j}" value="${j}"><span>${esc(o)}</span></label>`).join("")}</fieldset>
-     ${fb&&!fb.ok?`<div class="rv wrong">${q.fb&&q.fb[fb.sel]?esc(q.fb[fb.sel])+" Try again.":"Not quite. Replay the slide if you need to, then try again."}</div>`:""}
+     ${fb&&!fb.ok?`<div class="rv wrong">${q.fb&&q.fb[fb.sel]?esc(q.fb[fb.sel])+" Try again.":(part.vid?"Not quite. Watch that part of the video again, then try again.":"Not quite. Replay the slide if you need to, then try again.")}</div>`:""}
      <div class="row"><button class="btn btn-n" data-act="ccqcheck">Check answer</button><span class="muted" style="font-size:12.5px">Answer correctly to unlock the next slide.</span></div></div>`
    :(fb&&fb.ok?`<div class="ccq ok"><b>Correct.</b> ${esc(fb.why)}</div>`:"");
   return `<section class="card stack">${pv?previewHead(it):itemHead(u,it)}
@@ -261,7 +263,7 @@ function moduleView(u,it){
   </div>
   ${pv?previewCheck(ccqFor(it,i),i):ccqCard}
   <div class="stack" style="gap:8px"><div class="row"><span class="eyebrow">Slides</span><span class="muted num sp" style="font-size:12.5px">${pv?N+" slides":(done?N:p.heard)+" of "+N+" complete"}</span></div><div class="parts">${strip}</div></div>
-  ${part.narr&&(!part.view||pv)?`<details ${part.src?"":"open"}><summary>${part.src?"Transcript for this slide":"Narration for this slide (audio coming soon)"}</summary><p class="muted" style="margin:8px 0 0;max-width:65ch">${esc(part.narr)}</p></details>`:""}
+  ${part.narr&&(!part.view||pv)?`<details ${part.src?"":"open"}><summary>${part.vid?"About this video":part.src?"Transcript for this slide":"Narration for this slide (audio coming soon)"}</summary><p class="muted" style="margin:8px 0 0;max-width:65ch">${esc(part.narr)}</p></details>`:""}
   ${pv?scriptBox(it):""}
   ${pv?TASKS.filter(t=>t.after===it.id).map(t=>`<div class="eyebrow" style="margin-top:6px">Shown after this module</div>`+taskCard("PV",t).replace('<section class="card stack"','<section class="stack" style="border:1px dashed var(--line);border-radius:14px;padding:16px"')).join(""):""}
   ${it.slides&&i===N-1?`<a class="btn btn-g" href="${it.slides}" target="_blank" rel="noopener">Open the full deck in Google Slides \u2197</a>`:""}
@@ -273,7 +275,11 @@ const frontierJust=(it,i)=>UI.justCleared===it.id+":"+i;
 const playIco='<svg width="20" height="20" viewBox="0 0 24 24"><path fill="currentColor" d="M7 4v16l13-8z"/></svg>';
 const pauseIco='<svg width="20" height="20" viewBox="0 0 24 24"><path fill="currentColor" d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>';
 /* audio engine: one audio part per slide; the learner moves on manually */
-const AEL=new Audio(); AEL.preload="auto";
+/* One media element plays slide audio and (since 9 Dec 2026) slide videos: a <video> plays MP3s too. On a video slide it sits in #vslot. */
+const AEL=document.createElement("video"); AEL.preload="auto"; AEL.playsInline=true; AEL.setAttribute("playsinline",""); AEL.setAttribute("disablepictureinpicture",""); AEL.setAttribute("controlslist","nodownload noplaybackrate");
+AEL.addEventListener("click",()=>ACT.play());
+function vFail(c,why){if(!c||!c.part.vid||(UI.vfail||{})[c.part.vid])return;(UI.vfail??={})[c.part.vid]=why||1;clearTimeout(UI.vTo);AEL.removeAttribute("src");delete c.part.src;c.part.view=1;UI.seekMsg="";render();loadPart(false)}
+function vAttach(){const s=document.getElementById("vslot");if(s){if(AEL.parentNode!==s){const was=AEL._wp;s.appendChild(AEL);AEL.style.cssText="width:100%;height:100%;display:block;background:#000;object-fit:contain";if(was)AEL.play().catch(()=>{})}}else if(AEL.isConnected)AEL.remove()}
 const ENG={sim:null};
 function stopAudio(){if(!AEL.paused||ENG.sim){const c=ctx();if(c)SRV.progress(c.it.id)}AEL.pause();if(ENG.sim){clearInterval(ENG.sim);ENG.sim=null}}
 const playing=()=>!AEL.paused||!!ENG.sim;
@@ -281,7 +287,8 @@ const previewing=()=>UI.role==="trainer"&&(UI.tTab==="content"||(UI.tTab==="cour
 function ctx(){const it=BY[UI.open];if(!it||it.type!=="module"||!(UI.role==="teacher"||previewing()))return null;const p=P(UI.uid,it.id),L=partsOf(it);p.heard??=0;p.part??=0;const i=Math.min(p.part,L.length-1);
   const review=i<p.heard||!!p.done;return {it,p,L,i,part:L[i],review,free:review||(i===p.heard&&!!p.ended)}}
 const pdur=c=>(c.part.src&&isFinite(AEL.duration)&&AEL.duration>0)?AEL.duration:c.part.est;
-function loadPart(auto){const c=ctx();if(!c)return;stopAudio();const start=c.free?0:c.p.furthest;c.p.pos=start;UI.seekMsg="";
+function loadPart(auto){const c=ctx();if(!c)return;stopAudio();clearTimeout(UI.vTo);if(c.part.vid&&(UI.vfail||{})[c.part.vid]){delete c.part.src;c.part.view=1}
+  if(c.part.vid&&c.part.src){MEDIA.url[c.part.src]=VURL(c.part.vid);UI.vTo=setTimeout(()=>{const k=ctx();if(k&&k.part===c.part&&!(AEL.readyState>=1))vFail(k,"slow")},20000)}const start=c.free?0:c.p.furthest;c.p.pos=start;UI.seekMsg="";
   if(c.part.src){const u=MEDIA.url[c.part.src];
     if(!u){AEL.removeAttribute("src");UI.seekMsg="Loading audio\u2026";paintPlayer();
       mediaGet(c.part.src).then(()=>{const k=ctx();if(k&&k.part===c.part)loadPart(auto)}).catch(()=>{const k=ctx();if(k&&k.part===c.part){UI.seekMsg="This slide's audio couldn't load. Tap play to try again.";paintPlayer()}});return}
@@ -299,7 +306,8 @@ AEL.addEventListener("ended",partEnded);
 AEL.addEventListener("loadedmetadata",paintPlayer);
 AEL.addEventListener("play",paintPlayer);AEL.addEventListener("pause",paintPlayer);
 AEL.addEventListener("seeking",()=>{const c=ctx();if(!c||c.free)return;if(AEL.currentTime>c.p.furthest+0.75){AEL.currentTime=c.p.furthest;UI.seekMsg="You can't skip ahead. Keep listening, or go back to replay a part.";paintPlayer()}});
-AEL.addEventListener("error",()=>{if(AEL.getAttribute("src")){UI.seekMsg="This audio file couldn't be loaded.";paintPlayer()}});
+AEL.addEventListener("loadedmetadata",()=>clearTimeout(UI.vTo));
+AEL.addEventListener("error",()=>{const c=ctx();if(c&&c.part.vid&&AEL.getAttribute("src")){vFail(c,"error");return}if(AEL.getAttribute("src")){UI.seekMsg="This audio file couldn't be loaded.";paintPlayer()}});
 function paintPlayer(){
   const c=ctx(), q=id=>document.getElementById(id); if(!c||!q("ptime")) return;
   const d=pdur(c), pos=Math.min(c.p.pos||0,d), fur=c.free?d:Math.min(c.p.furthest,d);
@@ -312,7 +320,10 @@ function paintPlayer(){
   else if(previewing()) m=(c.part.read?"Reading slide: no audio; participants wait "+READ_SEC+" s before Next. ":"")+"Preview: every slide is unlocked. Use Previous, Next or the slide numbers to move around.";
   else if(c.p.done) m="You've completed this module. Replay any slide freely.";
   else if(c.i<c.p.heard) m=last?"Slide complete. Select Complete module to finish.":"Slide complete. Select Next slide when you're ready.";
-  else if(c.p.ended) m="Answer the quick check below to unlock the next slide.";
+  else if(c.p.ended) m=c.part.vid?"Answer the question"+(ccqN(c.it,c.i)>1?"s":"")+" below to unlock the next slide.":"Answer the quick check below to unlock the next slide.";
+  else if(c.part.vid&&c.part.view) m="Watch the video in Google's player. The questions open in "+Math.max(0,Math.ceil(pdur(c)-(c.p.pos||0)))+" s (the timer pauses while you're on another tab or app).";
+  else if(c.part.vid&&!playing()&&!(c.p.pos>0)) m="Press \u25b6 Play to watch. The questions open when the video ends.";
+  else if(c.part.vid) m="Watch to the end. You can pause and go back, but not skip ahead.";
   else if(c.part.read) m="Read this slide. Next unlocks in "+Math.max(0,Math.ceil(pdur(c)-(c.p.pos||0)))+" s.";
   else if(c.part.view) m="Narration for this slide isn't added yet. Take a moment to read it; Next unlocks in "+Math.max(0,Math.ceil(pdur(c)-(c.p.pos||0)))+" s.";
   else if(!playing()&&!(c.p.pos>0)) m="Press \u25b6 Play to listen to this slide. The next slide unlocks when the audio ends.";

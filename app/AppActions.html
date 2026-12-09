@@ -35,7 +35,7 @@ const ACT={
     if(playing()){stopAudio();paintPlayer();return}
     const d0=pdur(c);if((c.p.pos||0)>=d0-0.3){c.p.pos=0;if(c.part.src)AEL.currentTime=0}
     if(c.part.src){AEL.play().catch(()=>{UI.seekMsg="Tap play to start the audio.";paintPlayer()})}
-    else{ENG.sim=setInterval(()=>{const k=ctx();if(!k){stopAudio();return}const d=pdur(k),t=Math.min(d,(k.p.pos||0)+(k.part.view?0.1:0.25));if(t>=d){tick(d);partEnded();return}tick(t)},100)}
+    else{ENG.sim=setInterval(()=>{const k=ctx();if(!k){stopAudio();return}if(k.part.vid&&document.hidden)return;const d=pdur(k),t=Math.min(d,(k.p.pos||0)+(k.part.view?0.1:0.25));if(t>=d){tick(d);partEnded();return}tick(t)},100)}
     paintPlayer()},
   rew:()=>{const c=ctx();if(!c)return;const t=Math.max(0,(c.p.pos||0)-10);if(c.part.src)AEL.currentTime=t;c.p.pos=t;UI.seekMsg="";paintPlayer()},
   jump:()=>{const c=ctx();if(!c||UI.uid!=="PV")return;const d=pdur(c),t=Math.max(0,d-3);if(!c.free)c.p.furthest=Math.max(c.p.furthest,t);if(c.part.src)AEL.currentTime=t;c.p.pos=t;UI.seekMsg="Jumped to the last 3 seconds of this slide (prototype only).";paintPlayer()},
@@ -50,7 +50,8 @@ const ACT={
     const ok=+sel.value===q.a;c.p.ccqTries??={};c.p.ccqTries[c.i+1]=(c.p.ccqTries[c.i+1]||0)+1;
     log(UI.uid,(ok?"Quick check correct":"Quick check incorrect")+" (slide "+(c.i+1)+")",c.it.id);
     UI.ccqFb={key:c.it.id+":"+c.i,ok,why:q.why,sel:+sel.value};
-    if(ok){clearSlide(c);toast("Correct. Next slide unlocked.")}
+    if(ok){const key=c.it.id+":"+c.i,k=ccqK(c.it,c.i);if(k+1<ccqN(c.it,c.i)){(UI.gq??={})[key]=k+1;UI.ccqFb=null;toast("Correct. Next question.");render();paintPlayer();return}
+      if(UI.gq)delete UI.gq[key];clearSlide(c);toast("Correct. Next slide unlocked.")}
     render();paintPlayer()},
   startquiz:d=>{UI.quiz={id:d.id,ans:{},start:Date.now()};UI.result=null;log(UI.uid,"Started assessment",d.id);render();
     clearInterval(UI.qTimer);UI.qTimer=setInterval(()=>{const el=document.getElementById("qtimer");if(!UI.quiz){clearInterval(UI.qTimer);return}if(el)el.textContent=msTxt(Date.now()-UI.quiz.start)},1000)},

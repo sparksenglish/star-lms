@@ -219,11 +219,11 @@ function mgBuilder(){
   const back=`<button class="backpill" data-act="mgclosemod">${ic("back",16)} Modules</button>`;
   if(!I||!S)return `<div class="mgbar">${back}</div>`+(mgErrBox("info:"+id)||mgErrBox("slides:"+id)||mgWait("Opening…"));
   const node=UI.mnode||"details", checks=Q?Q.rows.filter(r=>String(r.ItemID)===id):[];
-  const aOff=I.audioOff, warnOf=s=>(!s.imgId&&!String(s.heading||"").trim())?"No heading":(s.amode==="Off"||(s.amode!=="On"&&aOff))?"":(!s.audioId&&!String(s.narr||"").trim()?"No audio":"");
+  const aOff=I.audioOff, warnOf=s=>s.video?(s.check?"":"No questions"):(!s.imgId&&!String(s.heading||"").trim())?"No heading":(s.amode==="Off"||(s.amode!=="On"&&aOff))?"":(!s.audioId&&!String(s.narr||"").trim()?"No audio":"");
   const tn=(v,label,icn,extra="")=>`<button type="button" class="mgtn" data-act="mgnode" data-v="${esc(v)}" aria-current="${node===v?"true":"false"}">${ic(icn,16)}<span>${label}</span>${extra}</button>`;
   const tree=`<nav class="mgtree" aria-label="Parts of this ${esc((MG_TYPE[I.type]||"item").toLowerCase())}">
     ${tn("details","Details and rules","info")}
-    ${I.type==="module"?`<div class="mgth">Slides <span class="muted num">${S.length}</span></div>${S.map(s=>{const w=warnOf(s);return tn("slide:"+s.id,`<span class="num muted">${s.no}</span> ${esc(s.title||s.heading||"Slide "+s.no)}`,s.imgId?"img":"page",w?`<i class="mgwarn" title="${w}">${ic("warn",14)}</i>`:"")}).join("")}
+    ${I.type==="module"?`<div class="mgth">Slides <span class="muted num">${S.length}</span></div>${S.map(s=>{const w=warnOf(s);return tn("slide:"+s.id,`<span class="num muted">${s.no}</span> ${esc(s.title||s.heading||"Slide "+s.no)}`,s.video?"play":s.imgId?"img":"page",w?`<i class="mgwarn" title="${w}">${ic("warn",14)}</i>`:"")}).join("")}
       <button class="btn btn-g mgadd" data-act="mgslideadd" data-v="">${ic("plus",16)} Add slide</button>
       <div class="mgth">Knowledge</div>${tn("checks","Practice checks","q",`<span class="muted num sp">${checks.length}</span>`)}`:""}
     ${/test|check/.test(I.type)?`<div class="mgth">Knowledge</div>${tn("quiz","Questions","q",`<span class="muted num sp">${(I.questions||[]).length}</span>`)}`:""}
@@ -259,22 +259,28 @@ function mgDetailsPanel(I,IT){
 }
 function mgSlidePanel(I,s){
   if(!s)return mgHead("Slides","")+`<div class="mgempty">No slides yet. <button class="link" data-act="mgslideadd" data-v="">Add the first slide</button></div>`;
-  const L=MG.slides[I.id], i=L.indexOf(s), text=!s.imgId, lay=s.lay||{};
-  const prev=s.imgId?`<img class="mgslideimg" ${mimg("drv:"+s.imgId)} alt="Slide ${s.no}">`:`<div class="mgslidetxt">${s.kicker?`<small>${esc(s.kicker)}</small>`:""}<b>${esc(s.heading||"Heading")}</b><ul>${String(s.bullets||"").split("\n").filter(Boolean).slice(0,6).map(b=>`<li>${esc(b)}</li>`).join("")}</ul></div>`;
+  const L=MG.slides[I.id], i=L.indexOf(s), vid=s.video, text=!s.imgId&&!vid, lay=s.lay||{};
+  const prev=vid?`<video class="mgslideimg" id="mgvprev" src="${VURL(vid)}" controls preload="metadata" playsinline style="background:#000;width:100%"></video>`:s.imgId?`<img class="mgslideimg" ${mimg("drv:"+s.imgId)} alt="Slide ${s.no}">`:`<div class="mgslidetxt">${s.kicker?`<small>${esc(s.kicker)}</small>`:""}<b>${esc(s.heading||"Heading")}</b><ul>${String(s.bullets||"").split("\n").filter(Boolean).slice(0,6).map(b=>`<li>${esc(b)}</li>`).join("")}</ul></div>`;
   const ta=(k,label,v,rows,help="")=>`<label class="mglab">${label}<textarea class="inp" id="ms-${k}" data-mgc="slide" rows="${rows}">${esc(v||"")}</textarea>${help?`<small class="muted">${help}</small>`:""}</label>`;
   const audio=s.audioId?`<audio controls preload="none" data-maud="drv:${s.audioId}"></audio>`:`<span class="muted">No recording${s.narr?" (the narration is read instead)":""}</span>`;
   const more=`<details class="mgmore"><summary class="btn btn-g" aria-label="Slide actions">${ic("dots",18)}</summary><div class="mgmenu">
     <button data-act="mgslidemove" data-v="-1" ${i===0?"disabled":""}>Move up</button><button data-act="mgslidemove" data-v="1" ${i===L.length-1?"disabled":""}>Move down</button>
     <button data-act="mgslideadd" data-v="${esc(s.id)}">Add a slide after this one</button><button class="t-bad" data-act="mgsure" data-v="delslide">Delete this slide</button></div></details>`;
-  return mgHead("Slide "+s.no+" of "+L.length,text?"Text slide":"Picture slide",more)+(UI.mgSure==="delslide"?`<div class="rv wrong row">Delete slide ${s.no}? Its image and audio files stay in Drive. <button class="btn btn-danger" data-act="mgslidedel">Delete slide</button><button class="link" data-act="mgsureoff">Cancel</button></div>`:"")+
+  return mgHead("Slide "+s.no+" of "+L.length,vid?"Video slide":text?"Text slide":"Picture slide",more)+(UI.mgSure==="delslide"?`<div class="rv wrong row">Delete slide ${s.no}? Its image and audio files stay in Drive. <button class="btn btn-danger" data-act="mgslidedel">Delete slide</button><button class="link" data-act="mgsureoff">Cancel</button></div>`:"")+
    `<div class="mgslide"><div class="mgprev">${prev}</div><div class="stack">
-     <div class="mgmedia"><span class="eyebrow">Picture</span><div class="row" style="gap:8px"><label class="btn btn-g mgfile">${ic("img",16)} ${s.imgId?"Replace":"Add"} picture<input type="file" accept="image/png,image/jpeg" data-mgc="img"></label>${I.deck?`<button class="btn btn-g" data-act="mgfromdeck">From the deck…</button>`:""}${s.imgId?`<button class="link" data-act="mgimgdel">Remove (make it a text slide)</button>`:""}</div>
-      ${UI.deckAsk?`<div class="row"><input class="inp" id="mg-deckno" type="number" min="1" placeholder="Deck slide number" style="max-width:180px"><button class="btn btn-g" data-act="mgfromdeckgo">Use it</button></div>`:""}</div>
-     <div class="mgmedia"><span class="eyebrow">Narration audio</span>${audio}<div class="row" style="gap:8px"><label class="btn btn-g mgfile">${ic("sound",16)} ${s.audioId?"Replace":"Upload"} MP3<input type="file" accept="audio/mpeg,.mp3" data-mgc="aud"></label>
-      <select class="inp" data-mgc="amode" aria-label="Audio for this slide" style="max-width:220px">${[["","Follow the module"+(I.audioOff?" (reading)":" (audio)")],["On","Always play audio"],["Off","Reading only"]].map(([v,l])=>`<option value="${v}" ${v===(s.amode||"")?"selected":""}>${l}</option>`).join("")}</select></div></div>
+     <div class="mgmedia"><span class="eyebrow">Video</span>${vid?`<div class="muted" style="font-size:13px">Length <b class="num">${mmss(s.sec||0)}</b> \u00b7 <span id="mgvstat">Checking that it plays in the app\u2026</span></div>
+       <div id="mgvsec" class="row" style="gap:8px;display:none"><input class="inp" id="mg-vsec" placeholder="Length, e.g. 2:30" style="max-width:140px"><button class="btn btn-g" data-act="mgvsec">Save length</button></div>
+       <div class="row" style="gap:8px"><button class="btn btn-g" data-act="mgvq">${ic("plus",16)} Add a question for this video</button><button class="btn btn-g" data-act="mgvideo" data-v="rm">Remove video</button></div>
+       ${s.check?"":`<small class="t-bad">No questions yet: add 1 to 3 so teachers must answer them after watching.</small>`}`
+      :`<div class="row" style="gap:8px"><input class="inp" id="mg-vlink" placeholder="Google Drive link of the video" style="flex:1;min-width:200px"><button class="btn btn-g" data-act="mgvideo">Use this video</button></div>
+       <small class="muted">The video stays in Google Drive. One video can replace several slides. After it, teachers answer this slide's questions to go on.</small>`}</div>
+     ${vid?"":`<div class="mgmedia"><span class="eyebrow">Picture</span><div class="row" style="gap:8px"><label class="btn btn-g mgfile">${ic("img",16)} ${s.imgId?"Replace":"Add"} picture<input type="file" accept="image/png,image/jpeg" data-mgc="img"></label>${I.deck?`<button class="btn btn-g" data-act="mgfromdeck">From the deck…</button>`:""}${s.imgId?`<button class="link" data-act="mgimgdel">Remove (make it a text slide)</button>`:""}</div>
+      ${UI.deckAsk?`<div class="row"><input class="inp" id="mg-deckno" type="number" min="1" placeholder="Deck slide number" style="max-width:180px"><button class="btn btn-g" data-act="mgfromdeckgo">Use it</button></div>`:""}</div>`}
+     ${vid?"":`<div class="mgmedia"><span class="eyebrow">Narration audio</span>${audio}<div class="row" style="gap:8px"><label class="btn btn-g mgfile">${ic("sound",16)} ${s.audioId?"Replace":"Upload"} MP3<input type="file" accept="audio/mpeg,.mp3" data-mgc="aud"></label>
+      <select class="inp" data-mgc="amode" aria-label="Audio for this slide" style="max-width:220px">${[["","Follow the module"+(I.audioOff?" (reading)":" (audio)")],["On","Always play audio"],["Off","Reading only"]].map(([v,l])=>`<option value="${v}" ${v===(s.amode||"")?"selected":""}>${l}</option>`).join("")}</select></div></div>`}
    </div></div>`+mgCard("Text","Saved when you leave a field.",`<div class="fgrid"><label>Title in the list<input class="inp" id="ms-title" data-mgc="slide" value="${esc(s.title)}"></label>${text?`<label>Small line above<input class="inp" id="ms-kicker" data-mgc="slide" value="${esc(s.kicker||"")}"></label>`:""}</div>
      ${text?`<label class="mglab">Heading<input class="inp" id="ms-heading" data-mgc="slide" value="${esc(s.heading||"")}"></label>${ta("bullets","Main points (one per line)",s.bullets,5)}<label class="mglab">Footer<input class="inp" id="ms-footer" data-mgc="slide" value="${esc(s.footer||"")}"></label>`:""}
-     ${ta("narr","Narration (what the recording says, also read on reading-only slides)",s.narr,5)}
+     ${vid?ta("narr","About this video (optional, shown under the video)",s.narr,3):ta("narr","Narration (what the recording says, also read on reading-only slides)",s.narr,5)}
      ${text?`<details class="mglay" ${lay.cols||lay.tbl||lay.q||lay.links?"open":""}><summary>Layout extras: columns, table, quote, links</summary><div class="stack">
        <label class="opt" style="padding:8px 10px"><input type="checkbox" id="ms-ol" data-mgc="slide" ${lay.ol?"checked":""}><span>Number the main points</span></label>
        ${ta("cols","Columns: first line is the title, next lines the points; an empty line between columns",lay.cols,4)}${ta("tbl","Table: headings on the first line, then one row per line; cells separated by |",lay.tbl,4)}
@@ -433,6 +439,13 @@ Object.assign(ACT,{
   mgslideadd:d=>{const id=UI.mod;mgEd("edAdd",[{item:id,after:d.v||""}],r=>{mgChanged(id);UI.mnode="slide:"+r.id})},
   mgslidemove:d=>{const id=UI.mod,{s}=mgSlideData();mgEd("edMove",[{item:id,id:s.id,dir:+d.v}],()=>{delete MG.slides[id]})},
   mgslidedel:()=>{const id=UI.mod,{s}=mgSlideData();UI.mgSure=null;mgEd("edDelete",[{item:id,id:s.id}],()=>{mgChanged(id);UI.mnode="details"})},
+  mgvideo:d=>{const id=UI.mod,{s}=mgSlideData();if(d.v==="rm"){if(!confirm("Remove the video from slide "+s.no+"? The file stays in Google Drive."))return;mgEd("edSlideVideo",[{item:id,id:s.id,link:""}],()=>{delete MG.slides[id]});return}
+    const link=(document.getElementById("mg-vlink")||{}).value||"";if(!link.trim()){toast("Paste the Drive link of the video first.");return}
+    const go=share=>mgEd("edSlideVideo",[{item:id,id:s.id,link,share}],r=>{if(r&&r.needShare){if(confirm("\u201c"+r.name+"\u201d is not shared yet. Teachers' browsers load it straight from Google Drive, so it must be shared \u201cAnyone with the link can view\u201d. Share it that way now?"))setTimeout(()=>go(true),0);return}delete MG.slides[id];toast("Video added. Now add 1 to 3 questions for it.")});go(false)},
+  mgvsec:()=>{const id=UI.mod,{s}=mgSlideData(),v=((document.getElementById("mg-vsec")||{}).value||"").trim(),m=v.match(/^(?:(\d+):)?(\d{1,2})$/);if(!m){toast("Type the length like 2:30.");return}
+    mgEd("edSlideVideo",[{item:id,id:s.id,sec:(+(m[1]||0))*60+(+m[2])}],()=>{delete MG.slides[id]})},
+  mgvq:()=>{const id=UI.mod,{s}=mgSlideData(),Q=(MG.rows.QuickChecks||{rows:[]}).rows;let k=Q.filter(r=>String(r.CheckID).startsWith(id+"-QC")).length+1;while(Q.some(r=>r.CheckID===id+"-QC"+k))k++;
+    mgDo({do:"rowSave",tab:"QuickChecks",create:true,set:{CheckID:id+"-QC"+k,ItemID:id,SlideNo:s.no,Question:"New question",OptionA:"",OptionB:"",OptionC:"",Answer:"A"}},()=>{delete MG.rows.QuickChecks;delete MG.slides[id];MG.dirty=true;UI.mnode="checks"})},
   mgimgdel:()=>{const id=UI.mod,{s}=mgSlideData();mgEd("edImageRemove",[{item:id,id:s.id}],()=>{delete MG.slides[id]})},
   mgfromdeck:()=>{UI.deckAsk=!UI.deckAsk;render()},
   mgfromdeckgo:()=>{const id=UI.mod,{s}=mgSlideData(),n=+mgVal("mg-deckno");if(!(n>=1)){toast("Type the deck slide number.");return}UI.deckAsk=false;mgEd("edImageFromDeck",[{item:id,id:s.id,deckNo:n}],()=>{delete MG.slides[id];MG.dirty=true})},
@@ -539,7 +552,12 @@ new MutationObserver(ms=>{ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.nodeType==
 document.addEventListener("change",e=>{const el=e.target.closest("[data-mgc]");if(!el||!el.dataset.mgc)return;MGC[el.dataset.mgc]?.(el,e)});
 document.addEventListener("submit",e=>{const f=e.target.closest("[data-mgform]");if(!f)return;e.preventDefault();if(f.dataset.mgform==="logq"){MG.logQ=mgVal("mglogq").trim();MG.logs={};render()}});
 /* after each render: recordings in the slide panel */
-function mgAfter(){document.querySelectorAll("audio[data-maud]").forEach(el=>{const ref=el.getAttribute("data-maud");el.removeAttribute("data-maud");mediaGet(ref).then(u=>{el.src=u}).catch(()=>{})})}
+function mgAfter(){const vp=document.getElementById("mgvprev");if(vp&&!vp._on){vp._on=1;vp.addEventListener("loadedmetadata",()=>mgVMeta(vp));vp.addEventListener("error",()=>mgVErr(vp))}
+  document.querySelectorAll("audio[data-maud]").forEach(el=>{const ref=el.getAttribute("data-maud");el.removeAttribute("data-maud");mediaGet(ref).then(u=>{el.src=u}).catch(()=>{})})}
 /* "Preview as participant" after a change reloads the app for the latest content, then opens the item */
 setTimeout(()=>{let id=null;try{id=sessionStorage.getItem("starlms.preview");sessionStorage.removeItem("starlms.preview")}catch(e){}if(id&&UI.auth&&isMaster())mgPreviewOpen(id)},0);
+/* Video slide preview in the editor: checks the video plays in the app and keeps its length up to date. */
+function mgVMeta(v){const st=document.getElementById("mgvstat"),c=MG.slides[UI.mod],s=c&&c.find(x=>"slide:"+x.id===UI.mnode)||null;if(st)st.textContent="Plays in the app \u2713";
+  const d=Math.round(v.duration||0);if(s&&d>0&&Math.abs(d-(s.sec||0))>1&&!v._saved){v._saved=1;mgEd("edSlideVideo",[{item:UI.mod,id:s.id,sec:d}],()=>{s.sec=d},{quiet:true,keep:true}).then(()=>{const L=document.querySelector(".mgmedia b.num");if(L)L.textContent=mmss(d)})}}
+function mgVErr(v){const st=document.getElementById("mgvstat");if(st)st.innerHTML="<span class=\"t-bad\">It doesn't play inside the app.</span> Teachers will see Google's player instead, with a timer as long as the video. Check the length below.";const b=document.getElementById("mgvsec");if(b)b.style.display="flex"}
 /* end of AppManage */
