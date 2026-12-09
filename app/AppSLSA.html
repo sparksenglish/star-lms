@@ -6,7 +6,7 @@ const slsaUrl=u=>String((UBY[u]&&UBY[u].slsaLink)||"");
 const slsaChip=u=>{const x=UBY[u];return x&&x.slsa?`<span class="chip c-done" title="Opened the SLSA Teacher LMS">Sent to SLSA · ${esc(fmtDay(x.slsa))}</span>`:""};
 const slsaBtn=(u,lab)=>slsaUrl(u)?`<a class="btn btn-y" href="${esc(slsaUrl(u))}" target="_blank" rel="noopener" data-slsa="1">${lab} ↗</a>`:`<span class="muted">The SLSA link isn't set yet. Ask your trainer.</span>`;
 function slsaLeft(u){
-  const its=lmsItems("onb").filter(i=>!isDone(u,i)&&i.rule!=="optional").map(i=>i.title),tk=TASKS.filter(t=>!taskSub(u,t.id)).map(t=>"Onboarding task: "+t.title);
+  const its=lmsItems("onb",u).filter(i=>!isDone(u,i)&&i.rule!=="optional").map(i=>i.title),tk=TASKS.filter(t=>!taskSub(u,t.id)).map(t=>"Onboarding task: "+t.title);
   return its.concat(tk).concat(myCourses(u).includes("psr")&&!psrDone(u)?["Presale Readiness (opens after Academic Onboarding)"]:[])}
 function slsaPage(u){const left=aoP(u)?[]:slsaLeft(u);
   return `<section class="card stack slsa" style="gap:14px;max-width:720px;margin:24px auto"><div class="eyebrow">NH 04 Post-Test passed</div>

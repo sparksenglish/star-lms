@@ -3,7 +3,7 @@
 function teacherView(){
   const u=UI.uid, user=UBY[u], cur=UI.course;
   if(!cur||!myCourses(u).includes(cur)||!cOpen(u,cur)){UI.course=null;return homeView()}
-  const n=nextItem(u,cur), its=lmsItems(cur), done=its.filter(i=>isDone(u,i)).length, pct=coursePct(u,cur);
+  const n=nextItem(u,cur), its=lmsItems(cur,u), done=its.filter(i=>isDone(u,i)).length, pct=coursePct(u,cur);
   if(UI.session==null||SB(UI.session).c!==cur) UI.session=n?n.s:cSess(cur)[cSess(cur).length-1].n;
   if(UI.tab==="toolkit"&&cur!=="psr") UI.tab="journey";
   if(UI.tab==="sttk"&&cur!=="stm") UI.tab="journey";
@@ -19,10 +19,10 @@ function teacherView(){
     const btn=n.rule==="trainer_marked"?"View details":(n.type==="module"&&P(u,n.id).started?"Resume":"Start");
     if(timeLock(u,n)){nx=`<div class="eyebrow">Next</div><h2>${esc(sLab(n.s))} opens ${dayTxt(openAt(u,n))}</h2><p class="meta" style="margin:0">Sessions 1\u20132 open on your batch's Monday and Sessions 3\u20134 on Tuesday. Meanwhile you can submit any onboarding tasks you haven't done yet.</p><button class="btn btn-y" data-act="tab" data-v="tasks">Open onboarding tasks \u2192</button>`}
     else
-    nx=`<div class="eyebrow">${n.id===(lmsItems(cur)[0]||{}).id&&cur!=="onb"?"New course unlocked":"Next action"}</div><h2>${esc(verb)}</h2><p class="meta" style="margin:0">${esc(sFull(n.s))} \u00b7 ${esc(KN(n))} \u00b7 ${durTxt(n)}</p><button class="btn btn-y" data-act="open" data-id="${n.id}">${btn} \u2192</button>`;
+    nx=`<div class="eyebrow">${n.id===(lmsItems(cur,u)[0]||{}).id&&cur!=="onb"?"New course unlocked":"Next action"}</div><h2>${esc(verb)}</h2><p class="meta" style="margin:0">${esc(sFull(n.s))} \u00b7 ${esc(KN(n))} \u00b7 ${durTxt(n)}</p><button class="btn btn-y" data-act="open" data-id="${n.id}">${btn} \u2192</button>`;
   }
   const rv=courseDone(u,cur);
-  const ci=lmsItems(cur), tm=Math.floor(ci.reduce((a,i)=>a+itSecs(i),0)/60), mins=tm>=60?`${Math.floor(tm/60)} h${tm%60?" "+tm%60+" min":""}`:tm+" min";
+  const ci=lmsItems(cur,u), tm=Math.floor(ci.reduce((a,i)=>a+itSecs(i),0)/60), mins=tm>=60?`${Math.floor(tm/60)} h${tm%60?" "+tm%60+" min":""}`:tm+" min";
   /* Participant redesign, stage 2 (7 Dec 2026): a calm header, the whole outline on the Journey tab, a side column; a lesson gets outline | slide | questions. Rules and saves are unchanged. */
   const header=`<section class="cph"><div class="cphl"><div class="eyebrow">Sparks English</div><h1>${COURSE[cur]}</h1><p class="muted">${cSess(cur).length} ${cur==="psr"&&CPMODE?"checkpoints":"sessions"} · ${ci.length} items · ${mins}</p></div>
     <div class="cphr"><div class="row" style="gap:12px;flex-wrap:nowrap"><div class="bar lightbar" style="flex:1"><i style="width:${pct}%"></i></div><b class="num">${pct}%</b></div><small class="muted num">${done} of ${its.length} steps done</small></div></section>${rv?`<section class="card row rvmode" style="padding:14px 18px"><div><b>Review mode</b><div class="muted" style="font-size:13px">You've finished ${esc(COURSE[cur])}. Every module and slide stays open to read again, with no waiting. Quizzes show your results; they can't be retaken.</div></div><button class="btn btn-g sp" data-act="tab" data-v="scores">My results →</button></section>`:""}`;
@@ -44,9 +44,9 @@ function teacherView(){
 function cpOutline(u,cur,compact){
   const n=nextItem(u), lockAll=!cOpen(u,cur)||(cur==="onb"&&!onbStarted(u));
   const row=it=>{const st=state(u,it),[c,l]=CHIP[st],b=blockers(u,it),isN=n&&n.id===it.id,lk=st==="locked"||lockAll;
-    const sub=st==="locked"?(timeLock(u,it)?"Opens "+dayTxt(openAt(u,it)):"Complete first: "+b.map(x=>short(BY[x])).join(", ")):`${KN(it)} · ${durTxt(it)} · ${req(it)}`;
-    return `<button class="cpi ${st==="done"?"is-done":""} ${isN&&!lk?"is-next":""} ${UI.open===it.id?"is-cur":""}" ${lk?"disabled":""} data-act="open" data-id="${it.id}">${itIcon(it,st==="done"||st==="attended")}<span class="cpit"><b>${esc(it.title)}</b><small>${esc(sub)}</small></span>${isN&&!lk?`<span class="cpgo">${it.type==="module"&&P(u,it.id).started?"Continue":"Start"}</span>`:`<span class="chip ${c}">${st==="locked"?"🔒 ":""}${l}</span>`}</button>`};
-  const cards=cSess(cur).map((S,k)=>{const all=ITEMS.filter(i=>i.s===S.n),its=all.filter(i=>!isSkipIt(i)),tk=cur==="onb"&&sessTask(S.n),tkd=tk&&taskSub(u,tk.id),
+    const sub=st==="locked"?(timeLock(u,it)?"Opens "+dayTxt(openAt(u,it)):"Complete first: "+b.map(x=>short(BY[x])).join(", ")):`${KN(it)} · ${durTxt(it)} · ${itNewOpt(u,it)?"New for later batches: optional for you":req(it)}`;
+    return `<button class="cpi ${st==="done"?"is-done":""} ${isN&&!lk?"is-next":""} ${UI.open===it.id?"is-cur":""}" ${lk?"disabled":""} data-act="open" data-id="${it.id}">${itIcon(it,st==="done"||st==="attended")}<span class="cpit"><b>${esc(it.title)}</b><small>${esc(sub)}</small></span>${isN&&!lk?`<span class="cpgo">${it.type==="module"&&P(u,it.id).started?"Continue":"Start"}</span>`:itNewOpt(u,it)&&st!=="done"&&st!=="locked"?`<span class="chip c-progress">New \u00b7 optional</span>`:`<span class="chip ${c}">${st==="locked"?"🔒 ":""}${l}</span>`}</button>`};
+  const cards=cSess(cur).map((S,k)=>{const all=ITEMS.filter(i=>i.s===S.n&&!itHidden(u,i)),its=all.filter(i=>!isSkipIt(i,u)),tk=cur==="onb"&&sessTask(S.n),tkd=tk&&taskSub(u,tk.id),
     tot=its.length+(tk?1:0), dn=its.filter(i=>isDone(u,i)).length+(tkd?1:0), full=tot&&dn>=tot, op=mapOpen(S,n), here=n&&n.s===S.n;
     const tkRow=tk?(()=>{const open=taskOpen(u,tk)&&!lockAll,late=!tkd&&Date.now()>taskDue(u);
       return `<button class="cpi ${tkd?"is-done":""} ${UI.task===tk.id?"is-cur":""}" ${open?"":"disabled"} data-act="opentask" data-id="${tk.id}">${itIcon(null,!!tkd,"task")}<span class="cpit"><b>Onboarding task: ${esc(tk.title)}</b><small>${tkd?`Submitted ${fmt(tkd.at)} · ${TASK_W}% of this session`:open?`Submit a link · counts ${TASK_W}% of this session · due ${fmtDay(taskDue(u))}`:`Complete first: ${esc(short(BY[tk.after]))}`}</small></span><span class="chip ${tkd?"c-done":!open?"":late?"c-bad":"c-wait"}">${tkd?"Submitted":!open?"🔒 Locked":late?"Overdue":"To submit"}</span></button>`})():"";
@@ -61,7 +61,7 @@ const COURSE_INFO={
 if(CPMODE)COURSE_INFO.psr.blurb="Learn presale, observe it live, co-teach and practise at your OJT center, then pass Demo day with the L&D team.";
 function homeView(){
   const u=UI.uid, user=UBY[u];
-  const card=c=>{const I=COURSE_INFO[c], ci=lmsItems(c), d=ci.filter(i=>isDone(u,i)).length, pct=coursePct(u,c), lock=!cOpen(u,c), n=nextItem(u,c);
+  const card=c=>{const I=COURSE_INFO[c], ci=lmsItems(c,u), d=ci.filter(i=>isDone(u,i)).length, pct=coursePct(u,c), lock=!cOpen(u,c), n=nextItem(u,c);
     const tm=Math.floor(ci.reduce((a,i)=>a+itSecs(i),0)/60), mins=tm>=60?`${Math.floor(tm/60)} h${tm%60?" "+tm%60+" min":""}`:tm+" min";
     const tp=c==="onb"&&!tasksDone(u);
     const status=lock&&c==="onb"?`<span class="chip">\ud83d\udd12 Starts ${dayTxt(UBY[u].batch)}</span>`:lock?`<span class="chip">\ud83d\udd12 Opens after Academic Onboarding</span>`:!n&&tp?`<span class="chip c-wait">Tasks to submit</span>`:!n?`<span class="chip c-done">Completed</span>`:d?`<span class="chip c-progress">In progress</span>`:`<span class="chip">Not started</span>`;
@@ -83,13 +83,13 @@ function mapRow(u,it,n,lk){
   const st=state(u,it),dn=st==="done"||st==="attended"||st==="joined",isN=n&&n.id===it.id,lck=st==="locked"||lk,cur=UI.open?UI.open===it.id:isN,tg=MTAG[it.type];
   const quiz=it.type==="check"||it.type==="pre_test"||it.type==="post_test",b=quiz?best(u,it.id):null,p=it.type==="module"?P(u,it.id):null,np=it.type==="module"?partsOf(it).length:0;
   const right=lck?'<small class="ml" title="Locked" aria-label="Locked">\u{1F512}</small>':it.type==="task"&&taskSub(u,it.id)?.status==="Needs revision"?'<small class="mbad">Revise</small>':dn?(quiz&&b!=null&&it.type!=="pre_test"?`<small class="mok num">${b}%</small>`:'<small class="mok">\u2713 Done</small>'):isN?'<small class="mnow">Now</small>'
-   :it.rule==="optional"?'<small>Optional</small>':it.type==="task"&&taskSub(u,it.id)?`<small class="${taskSub(u,it.id).status==="Needs revision"?"mbad":"mok"}">${taskSub(u,it.id).status==="Needs revision"?"Revise":"\u2713 Sent"}</small>`:st==="retake"?'<small class="mbad">Retake</small>':st==="join"?'<small class="mnow">Join</small>':quiz?'<small>Not taken</small>':p&&p.started?`<small class="num">${Math.min(p.heard||0,np)}/${np}</small>`:"";
+   :itNewOpt(u,it)?'<small class="mnew">New \u00b7 optional</small>':it.rule==="optional"?'<small>Optional</small>':it.type==="task"&&taskSub(u,it.id)?`<small class="${taskSub(u,it.id).status==="Needs revision"?"mbad":"mok"}">${taskSub(u,it.id).status==="Needs revision"?"Revise":"\u2713 Sent"}</small>`:st==="retake"?'<small class="mbad">Retake</small>':st==="join"?'<small class="mnow">Join</small>':quiz?'<small>Not taken</small>':p&&p.started?`<small class="num">${Math.min(p.heard||0,np)}/${np}</small>`:"";
   const lead=tg?`<span class="tg ${tg[1]}">${tg[0]}</span>`:`<span class="mdot ${dn?"ok":isN||(p&&p.started)?"on":""}" aria-hidden="true">${dn?"\u2713":""}</span>`;
   return `<button class="mrow2 ${cur?"cur":""} ${dn?"ok":""}" data-act="open" data-id="${it.id}" ${lck?"disabled":""} ${cur?'aria-current="true"':""}>${lead}<span class="mt">${esc(it.title)}</span>${right}</button>`}
 function journeyCard(u,only){
   const n=nextItem(u),cs=myCourses(u).filter(c=>!only||c===only);
   return cs.map(c=>{const lock=!cOpen(u,c),ss=cSess(c),pct=coursePct(u,c);
-   const cards=ss.map((S,k)=>{const all=ITEMS.filter(i=>i.s===S.n),its=all.filter(i=>!isSkipIt(i)),tk=c==="onb"&&sessTask(S.n),tkd=tk&&taskSub(u,tk.id);
+   const cards=ss.map((S,k)=>{const all=ITEMS.filter(i=>i.s===S.n&&!itHidden(u,i)),its=all.filter(i=>!isSkipIt(i,u)),tk=c==="onb"&&sessTask(S.n),tkd=tk&&taskSub(u,tk.id);
     const tot=its.length+(tk?1:0),dn=its.filter(i=>isDone(u,i)).length+(tkd?1:0),full=tot&&dn>=tot,op=mapOpen(S,n),here=n&&n.s===S.n,lk=lock||(c==="onb"&&!onbStarted(u));
     const rows=all.map(it=>mapRow(u,it,n,lk)).join("")+(tk?`<button class="mrow2 ${tkd?"ok":""}" data-act="opentask" data-id="${tk.id}" ${taskOpen(u,tk)&&!lk?"":"disabled"}><span class="tg tg-task">TASK</span><span class="mt">${esc(tk.title)}</span>${tkd?'<small class="mok">\u2713 Sent</small>':taskOpen(u,tk)&&!lk?"<small>To submit</small>":'<small class="ml" title="Locked" aria-label="Locked">\u{1F512}</small>'}</button>`:"");
     return `<div class="mcard ${op?"open":""} ${here?"here":""} ${full?"full":""}"><button class="mhead" data-act="jtoggle" data-v="${S.n}" aria-expanded="${op}"><span class="mnum" aria-hidden="true">${full?"\u2713":k+1}</span><span class="mtl"><small>Session ${k+1}</small><b>${esc(S.title)}</b></span><small class="mcount num" aria-label="${dn} of ${tot} done">${dn}/${tot}</small><span class="chev" aria-hidden="true"></span></button>

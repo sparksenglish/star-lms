@@ -196,8 +196,8 @@ function itDoneAt(u,it){
 const cpList=()=>cSess("psr");
 const cpIdx=s=>cpList().findIndex(S=>S.n===s);
 const cpLast=s=>cpIdx(s)===cpList().length-1;
-const cpReq=s=>ITEMS.filter(i=>i.s===s&&!isSkipIt(i));
-const cpDoneAll=(u,s)=>cpReq(s).every(i=>isDone(u,i));
+const cpReq=(s,u)=>ITEMS.filter(i=>i.s===s&&!isSkipIt(i,u));
+const cpDoneAll=(u,s)=>cpReq(s,u).every(i=>isDone(u,i));
 /* when checkpoint s opened (ms), or 0 while it is still closed */
 function cpOpenAt(u,s){const k=cpIdx(s);if(k<0||!psrOpen(u))return 0;if(k===0)return 1;const prev=cpList()[k-1].n;if(!cpDoneAll(u,prev))return 0;return Math.max(1,...cpReq(prev).map(i=>itDoneAt(u,i)))}
 const cpHasDue=s=>{const k=cpIdx(s);return k>0&&!cpLast(s)&&ITEMS.some(i=>i.s===s&&i.type==="task")};
@@ -213,7 +213,7 @@ function cpFlags(u){if(!CPMODE||!isPresale(u)||!tcSee("psr")||!psrOpen(u))return
 function cpMap(u){
   const L=cpList(),n=nextItem(u,"psr"),sel=UI.open&&BY[UI.open]?BY[UI.open].s:UI.session;
   const pct=coursePct(u,"psr"),cur=n?n.s:null;
-  const node=(S,k)=>{const done=cpDoneAll(u,S.n),open=!!cpOpenAt(u,S.n),last=k===L.length-1,its=ITEMS.filter(i=>i.s===S.n&&!isSkipIt(i)),dn=its.filter(i=>isDone(u,i)).length;
+  const node=(S,k)=>{const done=cpDoneAll(u,S.n),open=!!cpOpenAt(u,S.n),last=k===L.length-1,its=ITEMS.filter(i=>i.s===S.n&&!isSkipIt(i,u)),dn=its.filter(i=>isDone(u,i)).length;
     const cls=done?"d":S.n===cur?"c":"",sub=done?"Done":!open?"Locked":S.n===cur?`${dn} of ${its.length} \u00b7 now`:`${dn} of ${its.length} done`;
     return `<button type="button" class="cp-n ${cls} ${last?"gate":""} ${sel===S.n?"sel":""}" data-act="session" data-v="${S.n}" ${open?"":"disabled"} aria-current="${sel===S.n?"step":"false"}"><span class="cp-d">${done?"\u2713":k+1}</span><span class="cp-l"><small>${last?"Last checkpoint":"Checkpoint "+(k+1)}</small><b>${esc(S.title)}</b><em>${sub}</em></span></button>`};
   const start=`<div class="cp-n first d"><span class="cp-d" aria-hidden="true">\u2713</span><span class="cp-l"><small>Before Presale</small><b>Academic Onboarding</b></span></div>`;
@@ -224,7 +224,7 @@ function cpMap(u){
 /* ---------- participant: a checkpoint page (replaces the session card for Presale) ---------- */
 function cpSteps(lines){return lines&&lines.length?`<ol class="cp-steps">${lines.map(x=>`<li>${esc(x)}</li>`).join("")}</ol>`:""}
 function cpCard(u,s){
-  const S=SB(s),k=cpIdx(s),L=cpList(),last=k===L.length-1,its=ITEMS.filter(i=>i.s===s),lm=its.filter(i=>!isSkipIt(i)),d=lm.filter(i=>isDone(u,i)).length,n=nextItem(u),sp=lm.length?Math.round(d/lm.length*100):0;
+  const S=SB(s),k=cpIdx(s),L=cpList(),last=k===L.length-1,its=ITEMS.filter(i=>i.s===s&&!itHidden(u,i)),lm=its.filter(i=>!isSkipIt(i,u)),d=lm.filter(i=>isDone(u,i)).length,n=nextItem(u),sp=lm.length?Math.round(d/lm.length*100):0;
   const open=!!cpOpenAt(u,s),due=cpDue(u,s),late=cpLate(u,s),done=cpDoneAll(u,s);
   const rule=k===0?`${L[1]?sLab(L[1].n):"The next checkpoint"} opens when you have taken all four pre-tests, passed all four post-tests and written the reflection.`
    :last?"This is the last checkpoint. Request your demo date in Demo class and result. The L&D team scores your demo: Pass or Weak Pass clears you for presale.":`${sLab(L[k+1].n)} opens as soon as you have handed in everything in this checkpoint. Approval by the L&D team can come later.`;

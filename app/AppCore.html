@@ -18,7 +18,7 @@ const RULE_OF={attendance_record:"trainer_marked"};
 const ITEMS=C0.items.filter(r=>SN[r.SessionID]).sort((a,b)=>SN[a.SessionID]-SN[b.SessionID]||num(a.Order,0)-num(b.Order,0)).map(r=>{
   let code=String(r.Code==null?"":r.Code);if(/^\d+$/.test(code))code+=".0";
   const it={id:r.ItemID,s:SN[r.SessionID],code,title:String(r.Title||""),type:r.Type,dur:num(r.DurationMin,0),pre:sp(r.Prerequisites,/[,\s]+/),desc:String(r.Description||""),slides:r.SlidesURL||"",
-    rule:RULE_OF[r.CompletionRule]||r.CompletionRule,retake:r.RetakeRule||"",pass:num(r.PassPct,null),fmt:String(r.Format||"")};
+    rule:RULE_OF[r.CompletionRule]||r.CompletionRule,retake:r.RetakeRule||"",pass:num(r.PassPct,null),fmt:String(r.Format||""),from:num(r.BatchFrom,0),before:num(r.BatchBefore,0),rep:String(r.Replaces||"")};
   if(CPMODE&&r.Type==="reflection"&&PMAP[r.ProgramID]==="psr"&&it.title==="Session reflection")it.title="Checkpoint reflection";
   if(r.MeetURL)it.meet=String(r.MeetURL);
   return it});
@@ -169,10 +169,10 @@ const tasksDone=u=>aoP(u)||TASKS.every(t=>taskSub(u,t.id));
 const taskDue=u=>UBY[u].batch+7*DAY-1;
 const TASK_W=20;
 const sessTask=n=>TASKS.find(t=>BY[t.after].s===n);
-function sessPct(u,n){if(aoP(u)&&SB(n).c==="onb")return 100;const its=ITEMS.filter(i=>i.s===n&&!isSkipIt(i)),d=its.filter(i=>isDone(u,i)).length,base=its.length?d/its.length:1,t=sessTask(n);
+function sessPct(u,n){if(aoP(u)&&SB(n).c==="onb")return 100;const its=ITEMS.filter(i=>i.s===n&&!isSkipIt(i,u)),d=its.filter(i=>isDone(u,i)).length,base=its.length?d/its.length:1,t=sessTask(n);
   return Math.round(t?base*(100-TASK_W)+(taskSub(u,t.id)?TASK_W:0):base*100)}
 /* Course progress: Academic Onboarding = average of its four sessions (each session includes its task); other courses = items done. */
-const coursePct=(u,c)=>c==="onb"?Math.round(cSess("onb").reduce((a,S)=>a+sessPct(u,S.n),0)/cSess("onb").length):Math.round(doneCount(u,c)/lmsItems(c).length*100);
+const coursePct=(u,c)=>c==="onb"?Math.round(cSess("onb").reduce((a,S)=>a+sessPct(u,S.n),0)/cSess("onb").length):Math.round(doneCount(u,c)/Math.max(1,lmsItems(c,u).length)*100);
 const taskOpen=(u,t)=>u==="PV"||isDone(u,BY[t.after]);
 const isST=u=>UBY[u]?.type==="st";
 const isPresale=u=>!!UBY[u]?.presale;
@@ -358,10 +358,15 @@ function isDone(u,it){
 /* Attendance (live sessions and Meet discussions) is a record only: it never locks anything.
    A prerequisite that is an attendance item is replaced by that item's own prerequisites. */
 const isAttIt=it=>it.rule==="trainer_marked"&&it.type!=="sim";
-const isSkipIt=it=>isAttIt(it)||it.rule==="optional";   /* attendance records and optional reflections */
-const effPre=it=>it.pre.flatMap(p=>isSkipIt(BY[p])?effPre(BY[p]):[p]);
-const lmsItems=c=>cItems(c).filter(i=>!isSkipIt(i));
-const blockers=(u,it)=>u==="PV"||isAttIt(it)?[]:effPre(it).filter(p=>myCourses(u).includes(cOf(BY[p]))&&!isDone(u,BY[p]));
+/* Which batches (9 Dec 2026): Items.ForBatchesFrom / ForBatchesBefore (server: forBatch). An item that isn't for someone's batch counts like an optional step for them:
+   never holds them up, not in their progress. A newer item (from) stays visible to earlier batches as "New \u00b7 optional"; a replaced item (before) is hidden from later batches. */
+const itFor=(u,it)=>{if(!it||u==null||u==="PV"||(!it.from&&!it.before))return true;const b=((UBY[u]&&UBY[u].batch)||batchStart(Date.now()))+432e5;return (!it.from||b>=it.from)&&(!it.before||b<it.before)};
+const itHidden=(u,it)=>!!(it&&it.before&&!itFor(u,it));
+const itNewOpt=(u,it)=>!!(it&&it.from&&!itFor(u,it));
+const isSkipIt=(it,u)=>isAttIt(it)||it.rule==="optional"||!itFor(u,it);   /* attendance records, optional reflections, items not for their batch */
+const effPre=(it,u)=>it.pre.flatMap(p=>BY[p]?(isSkipIt(BY[p],u)?effPre(BY[p],u):[p]):[]);
+const lmsItems=(c,u)=>cItems(c).filter(i=>!isSkipIt(i,u));
+const blockers=(u,it)=>u==="PV"||isAttIt(it)?[]:effPre(it,u).filter(p=>myCourses(u).includes(cOf(BY[p]))&&!isDone(u,BY[p]));
 const courseDone=(u,c)=>u!=="PV"&&!!UBY[u]&&cOpen(u,c)&&!nextItem(u,c)&&(c!=="onb"||tasksDone(u));
 function canAttempt(u,it){const a=ATT(u,it.id);if(courseDone(u,cOf(it)))return false;if(it.retake==="none")return a.length===0;if(it.retake==="until_pass")return !a.some(x=>x.passed);return true}
 function state(u,it){
@@ -379,8 +384,8 @@ function state(u,it){
   return "new";
 }
 const CHIP={joined:["c-done","Joined"],join:["c-wait","Open to join"],attended:["c-done","Attended"],absent:["c-bad","Absent"],unmarked:["","Attendance not marked"],done:["c-done","Completed"],locked:["","Locked"],wait:["c-wait","Waiting for trainer"],retake:["c-bad","Retake needed"],progress:["c-progress","In progress"],new:["","Not started"]};
-const nextItem=(u,c)=>(c?cItems(c):ownItems(u)).find(it=>!isSkipIt(it)&&!isDone(u,it));
-const doneCount=(u,c)=>(c?cItems(c):ownItems(u)).filter(it=>!isSkipIt(it)&&isDone(u,it)).length;
+const nextItem=(u,c)=>(c?cItems(c):ownItems(u)).find(it=>!isSkipIt(it,u)&&!isDone(u,it));
+const doneCount=(u,c)=>(c?cItems(c):ownItems(u)).filter(it=>!isSkipIt(it,u)&&isDone(u,it)).length;
 const onbDone=u=>tcSee("onb")?!nextItem(u,"onb")&&tasksDone(u):!!(DB.onbOK&&DB.onbOK[u]);   /* without onboarding records: the server's yes/no */
 const psrDone=u=>!nextItem(u,"psr");
 const psrOpen=u=>u==="PV"||(isPresale(u)&&onbDone(u));
@@ -409,7 +414,7 @@ function flags(u){
   for(const id in (DB.absent[u]||{})) if(BY[id]) f.push("Absent: "+short(BY[id]));
   const sm=DB.sim[u]||[];
   if(sm.length&&sm[sm.length-1].o==="notyet"&&!isDone(u,BY["PSR-5.2"])) f.push(CPMODE?"Demo: Not Yet Ready":"Presale simulation: not yet cleared");
-  if(n.id===(lmsItems("psr")[0]||{}).id) return f;
+  if(n.id===(lmsItems("psr",u)[0]||{}).id) return f;
   if(Date.now()<user.batch) return f;
   const la=lastAct(u)??Math.max(user.enroll,user.batch), idle=Math.floor((Date.now()-la)/DAY);
   if(idle>=3) f.push(lastAct(u)?"No activity for "+idle+" days":"Not started, enrolled "+idle+" days ago");

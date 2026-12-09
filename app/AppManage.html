@@ -232,10 +232,12 @@ function mgBuilder(){
   const more=`<details class="mgmore"><summary class="btn btn-g" aria-label="More actions">${ic("dots",18)}</summary><div class="mgmenu">
     ${I.type==="module"&&I.deck?`<button data-act="mgdeck">Update slide images from Google Slides</button><button data-act="mgsearchone" data-v="${esc(id)}">Update search words from the deck</button>`:""}
     ${I.type==="module"?`<button data-act="mgaudio" data-v="${aOff?"on":"off"}">${aOff?"Turn audio on (play recordings)":"Turn audio off (reading only)"}</button>`:""}
-    ${I.draft?`<button class="t-bad" data-act="mgsure" data-v="deldraft">Delete this draft</button>`:""}</div></details>`;
+    ${I.draft?`<button class="t-bad" data-act="mgsure" data-v="deldraft">Delete this draft</button>`:`<button class="t-bad" data-act="mgsure" data-v="unpub">Hide (back to draft)</button>`}</div></details>`;
   const chk=MG.res["check:"+id];
-  const bar=`<div class="mgbar">${back}<div class="mgbt"><span class="num muted">${esc(I.code)}</span> <b>${esc(I.title)}</b> ${I.draft?`<span class="mgchip">Draft</span>`:`<span class="mgchip ok">Published</span>`}</div>
-    <div class="row sp">${mgStateHtml()}${I.type==="module"?`<button class="btn btn-g" data-act="mgcheck">${ic("check",16)} Check</button>`:""}<button class="btn btn-g" data-act="mgpreview">${ic("eye",16)} Preview as participant</button>${I.draft?`<button class="btn btn-y" data-act="mgpublish">Publish</button>`:""}${more}</div></div>
+  const bar=`<div class="mgbar">${back}<div class="mgbt"><span class="num muted">${esc(I.code)}</span> <b>${esc(I.title)}</b> ${I.draft?`<span class="mgchip">Draft</span>`:`<span class="mgchip ok">Published${I.from?" \u00b7 batches from "+esc(mgDay(I.from)):""}</span>`}${I.before?`<span class="mgchip">Replaced from the ${esc(mgDay(I.before))} batch${I.replacedBy?" by "+esc(I.replacedBy):""}</span>`:""}${!I.draft&&I.replacesName?`<span class="mgchip">Replaces ${esc(I.replacesName)}</span>`:""}</div>
+    <div class="row sp">${mgStateHtml()}${I.type==="module"?`<button class="btn btn-g" data-act="mgcheck">${ic("check",16)} Check</button>`:""}<button class="btn btn-g" data-act="mgpreview">${ic("eye",16)} Preview as participant</button>${I.draft?`<button class="btn btn-y" data-act="mgsure" data-v="publish">Publish\u2026</button>`:""}${more}</div></div>
+    ${UI.mgSure==="publish"&&I.draft?mgPubForm(I):""}
+    ${UI.mgSure==="unpub"&&!I.draft?`<div class="rv wrong stack" style="gap:8px"><b>Hide ${esc(I.code)} ${esc(I.title)}?</b><span>It goes back to a draft: nobody sees it and it stops counting in progress and reports. What people did stays saved and counts again if you publish it again. The next item waits for the one before it instead.${I.replacesName?" "+esc(I.replacesName)+" is used by every batch again.":""}</span><div class="row"><button class="btn btn-danger" data-act="mgunpub">Hide it</button><button class="link" data-act="mgsureoff">Cancel</button></div></div>`:""}
     ${UI.mgSure==="deldraft"?`<div class="rv wrong row">Delete the draft ${esc(I.code)} ${esc(I.title)} with its slides? Its audio files stay in Drive. <button class="btn btn-danger" data-act="mgdeldraft">Delete draft</button><button class="link" data-act="mgsureoff">Cancel</button></div>`:""}
     ${chk?`<div class="mgnote">${chk.text?`<pre class="mgpre">${esc(chk.text)}</pre>`:""}${chk.plan?`<button class="btn btn-g" data-act="mgfix" data-v="relink">Link ${chk.plan} slide${chk.plan>1?"s":""} to their audio</button>`:chk.renames?`<button class="btn btn-g" data-act="mgfix" data-v="rename">Rename ${chk.renames} audio file${chk.renames>1?"s":""}</button>`:""}<button class="link" data-act="mgchkclose">Close</button></div>`:""}
     ${MG.res.deck?`<div class="mgnote"><pre class="mgpre">${esc(MG.res.deck)}</pre><button class="link" data-act="mgresclose" data-v="deck">Close</button></div>`:""}`;
@@ -425,7 +427,11 @@ Object.assign(ACT,{
     if(ses==="new"){d.sessionTitle=mgVal("nm-stitle");d.afterSession=mgVal("nm-aftses")}else d.after=mgVal("nm-after");
     if(d.type==="task")d.steps="Write the steps here";if(/test|check/.test(d.type)){d.quiz=[{type:"TF",q:"Replace this question",ans:"True"}];d.pass=80}
     mgEd("edNewModule",[d],r=>{UI.newMod=null;mgChanged();toast("Draft "+r.code+" created.");mgOpenMod(r.id)},{keep:true})},
-  mgpublish:()=>{const id=UI.mod;mgEd("edPublish",[id],r=>{mgChanged(id);toast("Published"+(r.after?" after "+r.after:"")+".")})},
+  mgpublish:()=>{const id=UI.mod,v=k=>document.getElementById(k),all=v("pub-all")?.checked,from=v("pub-from")?.value||"",rep=v("pub-rep")?.value||"";
+    if(!all&&!/^\d{4}-\d{2}-\d{2}$/.test(from)){toast("Choose the first batch.");return}
+    if(all&&!confirm("Every batch, including people who already finished, will have to do it, and it changes their progress and reports. Publish for every batch?"))return;
+    UI.mgSure=null;mgEd("edPublish",[id,{from:all?"":from,everyone:!!all,replaces:rep}],r=>{mgChanged(id);toast("Published"+(r.after?" after "+r.after:"")+(r.from?". Required from the "+r.from+" batch":". Required for every batch")+(r.replaced?"; replaces "+r.replaced:"")+".")})},
+  mgunpub:()=>{const id=UI.mod;UI.mgSure=null;mgEd("edUnpublish",[id],r=>{mgChanged(id);toast("Hidden: it's a draft again."+(r.restored?" "+r.restored+" is used by every batch again.":""))})},
   mgdeldraft:()=>{const id=UI.mod;UI.mgSure=null;mgEd("edDeleteDraft",[id],()=>{mgChanged(id);UI.mod=null;toast("Draft deleted.")})},
   mgcheck:()=>{const id=UI.mod;toast("Checking images and audio…");mgDo({do:"job",fn:"checkModule",args:{item:id}},r=>{MG.res["check:"+id]=r})},
   mgfix:d=>{const id=UI.mod;mgDo({do:"job",fn:"checkModule",args:{item:id,fix:d.v}},r=>{MG.res["check:"+id]={text:`Done: ${r.done} ${d.v==="relink"?"slides linked":"files renamed"}.`};mgChanged(id)})},
@@ -561,4 +567,14 @@ setTimeout(()=>{let id=null;try{id=sessionStorage.getItem("starlms.preview");ses
 function mgVMeta(v){const st=document.getElementById("mgvstat"),c=MG.slides[UI.mod],s=c&&c.find(x=>"slide:"+x.id===UI.mnode)||null;if(st)st.textContent="Plays in the app \u2713";
   const d=Math.round(v.duration||0);if(s&&d>0&&Math.abs(d-(s.sec||0))>1&&!v._saved){v._saved=1;mgEd("edSlideVideo",[{item:UI.mod,id:s.id,sec:d}],()=>{s.sec=d},{quiet:true,keep:true}).then(()=>{const L=document.querySelector(".mgmedia b.num");if(L)L.textContent=mmss(d)})}}
 function mgVErr(v){const st=document.getElementById("mgvstat");if(st)st.innerHTML="<span class=\"t-bad\">It doesn't play inside the app.</span> Teachers will see Google's player instead, with a timer as long as the video. Check the length below.";const b=document.getElementById("mgvsec");if(b)b.style.display="flex"}
+/* Publish (9 Dec 2026): which batches must do it, and what it replaces. Earlier batches see it as "New \u00b7 optional" and keep their progress and reports. */
+const mgDay=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s||""));return m?new Date(+m[1],+m[2]-1,+m[3]).toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short",year:"numeric"}):String(s||"")};
+function mgPubForm(I){const nb=I.nextBatch||"";
+  return `<div class="mgnote stack" style="gap:10px"><b>Publish ${esc(I.code)} ${esc(I.title)}</b>
+   <label class="stack" style="gap:4px"><span><b>First batch that must do it</b> <span class="muted">(batches start on Mondays)</span></span><input class="inp" type="date" id="pub-from" value="${esc(nb)}" style="max-width:220px"></label>
+   <p class="muted" style="margin:0;font-size:13px">Batches that started before it can still open it: they see <b>New \u00b7 optional</b> and a notice on their home page, but it doesn't count for them, so their progress, Presale/ST Mastery access, reports and reminders don't change. The next batch is ${esc(mgDay(nb))}.</p>
+   ${(I.canReplace||[]).length?`<label class="stack" style="gap:4px"><span><b>Does it replace an item?</b> <span class="muted">(for a new version, e.g. a video version)</span></span><select class="inp" id="pub-rep" style="max-width:420px"><option value="">No, it's new</option>${I.canReplace.map(x=>`<option value="${esc(x.id)}">Replaces ${esc(x.name)}</option>`).join("")}</select></label>
+   <p class="muted" style="margin:0;font-size:13px">The item it replaces is hidden from that batch on; earlier batches keep it and what they did.</p>`:""}
+   <label class="opt" style="padding:8px 10px"><input type="checkbox" id="pub-all"><span>Every batch must do it, including people who started or finished already (changes their progress and reports)</span></label>
+   <div class="row"><button class="btn btn-y" data-act="mgpublish">Publish</button><button class="link" data-act="mgsureoff">Cancel</button></div></div>`}
 /* end of AppManage */

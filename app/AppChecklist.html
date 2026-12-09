@@ -4,7 +4,7 @@ const CHK=((C0&&C0.checklist)||[]).slice().sort((a,b)=>a.order-b.order);
 const CHKBY=Object.fromEntries(CHK.map(x=>[x.id,x]));
 const chkAud=u=>(UBY[u]&&UBY[u].chk)||"";
 const chkRec=(u,id)=>((DB.chk||{})[u]||{})[id]||null;
-const chkAutoDone=(u,sid)=>{if(aoP(u))return true;const n=SN[sid];if(!n)return false;const its=ITEMS.filter(i=>i.s===n&&!isSkipIt(i)&&i.rule!=="reflected"&&i.rule!=="submitted_task"&&i.type!=="task");return its.length>0&&its.every(i=>isDone(u,i))};
+const chkAutoDone=(u,sid)=>{if(aoP(u))return true;const n=SN[sid];if(!n)return false;const its=ITEMS.filter(i=>i.s===n&&!isSkipIt(i,u)&&i.rule!=="reflected"&&i.rule!=="submitted_task"&&i.type!=="task");return its.length>0&&its.every(i=>isDone(u,i))};
 function chkSt(u,it){if(it.appr==="auto")return chkAutoDone(u,it.auto)?"auto":"todo";const s=(chkRec(u,it.id)||{}).st;
   return s==="Approved"?"approved":s==="Not applicable"?"na":s==="Done"?"done":s==="Submitted"?"wait":s==="Returned"?"ret":"todo"}
 const CHKCLOSED=new Set(["auto","approved","na","done"]);
