@@ -68,7 +68,7 @@ function trainersPanel(me){
 }
 function userForm(me){
   const f=UI.uform, x=f.id?UBY[f.id]:null, pad=n=>String(n).padStart(2,"0"), ymd=t=>{const d=new Date(t);return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())};
-  const d0=f.v||{name:x?.name||"",email:x?.email||"",pos:x?.type||"new",center:x?.center||"",date:x?ymd(x.enroll):ymd(Date.now()),emp:x?.emp||"Full time",presale:x?.presale?"Yes":"No",trainer:x?.trainer||me.id};
+  const d0=f.v||{name:x?.name||"",email:x?.email||"",pos:x?.type||"new",center:x?.center||"",date:x?ymd(x.enroll):ymd(Date.now()),emp:x?.emp||"Full time",presale:x?.presale?"Yes":"No",trainer:x?.trainer||me.id,chk:x?(x.chkOnly?"1":"0"):"1",inv:"1"};
   const centers=[...new Set(USERS.map(u=>u.center).filter(Boolean))].sort();
   return `<section class="card stack" id="uform"><div class="row"><h2>${x?"Update "+esc(x.name):"Add a user"}</h2><button class="link sp" data-act="uformclose">Close</button></div>
    <p class="muted" style="margin:0">${x?"Changes apply straight away and progress is kept. Changing the join date can move them to another batch.":`Same rules as the batch CSV: the batch comes from the join date, and courses come from Position and Presale Teacher. They sign in with this email and ${esc(PWHOW)}.`}</p>
@@ -80,12 +80,31 @@ function userForm(me){
     <label>Batch join date<input class="inp" id="uf-date" type="date" value="${esc(d0.date)}"></label>
     <label>Teacher type<select class="inp" id="uf-emp">${["Full time","Part time"].map(e=>`<option ${e===d0.emp?"selected":""}>${e}</option>`).join("")}</select></label>
     <label>Presale teacher<select class="inp" id="uf-presale">${["No","Yes"].map(e=>`<option ${e===d0.presale?"selected":""}>${e}</option>`).join("")}</select></label>
+    <label>Academic Onboarding<select class="inp" id="uf-chk"><option value="0" ${d0.chk!=="1"?"selected":""}>Doing Academic Onboarding</option><option value="1" ${d0.chk==="1"?"selected":""}>Checklist only (not a new hire this batch)</option></select></label>
     ${me.master?`<label>Onboarding trainer<select class="inp" id="uf-trainer">${onbTrainers().map(t=>`<option value="${t.id}" ${t.id===d0.trainer?"selected":""}>${esc(t.name)}</option>`).join("")}</select></label>`:""}
    </div>
+   <p class="muted" style="margin:0;font-size:12.5px"><b style="font-weight:600">Checklist only</b>: for someone who isn't a new hire in this batch (for example a Teaching Assistant who becomes a Teacher). Academic Onboarding counts as passed for them (the modules stay open to look at), but they still get the New Hire Checklist and the center follow-up emails. Their Position must not be Teaching Assistant, and their join date must be on or after the checklist start date. Other courses (Presale, ST Mastery) are not changed.</p>
+   ${invBox(f,x,d0)}
    ${x?`<label class="opt" style="padding:8px 10px"><input type="checkbox" id="uf-reset"><span>${DEFAULT_PW?`Reset their password to the default (${DEFAULT_PW})`:"Reset their password (they sign in with an emailed code next time and create a new one)"}</span></label>`:""}
    ${x&&me.master?`<details class="danger"><summary>Delete this participant</summary><p class="muted" style="margin:6px 0 8px;font-size:13px">Removes ${esc(x.name)} and all their records: progress, tests, attendance, reflections, questions and onboarding tasks. This can't be undone. The tracker sync won't add them back.</p><button class="btn btn-danger" data-act="userdel" data-v="${x.id}">Delete ${esc(x.name)}</button></details>`:""}
    ${f.err?`<div class="rv wrong" role="alert">${esc(f.err)}</div>`:""}
    <div class="row"><button class="btn btn-y" data-act="usersave">${x?"Save changes":"Add user"}</button><button class="link" data-act="uformclose">Cancel</button></div></section>`;
+}
+/** Invitation email in the Add/Update form (9 Dec 2026): the type follows the Academic Onboarding choice. f.inv = the preview being edited. */
+const INV_TYPE={chk:"New Hire Checklist only",onb:"Academic Onboarding"};
+function invBox(f,x,d0){
+  const kind=d0.chk==="1"?"chk":"onb", P=f.inv;
+  const head=x?`<div class="row"><b style="font-weight:600">Invitation email</b><span class="muted" style="font-size:13px">${x.invitedAt?"Sent "+esc(fmt(x.invitedAt))+(x.inviteType?" ("+esc(x.inviteType)+")":""):"Not sent yet"}</span></div>`
+    :`<label class="opt" style="padding:8px 10px"><input type="checkbox" id="uf-inv" ${d0.inv!=="0"?"checked":""}><span>Email them an invitation to STAR LMS (<b style="font-weight:600">${INV_TYPE[kind]}</b>, with the sign-in steps)</span></label>`;
+  const btns=`<div class="row"><button class="btn btn-g" data-act="invprev">${P?"Update preview":"Preview and edit the email"}</button>${x?`<button class="btn btn-n" data-act="invsend">${x.invitedAt?"Send the invitation again":"Send the invitation"}</button>`:""}${P?`<button class="link" data-act="invclose">Close preview</button>`:""}</div>`;
+  const ed=!P?"":`<div class="invpv stack">${(P.warn||[]).map(w=>`<div class="rv wrong" role="alert">${esc(w)}</div>`).join("")}
+    <p class="muted" style="margin:0;font-size:12.5px">To <b class="num">${esc(P.to)}</b> · ${INV_TYPE[P.kind]} · replies come to you. Changes here are for this one email${meT()?.master?"; the words for everyone are in Manage › App settings › Invitation emails":""}. {name}, {center}, {deadline} and the others are filled in for you; the numbered steps are always added.</p>
+    <label>Subject<input class="inp" id="iv-subject" value="${esc(P.raw.subject)}"></label>
+    <label>Heading<input class="inp" id="iv-title" value="${esc(P.raw.title)}"></label>
+    <label>Before the steps<textarea class="inp" id="iv-intro" rows="6">${esc(P.raw.intro)}</textarea></label>
+    <label>After the steps<textarea class="inp" id="iv-after" rows="3">${esc(P.raw.after)}</textarea></label>
+    <div class="eyebrow">Preview · ${esc(P.subject)}</div><iframe class="invframe" title="Email preview" sandbox srcdoc="${esc(P.html)}"></iframe></div>`;
+  return `<div class="invbox stack">${head}${btns}${ed}</div>`;
 }
 function settingsView(){
   const me=meT(), S=DB.settings??={remind:{digest:true,sat:true,inactive:true}};

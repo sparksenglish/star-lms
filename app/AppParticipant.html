@@ -69,7 +69,7 @@ function homeView(){
     return `<article class="ccard ${lock?"locked":""}">
       <button class="cbanner ${I.cls}" data-act="course" data-v="${c}" ${lock?"disabled":""} aria-label="Open ${COURSE[c]}${lock?" (locked)":""}">
         <span class="ctag">${I.tag}</span><span class="ctitle">${COURSE[c]}</span><span class="csub num">${cSess(c).length} ${c==="psr"&&CPMODE?"checkpoints":"sessions"} \u00b7 ${ci.length} items \u00b7 ${mins}</span><span class="cwho">${I.who}</span></button>
-      <div class="cbody"><p class="cblurb">${I.blurb}</p><div class="cnext">${c==="onb"&&aoP(u)?"<b>Passed before STAR LMS.</b> Every module stays open to review.":next}</div>
+      <div class="cbody"><p class="cblurb">${I.blurb}</p><div class="cnext">${c==="onb"&&aoP(u)?(UBY[u]?.chkOnly&&!(UBY[u].aoPassed>1)?"<b>Not needed for you.</b> It counts as passed. The modules stay open if you'd like a look; your task is the New Hire Checklist.":"<b>Passed before STAR LMS.</b> Every module stays open to review."):next}</div>
         ${lock?"":`<div class="row" style="gap:10px"><div class="bar lightbar" style="flex:1;height:6px"><i style="width:${pct}%"></i></div><small class="num muted">${pct}%</small></div>`}</div>
       <div class="cfoot">${status}${lock?"":`<button class="btn btn-n sp" data-act="course" data-v="${c}">${d||(!n)?"Open":"Start"} course \u2192</button>`}</div></article>`};
   return `<section class="stack" style="gap:4px"><div class="eyebrow">STAR LMS \u00b7 Sparks Teacher Academic Readiness</div><h1>Welcome, ${esc(user.name.split(" ")[0])}</h1><p class="muted" style="margin:0">${esc(user.center)} \u00b7 ${esc(user.path)}. Choose a course to continue.</p></section>

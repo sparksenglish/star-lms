@@ -197,7 +197,7 @@ function tpHeadCard(u){
    <div class="row" style="align-items:flex-start;gap:16px;flex-wrap:wrap"><div style="flex:1 1 320px;min-width:0"><div class="eyebrow">${eyebrow}</div><h1>${esc(user.name)}</h1>
     <p class="tp-line" style="font-size:13px">${myCourses(u).map(c=>esc(COURSE[c])).join(" + ")} ${tcSee("onb")&&!CV?" \u00b7 trainer "+esc(trName(user.trainer)):""} \u00b7 last active ${esc(ago(lastAct(u)).toLowerCase())}</p></div>
     <div class="row" style="gap:8px;flex-wrap:wrap"><span class="chip ${sc}">${esc(CV?cvLab(sl):sl)}</span>${slsaChip(u)}${CV?chkChip(u):""}${more}</div></div>
-   ${dates}${aoP(u)&&tcSee("onb")?`<div class="note"><b>Academic Onboarding passed before STAR LMS</b>${user.aoPassed>1?" \u00b7 marked "+fmt(user.aoPassed):""}.</div>`:""}
+   ${dates}${aoP(u)&&tcSee("onb")?(user.chkOnly&&!(user.aoPassed>1)?`<div class="note"><b>Checklist only:</b> Academic Onboarding isn't required this batch and counts as passed. They still do the New Hire Checklist. Change it in Edit.</div>`:`<div class="note"><b>Academic Onboarding passed before STAR LMS</b>${user.aoPassed>1?" \u00b7 marked "+fmt(user.aoPassed):""}.</div>`):""}
    ${!CV&&UI.uform&&UI.uform.id===u?userForm(me):""}
    ${N?`<div class="tp-next"><span><b>Your next step:</b> ${esc(N.w)}</span><button class="btn btn-y" data-act="tpt" data-v="${N.d.v}" data-mark="${esc(N.d.mark||"")}" data-trev="${esc(N.d.trev||"")}">${esc(N.b)}</button></div>`:""}
    ${f.length&&!CV?`<div class="tp-alert">${f.map(esc).join("<br>")}</div>`:""}</section>`;

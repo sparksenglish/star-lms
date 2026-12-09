@@ -120,10 +120,11 @@ function mgApp(){
     const ctl=x.t==="switch"?mgSwitch(v,`id="${id}" data-mgc="key" data-k="${x.k}"`,"")
      :x.t==="select"?`<select class="inp" id="${id}" data-mgc="key" data-k="${x.k}">${x.options.map(([o,l])=>`<option value="${o}" ${o===v?"selected":""}>${esc(l)}</option>`).join("")}</select>`
      :x.t==="trainer"?`<select class="inp" id="${id}" data-mgc="key" data-k="${x.k}"><option value="">Choose…</option>${S.trainers.map(t=>`<option value="${t.id}" ${t.id===v?"selected":""}>${esc(t.name)}</option>`).join("")}</select>`
+     :x.t==="area"?`<textarea class="inp" id="${id}" data-mgc="key" data-k="${x.k}" rows="${Math.min(12,Math.max(4,String(v).split("\n").length+1))}" maxlength="${x.max||4000}">${esc(v)}</textarea>`
      :`<input class="inp" id="${id}" data-mgc="key" data-k="${x.k}" type="${x.t==="number"?"number":x.t==="date"?"date":x.t==="link"?"url":"text"}" value="${esc(v)}" ${x.t==="number"?`min="${x.min}" max="${x.max}" step="1"`:""} ${x.t==="link"?`placeholder="https://"`:""} autocomplete="off">`;
     const link=x.t==="link"&&/^https:\/\//.test(v)?`<a class="link" href="${esc(v)}" target="_blank" rel="noopener">Open ↗</a>`:"";
     return `<div class="mgkey"><label for="${id}"><b>${esc(x.label)}</b><span class="muted">${esc(x.help)}</span></label><div class="mgctl">${ctl}${link}<small class="mgerr" id="${id}-err" role="alert"></small></div></div>`};
-  const g=S.groups.map(G=>mgCard(G.title,"",`<div class="mgkeys">${G.keys.map(field).join("")}</div>`,
+  const g=S.groups.map(G=>mgCard(G.title,esc(G.note||""),`<div class="mgkeys">${G.keys.map(field).join("")}</div>`,
     G.id==="reminders"?`<button class="btn btn-g" data-act="mgjob" data-v="reminderPreview">Send me a preview</button>`:"")).join("");
   const other=S.other.length?mgCard("Other settings","Keys in the Settings tab that the app doesn't explain. Change them only if you know what they do.",
     `<div class="mgkeys">${S.other.map(o=>`<div class="mgkey"><label for="mgo-${esc(o.k)}"><b class="num">${esc(o.k)}</b><span class="muted">${esc(o.notes||"")}</span></label><div class="mgctl"><input class="inp" id="mgo-${esc(o.k)}" data-mgc="key" data-k="${esc(o.k)}" value="${esc(o.v)}"><small class="mgerr" id="mgo-${esc(o.k)}-err" role="alert"></small></div></div>`).join("")}</div>`):"";
@@ -198,7 +199,7 @@ function mgModules(c){
 function mgNewForm(c){
   const C=MG.courses; if(!C){mgLoad("courses",{do:"ed",fn:"edCourses"},r=>{MG.courses=r});return mgCard("New","",mgErrBox("courses")||mgWait())}
   const P=C.find(x=>x.id===MG_P[c])||{sessions:[]}, F=UI.newMod, ses=P.sessions.find(s=>s.id===F.session);
-  const types=[["module","Module (text slides)"],["reflection","Reflection"],["task","Task"],["pre_test","Pre-test"],["post_test","Post-test"],["check","Check"]].filter(t=>t[0]!=="module"||P.modulesOk);
+  const types=[["module","Module (slides or videos)"],["reflection","Reflection"],["task","Task"],["pre_test","Pre-test"],["post_test","Post-test"],["check","Check"]].filter(t=>t[0]!=="module"||P.modulesOk);
   return mgCard("New item","It starts as a draft: participants don't see it until you publish it.",`<div class="fgrid">
     <label>What<select class="inp" id="nm-type">${types.map(([v,l])=>`<option value="${v}" ${v===F.type?"selected":""}>${l}</option>`).join("")}</select></label>
     <label>Title<input class="inp" id="nm-title" value="${esc(F.title||"")}" maxlength="120"></label>
@@ -207,7 +208,7 @@ function mgNewForm(c){
     ${F.session==="new"?`<label>New session title<input class="inp" id="nm-stitle" value="${esc(F.sessionTitle||"")}"></label><label>Comes after<select class="inp" id="nm-aftses"><option value="">The start of the course</option>${P.sessions.map(s=>`<option value="${s.id}">${esc(s.title)}</option>`).join("")}</select></label>`
       :`<label>Comes after<select class="inp" id="nm-after"><option value="">The start of the session</option>${(ses||P.sessions[0]||{items:[]}).items.map(i=>`<option value="${i.id}">${esc(i.label)}</option>`).join("")}</select></label>`}
     </div><label class="mglab">Description<textarea class="inp" id="nm-desc" rows="2" maxlength="600">${esc(F.desc||"")}</textarea></label>
-    <p class="muted" style="font-size:12.5px;margin:0">${P.modulesOk?"":"Academic Onboarding modules are made from Google Slides with the L&D team; here you can add reflections, tasks and tests. "}Tests, reflections and tasks get their questions or instructions after you create them.</p>
+    <p class="muted" style="font-size:12.5px;margin:0">${P.modulesOk?"A new module starts as a hidden draft with one slide: add slides or Drive videos, then publish it when it's ready. Participants never see drafts. ":"Academic Onboarding modules are made from Google Slides with the L&D team; here you can add reflections, tasks and tests. "}Tests, reflections and tasks get their questions or instructions after you create them.</p>
     <div class="row"><button class="btn btn-y" data-act="mgnewsave">Create draft</button><button class="link" data-act="mgnewclose">Cancel</button></div>`);
 }
 /* ---------- Builder ---------- */

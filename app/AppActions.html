@@ -150,10 +150,14 @@ const ACT={
   importcsv:()=>{const pv=UI.csv;if(!pv||!pv.rows)return;const ok=pv.rows.filter(r=>r.status!=="error");if(!ok.length){toast("No rows to import. Fix the rows marked in red first.");return}
     const rows=ok.map(r=>({line:r.line,name:r.name,position:r.position,placement:r.placement,email:r.email,date:r.dateRaw,emp:r.empRaw,presale:r.presaleRaw}));
     const b=document.querySelector('[data-act="importcsv"]');if(b){b.disabled=true;b.textContent="Importing\u2026"}
-    srvDo("importUsers",{rows,file:pv.fileName,trainer:meT()?.master?(UI.upTrainer||meT().id):undefined},r=>{
-      for(const x of r.users||[]){const isNew=!UBY[x.id];mergeUser(x);if(isNew)log(x.id,"Registered by "+meName()+" ("+batchLab(UBY[x.id].batch)+")",null)}
+    const chk=UI.upChk==="1",inv=UI.upInv!==false;
+    srvDo("importUsers",{rows,file:pv.fileName,trainer:meT()?.master?(UI.upTrainer||meT().id):undefined,chkOnly:chk},r=>{
+      const fresh=[];for(const x of r.users||[]){const isNew=!UBY[x.id];mergeUser(x);if(isNew){fresh.push(x.id);log(x.id,"Registered by "+meName()+" ("+batchLab(UBY[x.id].batch)+")",null)}}
       const e=r.errors||[];UI.csv=null;UI.upload=false;UI.filter="all";
-      toast(`Imported ${r.added} new participant${r.added===1?"":"s"}${r.updated?`, updated ${r.updated}`:""}.`+(e.length?` ${e.length} row${e.length>1?"s":""} skipped: line ${e.map(x=>x.line).join(", ")} (${e[0].msg}).`:""));render()},
+      toast(`Imported ${r.added} new participant${r.added===1?"":"s"}${r.updated?`, updated ${r.updated}`:""}.`+(e.length?` ${e.length} row${e.length>1?"s":""} skipped: line ${e.map(x=>x.line).join(", ")} (${e[0].msg}).`:"")+(inv&&fresh.length?" Sending invitations\u2026":""));render();
+      if(inv&&fresh.length)srvDo("invite",{do:"sendMany",kind:chk?"chk":"onb",ids:fresh},q=>{const t=Date.now();fresh.forEach(id=>{if(!(q.left||[]).includes(id)&&UBY[id]){UBY[id].invitedAt=t;UBY[id].inviteType=INV_TYPE[chk?"chk":"onb"]}});
+        toast(`Invitations sent to ${q.sent} of ${fresh.length}.`+((q.left||[]).length?` ${q.left.length} not sent: Google's email limit for today is used up. Send them tomorrow from each person's Edit form.`:"")+((q.errors||[]).length?" Not sent: "+q.errors.slice(0,3).join("; "):""));render()},
+        er=>toast("The invitations weren't sent: "+(er.message||"try again from each person's Edit form.")))},
       e=>{toast(e.message||"The upload didn't go through. Try again.");render()})},
   sel:d=>{UI.sel=d.v;UI.markOpen=null;render();scrollTo(0,0)},
   pgq:d=>{const pid=pgOf(d.v),S=pgS(pid);S.open.has(d.v)?S.open.delete(d.v):S.open.add(d.v);delete S.from[d.v];render()},
@@ -203,8 +207,18 @@ const ACT={
   useradd:()=>{UI.upload=false;UI.csv=null;UI.uform={id:null};render();document.getElementById("uform")?.scrollIntoView({block:"start"})},
   useredit:d=>{UI.uform={id:d.v};render();document.getElementById("uform")?.scrollIntoView({block:"start"})},
   uformclose:()=>{UI.uform=null;render()},
+  invprev:()=>{const f=UI.uform;if(!f)return;const v=ufVals(),kind=v.chk==="1"?"chk":"onb",ov=f.inv&&f.inv.kind===kind?ivVals():null;
+    if(!f.id&&(!v.name||!emailOk(v.email)||!v.center))return void(UI.uform={...f,v,err:"Fill in the name, email and placement first."},render());
+    const b=document.querySelector('[data-act="invprev"]');if(b){b.disabled=true;b.textContent="Loading\u2026"}
+    srvDo("invite",{do:"preview",kind,id:f.id||"",u:f.id?undefined:v,ov},r=>{UI.uform={...UI.uform,v,err:"",inv:{...r,kind}};render()},e=>{UI.uform={...UI.uform,v,err:e.message||"Couldn't load the preview."};render()})},
+  invclose:()=>{UI.uform={...UI.uform,v:ufVals(),inv:null};render()},
+  invsend:()=>{const f=UI.uform,x=f&&f.id&&UBY[f.id];if(!x)return;const v=ufVals(),kind=v.chk==="1"?"chk":"onb";
+    if(!confirm("Email the "+INV_TYPE[kind]+" invitation to "+x.email+"?"))return;
+    const b=document.querySelector('[data-act="invsend"]');if(b){b.disabled=true;b.textContent="Sending\u2026"}
+    srvDo("invite",{do:"send",kind,id:x.id,ov:f.inv&&f.inv.kind===kind?ivVals():null},r=>{x.invitedAt=r.at||Date.now();x.inviteType=INV_TYPE[kind];if(kind==="chk"){x.chkOnly=true;x.aoPassed=x.aoPassed||1}
+      log(x.id,"Invitation ("+INV_TYPE[kind]+") sent by "+meName(),null);UI.uform={...f,v,inv:null};toast("Invitation sent to "+x.email+".");render()},e=>{toast(e.message||"Not sent. Try again.");render()})},
   usersave:()=>{const me=meT(),f=UI.uform,g=id=>(document.getElementById(id)?.value||"").trim();
-    const v={name:g("uf-name"),email:normEmail(g("uf-email")),pos:g("uf-pos"),center:g("uf-center"),date:g("uf-date"),emp:g("uf-emp"),presale:g("uf-presale"),trainer:me.master?g("uf-trainer"):(f.id?UBY[f.id].trainer:me.id)};
+    const v=ufVals();
     const bad=m=>{UI.uform={...f,v,err:m};render()};const t=parseDate(v.date);
     if(!v.name)return bad("Add the teacher's name.");
     if(!emailOk(v.email))return bad("Enter a valid email address.");
@@ -212,11 +226,14 @@ const ACT={
     if(t==null)return bad("Pick a valid batch join date.");
     const reset=!!document.getElementById("uf-reset")?.checked,ob=f.id?UBY[f.id].batch:null;
     const b=document.querySelector('[data-act="usersave"]');if(b){b.disabled=true;b.textContent="Saving\u2026"}
-    srvDo("userSave",{id:f.id||"",name:v.name,email:v.email,pos:v.pos,center:v.center,date:v.date,emp:v.emp,presale:v.presale,trainer:me.master?v.trainer:"",reset},r=>{
+    const kind=v.chk==="1"?"chk":"onb",inv=!f.id&&v.inv==="1",ov=f.inv&&f.inv.kind===kind?ivVals():null;
+    srvDo("userSave",{id:f.id||"",name:v.name,email:v.email,pos:v.pos,center:v.center,date:v.date,emp:v.emp,presale:v.presale,trainer:me.master?v.trainer:"",reset,chkOnly:v.chk==="1"},r=>{
       const x=mergeUser(r.user);UI.uform=null;
       if(f.id){log(x.id,"Details updated by "+me.name,null);toast((ob!==x.batch?"Saved. Moved to "+batchLab(x.batch)+".":"Saved.")+(reset?" Their password is "+PWBACK+".":""))}
-      else{log(x.id,"Added by "+me.name+" ("+batchLab(x.batch)+")",null);toast("Added "+x.name+" to "+batchLab(x.batch)+".")}
-      render()},e=>bad(e.message||"Couldn't save. Try again."))},
+      else{log(x.id,"Added by "+me.name+" ("+batchLab(x.batch)+")",null);toast("Added "+x.name+" to "+batchLab(x.batch)+"."+(inv?" Sending the invitation\u2026":""))}
+      render();
+      if(inv)srvDo("invite",{do:"send",kind,id:x.id,ov},q=>{x.invitedAt=q.at||Date.now();x.inviteType=INV_TYPE[kind];log(x.id,"Invitation ("+INV_TYPE[kind]+") sent by "+me.name,null);toast("Added "+x.name+" and emailed the invitation.");render()},
+        e=>toast("Added "+x.name+", but the invitation wasn't sent: "+(e.message||"try again from Edit.")))},e=>bad(e.message||"Couldn't save. Try again."))},
   stprofile:()=>{const me=meT(),n=(document.getElementById("st-name").value||"").trim(),pb=(document.getElementById("st-prep").value||"").trim();if(!n){toast("Your name can't be empty.");return}
     srvDo("profile",{name:n,prepBy:pb},r=>{me.name=r.trainer.name;me.prepBy=r.trainer.prepBy||"";toast("Profile saved.");render()})},
   settings:()=>{if(UI.auth&&UI.auth.kind==="trainer"){UI.sel=null;UI.tTab="settings"}else{UI.lsec="profile";UI.ptab="account";UI.course=null;UI.task=null;UI.open=null;UI.quiz=null}render();scrollTo(0,0)},
@@ -349,6 +366,9 @@ document.addEventListener("input",e=>{if(e.target.id==="askq")UI.askDraft=e.targ
 document.addEventListener("toggle",e=>{if(e.target.classList&&e.target.classList.contains("askq"))UI.askOpen=e.target.open},true);
 document.addEventListener("change",e=>{
   if(e.target.id==="uptrainer"){UI.upTrainer=e.target.value;return}
+  if(e.target.id==="upchk"){UI.upChk=e.target.value;render();return}
+  if(e.target.id==="upinv"){UI.upInv=e.target.checked;return}
+  if(e.target.id==="uf-chk"&&UI.uform){UI.uform={...UI.uform,v:ufVals(),inv:null};render();return}
   if(e.target.id==="tsel"){UI.fTrainer=e.target.value;render();return}
   if(e.target.id==="csvfile"&&e.target.files[0]){const f=e.target.files[0];const r=new FileReader();r.onload=()=>{UI.csv=buildPreview(String(r.result),f.name);render()};r.onerror=()=>{UI.csv={fileName:f.name,error:"The file couldn't be read. Try saving it again as CSV."};render()};r.readAsText(f);return}
   if(e.target.id==="bsel"){UI.batch=e.target.value;render();return}
@@ -364,4 +384,8 @@ document.addEventListener("input",e=>{const m=e.target.name&&e.target.name.match
   const v=e.target.value;if(v.trim())UI.quiz.ans[+m[1]]=v;else delete UI.quiz.ans[+m[1]];
   const n=questions(UI.quiz.id).length,k=Object.keys(UI.quiz.ans).length,c=document.getElementById("qcount"),b=document.getElementById("submitq");if(c)c.textContent=k+" of "+n+" answered";if(b)b.disabled=k<n});
 
+/** The Add/Update form's values (kept when the form redraws). */
+function ufVals(){const me=meT(),f=UI.uform||{},g=id=>(document.getElementById(id)?.value||"").trim(),inv=document.getElementById("uf-inv");
+  return {name:g("uf-name"),email:normEmail(g("uf-email")),pos:g("uf-pos"),center:g("uf-center"),date:g("uf-date"),emp:g("uf-emp"),presale:g("uf-presale"),trainer:me.master?g("uf-trainer"):(f.id?UBY[f.id].trainer:me.id),chk:g("uf-chk")||"0",inv:inv?(inv.checked?"1":"0"):"0"}}
+function ivVals(){const g=id=>document.getElementById(id)?.value;const o={};for(const k of ["subject","title","intro","after"]){const v=g("iv-"+k);if(typeof v==="string")o[k]=v}return Object.keys(o).length?o:null}
 /* end of AppActions */

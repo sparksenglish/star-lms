@@ -24,6 +24,6 @@ function centerDetail(u){
      <span class="row" style="gap:6px;justify-content:flex-end">${x?`<span class="chip ${TSC(x)}">${TSL(x)}${s2!=null?" \u00b7 "+s2:""}</span>${x.link?`<a class="btn btn-g" style="padding:6px 12px" href="${esc(x.link)}" target="_blank" rel="noopener">Open \u2197</a>`:""}`:`<span class="chip">Not submitted</span>`}</span></div>`}).join("")}</section>`:"";
   return `<div class="tp">${tpHeadCard(u)}<div class="stack">${chkCenterCard(u)}${tpTab(u,"overview",tpMain(u))}${tasks}</div></div>`;
 }
-const aoBtn=u=>!meT()?.master||meT()?.isCenter?"":aoP(u)?`<button class="link" data-act="aopass" data-v="${u}" data-on="0">Undo "onboarding passed"</button>`
+const aoBtn=u=>!meT()?.master||meT()?.isCenter||(UBY[u]?.chkOnly&&!(UBY[u].aoPassed>1))?"":aoP(u)?`<button class="link" data-act="aopass" data-v="${u}" data-on="0">Undo "onboarding passed"</button>`
   :onbDone(u)?"":`<button class="btn btn-g" style="padding:6px 12px" data-act="aopass" data-v="${u}" data-on="1">Onboarding already passed</button>`;
 /* end of AppCenter */
