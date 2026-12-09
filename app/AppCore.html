@@ -113,7 +113,9 @@ document.addEventListener("visibilitychange",()=>{if(document.visibilityState===
 const MEDIA={url:{},pend:{}};
 const BLANK="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 /* Video slides load straight from Google Drive in the browser (not through the server). */
-const VURL=id=>"https://drive.google.com/uc?export=download&id="+encodeURIComponent(id);
+/* Video slides load from Google Drive: through the Drive API when the Video key is set (Manage > App settings > Videos), else the public download link. */
+const VKEY=String((typeof B!=="undefined"&&B&&B.videoKey)||"");
+const VURL=id=>VKEY?"https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(id)+"?alt=media&key="+encodeURIComponent(VKEY):"https://drive.google.com/uc?export=download&id="+encodeURIComponent(id);
 function mediaGet(ref){
   if(ref&&ref.startsWith("vid:"))return Promise.resolve(MEDIA.url[ref]=VURL(ref.slice(4)));
   if(!ref||!ref.startsWith("drv:"))return Promise.reject(new Error("missing"));
