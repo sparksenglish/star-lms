@@ -883,4 +883,17 @@ body #app .cph h1{font-size:clamp(24px,2.6vw,32px)}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){:root{--glass:rgba(255,255,255,.92);--glass-hi:#fff}}
 @media (prefers-reduced-transparency:reduce){:root{--glass:#fff;--glass-hi:#fff}}
 @media print{body{background:#fff!important}.card,.cph,.cps{backdrop-filter:none;box-shadow:none}}
+
+/* "Edit, then Save" (10 Dec 2026) */
+.wcbar{position:sticky;bottom:12px;z-index:20;display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:16px 0 0;padding:10px 14px;background:var(--surface);border:2px solid var(--warn);border-radius:16px;box-shadow:0 6px 24px rgba(0,0,0,.18)}
+.wcbar .btn{min-height:44px}
+.wcmodal{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:16px;background:rgba(0,0,0,.45)}
+.wcdlg{background:var(--surface);color:var(--fg);border-radius:16px;padding:20px 22px;max-width:440px;width:100%;display:grid;gap:12px;box-shadow:0 12px 40px rgba(0,0,0,.3)}
+.wcdlg h2{margin:0;font-size:20px}.wcdlg p{margin:0}.wcdlg .btn{min-height:44px}
+.wcdi{display:flex;align-items:center;gap:2px;border-radius:8px}.wcdi .mgtn{flex:1;min-width:0}
+.wcgrip{flex:none;display:inline-grid;place-items:center;min-width:28px;min-height:34px;cursor:grab;touch-action:none;user-select:none;color:var(--muted);font-size:16px;border-radius:6px}
+.wcgrip:hover{background:var(--surface-2);color:var(--fg)}.wcgrip:active{cursor:grabbing}
+.wcdragging{opacity:.55}.wcbefore{box-shadow:0 -3px 0 var(--navy)}.wcafter{box-shadow:0 3px 0 var(--navy)}
+:root[data-theme="dark"] .wcbefore{box-shadow:0 -3px 0 var(--fg)}:root[data-theme="dark"] .wcafter{box-shadow:0 3px 0 var(--fg)}
+.btn.wcud{min-width:40px;padding-left:8px;padding-right:8px}
 </style>

@@ -4,7 +4,8 @@
    Course pages, Toolkits, Discussions, New Hire Checklist, Search words) and one working panel. A module opens in the
    builder: a tree on the left (details, slides, questions, practice checks) and the selected part on the right.
    Settings tab: Your account, People, App settings, Health, Logs, Jobs.
-   Changes save as you leave a field (the server answers at once and writes to the Sheet in the background); work done by
+   In a module, changes wait on this device until Save ("Edit, then Save", 10 Dec 2026); elsewhere they save as you leave a field
+   (the server answers at once and writes to the Sheet in the background); work done by
    Apps Script (slides, images, audio, publishing) shows "Saving..." until it is done. Every change is in the AuditLog. */
 const MG={saving:0,saved:0,err:"",settings:null,health:null,setup:null,logs:{},logKind:"error",logQ:"",mods:null,courses:null,slides:{},info:{},rows:{},pages:null,dirty:false,busy:{},res:{}};
 const MG_P={onb:"ONB",psr:"PSR",stm:"STM"}, MG_C={ONB:"onb",PSR:"psr",STM:"stm"};
@@ -30,6 +31,7 @@ function mgCall(d,{quiet}={}){
 function mgDo(d,ok,{quiet,keep}={}){return mgCall(d,{quiet}).then(r=>{if(ok)ok(r);if(!keep)render();return r},e=>{if(!(e&&e.error==="auth"))toast((e&&e.message)||"That didn't work. Try again.");render()})}
 function mgState(){const el=document.getElementById("mgstate");if(el)el.outerHTML=mgStateHtml()}
 function mgStateHtml(){
+  const w=UI.mod&&typeof WC!=="undefined"?WC[UI.mod]:null;if(w&&!MG.saving&&(wcN(w)||w.saving))return `<span id="mgstate" class="mgstate" role="status" aria-live="polite"></span>`;
   const t=MG.saving?`<span class="mgspin" aria-hidden="true"></span>Saving…`:MG.err?`<span class="t-bad">${ic("warn",15)} Not saved: ${esc(MG.err)}</span>`:MG.saved?`${ic("check",15)} Saved`:"";
   return `<span id="mgstate" class="mgstate" role="status" aria-live="polite">${t}</span>`}
 const mgLoad=(key,d,set)=>{if(MG.busy[key])return;MG.busy[key]=true;mgCall(d,{quiet:true}).then(r=>{MG.busy[key]=false;set(r);render()},e=>{MG.busy[key]=false;MG.res[key]={err:(e&&e.message)||"Couldn't load this. Try again."};render()})};
@@ -216,18 +218,18 @@ function mgInfo(id){if(!MG.info[id])mgLoad("info:"+id,{do:"ed",fn:"edModuleInfo"
 function mgSlides(id){if(!MG.slides[id])mgLoad("slides:"+id,{do:"ed",fn:"edSlides",args:[id]},r=>{MG.slides[id]=r});return MG.slides[id]}
 function mgRows(tab){if(!MG.rows[tab])mgLoad("rows:"+tab,{do:"rows",tab},r=>{MG.rows[tab]=r});return MG.rows[tab]}
 function mgBuilder(){
-  const id=UI.mod, I=mgInfo(id), S=I&&I.type==="module"?mgSlides(id):[], Q=I&&I.type==="module"?mgRows("QuickChecks"):null, IT=mgRows("Items");
+  const id=UI.mod, w=wcOf(id), I=w&&w.info, S=w?w.slides:null;
   const back=`<button class="backpill" data-act="mgclosemod">${ic("back",16)} Modules</button>`;
-  if(!I||!S)return `<div class="mgbar">${back}</div>`+(mgErrBox("info:"+id)||mgErrBox("slides:"+id)||mgWait("Opening…"));
-  const node=UI.mnode||"details", checks=Q?Q.rows.filter(r=>String(r.ItemID)===id):[];
-  const aOff=I.audioOff, warnOf=s=>s.video?(s.check?"":"No questions"):(!s.imgId&&!String(s.heading||"").trim())?"No heading":(s.amode==="Off"||(s.amode!=="On"&&aOff))?"":(!s.audioId&&!String(s.narr||"").trim()?"No audio":"");
+  if(!w)return `<div class="mgbar">${back}</div>`+(mgErrBox("info:"+id)||mgErrBox("slides:"+id)||mgErrBox("rows:QuickChecks")||mgErrBox("rows:Items")||mgWait("Opening…"));
+  w.ui=mgBackState(id);const node=UI.mnode||"details", checks=wcChecks(w);
+  const aOff=I.audioOff, warnOf=s=>s.video?(checks.some(q=>q._sid===s.id)?"":"No questions"):(!s.imgId&&!String(s.heading||"").trim())?"No heading":(s.amode==="Off"||(s.amode!=="On"&&aOff))?"":(!s.audioId&&!String(s.narr||"").trim()?"No audio":"");
   const tn=(v,label,icn,extra="")=>`<button type="button" class="mgtn" data-act="mgnode" data-v="${esc(v)}" aria-current="${node===v?"true":"false"}">${ic(icn,16)}<span>${label}</span>${extra}</button>`;
   const tree=`<nav class="mgtree" aria-label="Parts of this ${esc((MG_TYPE[I.type]||"item").toLowerCase())}">
     ${tn("details","Details and rules","info")}
-    ${I.type==="module"?`<div class="mgth">Slides <span class="muted num">${S.length}</span></div>${S.map(s=>{const w=warnOf(s);return tn("slide:"+s.id,`<span class="num muted">${s.no}</span> ${esc(s.title||s.heading||"Slide "+s.no)}`,s.video?"play":s.imgId?"img":"page",w?`<i class="mgwarn" title="${w}">${ic("warn",14)}</i>`:"")}).join("")}
+    ${I.type==="module"?`<div class="mgth">Slides <span class="muted num">${S.length}</span></div>${S.map(s=>{const wn=warnOf(s);return `<div class="wcdi" data-drag="slides">${wcGrip("slide "+s.no)}`+tn("slide:"+s.id,`<span class="num muted">${s.no}</span> ${esc(s.title||s.heading||"Slide "+s.no)}`,s.video?"play":s.imgId?"img":"page",(s.isNew?`<i class="mgchip" style="flex:none">New</i>`:"")+(wn?`<i class="mgwarn" title="${wn}">${ic("warn",14)}</i>`:""))+"</div>"}).join("")}
       <button class="btn btn-g mgadd" data-act="mgslideadd" data-v="">${ic("plus",16)} Add slide</button>
       <div class="mgth">Knowledge</div>${tn("checks","Practice checks","q",`<span class="muted num sp">${checks.length}</span>`)}`:""}
-    ${/test|check/.test(I.type)?`<div class="mgth">Knowledge</div>${tn("quiz","Questions","q",`<span class="muted num sp">${(I.questions||[]).length}</span>`)}`:""}
+    ${/test|check/.test(I.type)?`<div class="mgth">Knowledge</div>${tn("quiz","Questions","q",`<span class="muted num sp">${w.quiz.qs.length}</span>`)}`:""}
     ${I.type==="reflection"?tn("refl","Questions","q"):""}${I.type==="task"?tn("task","Instructions","task"):""}</nav>`;
   const more=`<details class="mgmore"><summary class="btn btn-g" aria-label="More actions">${ic("dots",18)}</summary><div class="mgmenu">
     ${I.type==="module"&&I.deck?`<button data-act="mgdeck">Update slide images from Google Slides</button><button data-act="mgsearchone" data-v="${esc(id)}">Update search words from the deck</button>`:""}
@@ -241,8 +243,8 @@ function mgBuilder(){
     ${UI.mgSure==="deldraft"?`<div class="rv wrong row">Delete the draft ${esc(I.code)} ${esc(I.title)} with its slides? Its audio files stay in Drive. <button class="btn btn-danger" data-act="mgdeldraft">Delete draft</button><button class="link" data-act="mgsureoff">Cancel</button></div>`:""}
     ${chk?`<div class="mgnote">${chk.text?`<pre class="mgpre">${esc(chk.text)}</pre>`:""}${chk.plan?`<button class="btn btn-g" data-act="mgfix" data-v="relink">Link ${chk.plan} slide${chk.plan>1?"s":""} to their audio</button>`:chk.renames?`<button class="btn btn-g" data-act="mgfix" data-v="rename">Rename ${chk.renames} audio file${chk.renames>1?"s":""}</button>`:""}<button class="link" data-act="mgchkclose">Close</button></div>`:""}
     ${MG.res.deck?`<div class="mgnote"><pre class="mgpre">${esc(MG.res.deck)}</pre><button class="link" data-act="mgresclose" data-v="deck">Close</button></div>`:""}`;
-  const panel=node.startsWith("slide:")?mgSlidePanel(I,S.find(s=>"slide:"+s.id===node)||S[0],checks,S):node==="checks"?mgChecksPanel(I,checks,S):node==="quiz"?mgQuizPanel(I):node==="refl"?mgReflPanel(I):node==="task"?mgTaskPanel(I):mgDetailsPanel(I,IT);
-  return bar+`<div class="mgb${UI.treeHide?" notree":""}">${tree}<div class="mgbp">${panel}</div></div>`;
+  const panel=node.startsWith("slide:")?mgSlidePanel(I,S.find(s=>"slide:"+s.id===node)||S[0],checks,S):node==="checks"?mgChecksPanel(I,checks,S):node==="quiz"?mgQuizPanel(I):node==="refl"?mgReflPanel(I):node==="task"?mgTaskPanel(I):mgDetailsPanel(I,{rows:[w.row]});
+  return bar+wcRestoreBox(w)+`<div class="mgb${UI.treeHide?" notree":""}">${tree}<div class="mgbp">${panel}</div></div>`+wcBarHtml(w);
 }
 function mgDetailsPanel(I,IT){
   const r=IT&&IT.rows.find(x=>String(x.ItemID)===I.id)||{};
@@ -258,18 +260,19 @@ function mgDetailsPanel(I,IT){
     ${quiz?f("RetakeRule","Retakes",`<select class="inp" id="mgr-RetakeRule" data-mgc="rule" data-k="RetakeRule">${[["","Default"],["none","No retakes"],["until_pass","Until passed"],["any","Any time"]].map(([v,l])=>`<option value="${v}" ${v===String(r.RetakeRule||"")?"selected":""}>${l}</option>`).join("")}</select>`)+("MaxAttempts" in r?rf("MaxAttempts","Most attempts","number","Empty for no limit.",`min="1" max="20"`):""):""}
     ${rf("MeetURL","Google Meet link","url","For live sessions and discussions.",`placeholder="https://meet.google.com/..."`)}
     ${I.type==="module"?rf("SlidesURL","Google Slides deck","url","Slide images and search words are taken from this deck.",`placeholder="https://docs.google.com/presentation/..."`):""}</div>`):mgWait();
-  return mgHead("Details and rules","Saved when you leave a field.")+basics+rulesC;
+  return mgHead("Details and rules","Press Save (at the bottom) to keep your changes.")+basics+rulesC;
 }
 function mgSlidePanel(I,s,checks,SL){
   if(!s)return mgHead("Slides","")+`<div class="mgempty">No slides yet. <button class="link" data-act="mgslideadd" data-v="">Add the first slide</button></div>`;
-  const L=MG.slides[I.id], i=L.indexOf(s), vid=s.video, text=!s.imgId&&!vid, lay=s.lay||{};
+  const L=WC[I.id].slides, i=L.indexOf(s), nq=WC[I.id].checks.filter(q=>q._sid===s.id).length, vid=s.video, text=!s.imgId&&!vid, lay=s.lay||{};
   const prev=vid?`<video class="mgslideimg" id="mgvprev" src="${VURL(vid)}" controls preload="metadata" playsinline style="background:#000;width:100%"></video>`:s.imgId?`<img class="mgslideimg" ${mimg("drv:"+s.imgId)} alt="Slide ${s.no}">`:`<div class="mgslidetxt">${s.kicker?`<small>${esc(s.kicker)}</small>`:""}<b>${esc(s.heading||"Heading")}</b><ul>${String(s.bullets||"").split("\n").filter(Boolean).slice(0,6).map(b=>`<li>${esc(b)}</li>`).join("")}</ul></div>`;
   const ta=(k,label,v,rows,help="")=>`<label class="mglab">${label}<textarea class="inp" id="ms-${k}" data-mgc="slide" rows="${rows}">${esc(v||"")}</textarea>${help?`<small class="muted">${help}</small>`:""}</label>`;
   const audio=s.audioId?`<audio controls preload="none" data-maud="drv:${s.audioId}"></audio>`:`<span class="muted">No recording${s.narr?" (the narration is read instead)":""}</span>`;
   const more=`<details class="mgmore"><summary class="btn btn-g" aria-label="Slide actions">${ic("dots",18)}</summary><div class="mgmenu">
-    <button data-act="mgslidemove" data-v="-1" ${i===0?"disabled":""}>Move up</button><button data-act="mgslidemove" data-v="1" ${i===L.length-1?"disabled":""}>Move down</button>
+    <button data-act="wcmove" data-kind="slides" data-v="${i}" data-d="-1" ${i===0?"disabled":""}>Move up</button><button data-act="wcmove" data-kind="slides" data-v="${i}" data-d="1" ${i===L.length-1?"disabled":""}>Move down</button>
     <button data-act="mgslideadd" data-v="${esc(s.id)}">Add a slide after this one</button><button class="t-bad" data-act="mgsure" data-v="delslide">Delete this slide</button></div></details>`;
-  return mgHead("Slide "+s.no+" of "+L.length,vid?"Video slide":text?"Text slide":"Picture slide",more)+(UI.mgSure==="delslide"?`<div class="rv wrong row">Delete slide ${s.no}? Its image and audio files stay in Drive. <button class="btn btn-danger" data-act="mgslidedel">Delete slide</button><button class="link" data-act="mgsureoff">Cancel</button></div>`:"")+
+  const ud=`<button class="btn btn-g wcud" data-act="wcmove" data-kind="slides" data-v="${i}" data-d="-1" ${i===0?"disabled":""} aria-label="Move slide ${s.no} up">${ic("up",16)}</button><button class="btn btn-g wcud" data-act="wcmove" data-kind="slides" data-v="${i}" data-d="1" ${i===L.length-1?"disabled":""} aria-label="Move slide ${s.no} down">${ic("down",16)}</button>`;
+  return mgHead("Slide "+s.no+" of "+L.length,(vid?"Video slide":text?"Text slide":"Picture slide")+(s.isNew?" \u00b7 new, not saved yet":""),ud+more)+(UI.mgSure==="delslide"?`<div class="rv wrong row">Delete slide ${s.no}?${nq?` Its ${nq} question${nq>1?"s are":" is"} deleted too.`:""} Its image and audio files stay in Drive. <button class="btn btn-danger" data-act="mgslidedel">Delete slide</button><button class="link" data-act="mgsureoff">Cancel</button></div>`:"")+
    `<div class="mgslide"><div class="mgprev">${prev}</div><div class="stack">
      <div class="mgmedia"><span class="eyebrow">Video</span>${vid?`${mgVidLine(s)}
        ${UI.vsecOpen===s.id?`<div class="row" style="gap:8px"><input class="inp" id="mg-vsec" placeholder="e.g. 2:30" style="max-width:120px" value="${s.sec?mmss(s.sec):""}"><button class="btn btn-g" data-act="mgvsec">Save length</button><button class="link" data-act="mgvsecopen" data-v="">Cancel</button></div>`:""}
@@ -281,7 +284,7 @@ function mgSlidePanel(I,s,checks,SL){
       ${UI.deckAsk?`<div class="row"><input class="inp" id="mg-deckno" type="number" min="1" placeholder="Deck slide number" style="max-width:180px"><button class="btn btn-g" data-act="mgfromdeckgo">Use it</button></div>`:""}</div>`}
      ${vid?"":`<div class="mgmedia"><span class="eyebrow">Narration audio</span>${audio}<div class="row" style="gap:8px"><label class="btn btn-g mgfile">${ic("sound",16)} ${s.audioId?"Replace":"Upload"} MP3<input type="file" accept="audio/mpeg,.mp3" data-mgc="aud"></label>
       <select class="inp" data-mgc="amode" aria-label="Audio for this slide" style="max-width:220px">${[["","Follow the module"+(I.audioOff?" (reading)":" (audio)")],["On","Always play audio"],["Off","Reading only"]].map(([v,l])=>`<option value="${v}" ${v===(s.amode||"")?"selected":""}>${l}</option>`).join("")}</select></div></div>`}
-   </div></div>`+mgCard("Text","Saved when you leave a field.",`<div class="fgrid"><label>Title in the list<input class="inp" id="ms-title" data-mgc="slide" value="${esc(s.title)}"></label>${text?`<label>Small line above<input class="inp" id="ms-kicker" data-mgc="slide" value="${esc(s.kicker||"")}"></label>`:""}</div>
+   </div></div>`+mgCard("Text","Press Save (at the bottom) to keep your changes.",`<div class="fgrid"><label>Title in the list<input class="inp" id="ms-title" data-mgc="slide" value="${esc(s.title)}"></label>${text?`<label>Small line above<input class="inp" id="ms-kicker" data-mgc="slide" value="${esc(s.kicker||"")}"></label>`:""}</div>
      ${text?`<label class="mglab">Heading<input class="inp" id="ms-heading" data-mgc="slide" value="${esc(s.heading||"")}"></label>${ta("bullets","Main points (one per line)",s.bullets,5)}<label class="mglab">Footer<input class="inp" id="ms-footer" data-mgc="slide" value="${esc(s.footer||"")}"></label>`:""}
      ${vid?ta("narr","About this video (optional, shown under the video)",s.narr,3):ta("narr","Narration (what the recording says, also read on reading-only slides)",s.narr,5)}
      ${text?`<details class="mglay" ${lay.cols||lay.tbl||lay.q?"open":""}><summary>Layout extras: columns, table, quote</summary><div class="stack">
@@ -290,16 +293,16 @@ function mgSlidePanel(I,s,checks,SL){
        <div class="fgrid"><label>Quote<input class="inp" id="ms-q" data-mgc="slide" value="${esc(lay.q||"")}"></label><label>Note under the quote<input class="inp" id="ms-qi" data-mgc="slide" value="${esc(lay.qi||"")}"></label></div></div></details>`:""}
      ${mgLinksBox(s)}`);
 }
-function mgChkOne(q,S,k){return `<div class="mgq" data-row="${esc(q.CheckID)}"><div class="row">${k?`<b>Question ${k}</b>`:`<b class="num">${esc(q.CheckID)}</b><label class="row" style="gap:6px;font-size:13px">After slide<select class="inp" data-mgc="chk" data-k="SlideNo" style="width:auto">${S.map(s=>`<option value="${s.no}" ${+q.SlideNo===s.no?"selected":""}>${s.no}</option>`).join("")}</select></label>`}<span class="sp"></span>${mgConfirm("qc:"+q.CheckID,"Delete","mgchkdel",`data-v="${esc(q.CheckID)}"`,"link")}</div>
+function mgChkOne(q,S,k,i,n){const drag=!k;return `<div class="mgq" data-row="${esc(q.CheckID)}" ${drag?`data-drag="checks"`:""}><div class="row">${drag?wcGrip("this check"):""}${k?`<b>Question ${k}</b>`:`<b class="num">${q.isNew?"New check":esc(q.CheckID)}</b><label class="row" style="gap:6px;font-size:13px">After slide<select class="inp" data-mgc="chk" data-k="sid" style="width:auto">${q._sid?"":`<option value="" selected>?</option>`}${S.map(s=>`<option value="${esc(s.id)}" ${q._sid===s.id?"selected":""}>${s.no}</option>`).join("")}</select></label>`}<span class="sp"></span>${drag?`<button class="link" data-act="wcchkslide" data-v="${esc(q.CheckID)}" data-d="-1" ${S.findIndex(s=>s.id===q._sid)>0?"":"disabled"} aria-label="Move to the slide before">${ic("up",16)}</button><button class="link" data-act="wcchkslide" data-v="${esc(q.CheckID)}" data-d="1" ${S.findIndex(s=>s.id===q._sid)<S.length-1?"":"disabled"} aria-label="Move to the next slide">${ic("down",16)}</button>`:""}${mgConfirm("qc:"+q.CheckID,"Delete","mgchkdel",`data-v="${esc(q.CheckID)}"`,"link")}</div>
     <label class="mglab">Question<input class="inp" data-mgc="chk" data-k="Question" value="${esc(q.Question)}"></label>
     <div class="fgrid">${["A","B","C"].map(k=>`<label>Option ${k}<input class="inp" data-mgc="chk" data-k="Option${k}" value="${esc(q["Option"+k]||"")}"></label>`).join("")}<label>Answer<select class="inp" data-mgc="chk" data-k="Answer">${["A","B","C"].map(k=>`<option ${String(q.Answer).toUpperCase()===k?"selected":""}>${k}</option>`).join("")}</select></label></div>
     <label class="mglab">Explanation<input class="inp" data-mgc="chk" data-k="Explanation" value="${esc(q.Explanation||"")}"></label></div>`}
-function mgChecksPanel(I,checks,S){const one=q=>mgChkOne(q,S);
-  return mgHead("Practice checks","Short questions between slides. They don't count towards the score.",`<button class="btn btn-g" data-act="mgchkadd">${ic("plus",16)} Add a check</button>`)+(checks.length?checks.map(one).join(""):`<div class="mgempty">No practice checks in this module.</div>`);
+function mgChecksPanel(I,checks,S){
+  return mgHead("Practice checks","Short questions between slides. They don't count towards the score. Drag \u283F or use the arrows to move one to another slide.",`<button class="btn btn-g" data-act="mgchkadd">${ic("plus",16)} Add a check</button>`)+(checks.length?checks.map(q=>mgChkOne(q,S)).join(""):`<div class="mgempty">No practice checks in this module.</div>`);
 }
 function mgQuizPanel(I){
-  const Q=UI.quiz&&UI.quiz.id===I.id?UI.quiz:(UI.quiz={id:I.id,qs:JSON.parse(JSON.stringify(I.questions||[])),pass:I.pass});
-  const one=(q,i)=>`<div class="mgq" data-qi="${i}"><div class="row"><b>Question ${i+1}</b><select class="inp" data-mgc="quiz" data-k="type" style="width:auto">${[["MC","Multiple choice"],["TF","True or false"],["SA","Short answer"]].map(([v,l])=>`<option value="${v}" ${q.type===v?"selected":""}>${l}</option>`).join("")}</select>
+  const Q=UI.quiz=WC[I.id].quiz;
+  const one=(q,i)=>`<div class="mgq" data-qi="${i}" data-drag="quiz"><div class="row">${wcGrip("question "+(i+1))}<b>Question ${i+1}</b><select class="inp" data-mgc="quiz" data-k="type" style="width:auto">${[["MC","Multiple choice"],["TF","True or false"],["SA","Short answer"]].map(([v,l])=>`<option value="${v}" ${q.type===v?"selected":""}>${l}</option>`).join("")}</select>
      <span class="sp"></span><button class="link" data-act="mgqmove" data-v="${i}" data-d="-1" ${i?"":"disabled"} aria-label="Move up">${ic("up",16)}</button><button class="link" data-act="mgqmove" data-v="${i}" data-d="1" ${i<Q.qs.length-1?"":"disabled"} aria-label="Move down">${ic("down",16)}</button><button class="link" data-act="mgqdel" data-v="${i}" aria-label="Delete question ${i+1}">${ic("trash",16)}</button></div>
     <label class="mglab">Question<textarea class="inp" rows="2" data-mgc="quiz" data-k="q">${esc(q.q)}</textarea></label>
     ${q.type==="MC"?`<div class="fgrid">${["A","B","C","D"].map((k,j)=>`<label>Option ${k}<input class="inp" data-mgc="quiz" data-k="opt${j}" value="${esc((q.opts||[])[j]||"")}"></label>`).join("")}<label>Correct<select class="inp" data-mgc="quiz" data-k="ans">${["A","B","C","D"].map(k=>`<option ${q.ans===k?"selected":""}>${k}</option>`).join("")}</select></label></div>`
@@ -307,12 +310,12 @@ function mgQuizPanel(I){
      :`<label class="mglab">Accepted answers (separate with |)<input class="inp" data-mgc="quiz" data-k="ans" value="${esc(q.ans||"")}"></label>`}
     <div class="fgrid"><label>Explanation<input class="inp" data-mgc="quiz" data-k="exp" value="${esc(q.exp||"")}"></label><label>Topic<input class="inp" data-mgc="quiz" data-k="topic" value="${esc(q.topic||"")}"></label></div></div>`;
   const more=`<details class="mgmore"><summary class="btn btn-g" aria-label="Import and export">${ic("dots",18)}</summary><div class="mgmenu"><label class="mgfile">Import questions from CSV…<input type="file" accept=".csv,text/csv" data-mgc="csv"></label><button data-act="mgcsvout">Export as CSV</button><button data-act="mgcsvtpl">Download the CSV template</button></div></details>`;
-  return mgHead("Questions",(I.taken?`${I.taken} participant${I.taken>1?"s have":" has"} taken this already: changes apply to new attempts. `:"")+"Saved when you leave a field.",`<button class="btn btn-g" data-act="mgqadd">${ic("plus",16)} Add a question</button>${more}`)+
+  return mgHead("Questions",(I.taken?`${I.taken} participant${I.taken>1?"s have":" has"} taken this already: changes apply to new attempts. `:"")+"Press Save (at the bottom) to keep your changes.",`<button class="btn btn-g" data-act="mgqadd">${ic("plus",16)} Add a question</button>${more}`)+
    (I.type!=="pre_test"?mgCard("","",`<label class="mglab" style="max-width:220px">Pass mark (%)<input class="inp" type="number" min="1" max="100" data-mgc="quizpass" value="${esc(Q.pass)}"></label>`):"")+
    (Q.qs.length?Q.qs.map(one).join(""):`<div class="mgempty">No questions yet. Add one, or import a CSV file.</div>`);
 }
-function mgReflPanel(I){return mgHead("Reflection questions","One question per line. Saved when you leave the box.")+mgCard("","",`<textarea class="inp" id="mr-q" data-mgc="refl" rows="8">${esc(I.questions||"")}</textarea>`)}
-function mgTaskPanel(I){return mgHead("Task instructions","Saved when you leave a box.")+mgCard("","",`<label class="mglab">Steps (one per line)<textarea class="inp" id="mt-steps" data-mgc="task" rows="7">${esc(I.steps||"")}</textarea></label><label class="mglab">Resources (one per line: Label | https://...)<textarea class="inp" id="mt-res" data-links="1" data-mgc="task" rows="4">${esc(I.resources||"")}</textarea></label>`)}
+function mgReflPanel(I){return mgHead("Reflection questions","One question per line. Press Save (at the bottom) to keep your changes.")+mgCard("","",`<textarea class="inp" id="mr-q" data-mgc="refl" rows="8">${esc(I.questions||"")}</textarea>`)}
+function mgTaskPanel(I){return mgHead("Task instructions","Press Save (at the bottom) to keep your changes.")+mgCard("","",`<label class="mglab">Steps (one per line)<textarea class="inp" id="mt-steps" data-mgc="task" rows="7">${esc(I.steps||"")}</textarea></label><label class="mglab">Resources (one per line: Label | https://...)<textarea class="inp" id="mt-res" data-links="1" data-mgc="task" rows="4">${esc(I.resources||"")}</textarea></label>`)}
 
 /* ---------- Sessions, onboarding tasks, checklist items: one row at a time ---------- */
 const MG_ROWS={
@@ -386,14 +389,13 @@ const csvCell=v=>{v=String(v??"");return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""
 function csvParse(t){const rows=[];let row=[],cur="",q=false;for(let i=0;i<t.length;i++){const ch=t[i];if(q){if(ch==='"'){if(t[i+1]==='"'){cur+='"';i++}else q=false}else cur+=ch}else if(ch==='"')q=true;else if(ch===","){row.push(cur);cur=""}else if(ch==="\n"||ch==="\r"){if(ch==="\r"&&t[i+1]==="\n")i++;row.push(cur);rows.push(row);row=[];cur=""}else cur+=ch}if(cur||row.length){row.push(cur);rows.push(row)}return rows.filter(r=>r.some(c=>c.trim()))}
 const QUIZ_TPL=[["Type","Question","A","B","C","D","Answer","Explanation","Topic"],["MC","When is a full-time teacher's salary normally paid?","The 10th of every month","The 15th of every month","The 20th of every month","The last day of the month","D","Salary is paid at the end of the month.","Salary"],["TF","Every class should start with an activity rather than a long explanation.","","","","","True","The Sparks Way of Teaching starts with an activity.","Teaching"],["SA","Which Sparks program is for the youngest learners?","","","","","Little Sparks|LS","Little Sparks is for the youngest learners.","Programs"]];
 /* the content changed on the server: lists and previews are loaded again when next shown */
-function mgChanged(id){MG.mods=null;MG.courses=null;MG.dirty=true;if(id){delete MG.info[id];delete MG.slides[id]}delete MG.rows.Items;delete MG.rows.QuickChecks}
+function mgChanged(id){MG.mods=null;MG.courses=null;MG.dirty=true;if(id){delete MG.info[id];delete MG.slides[id];if(WC[id]&&!wcN(WC[id]))delete WC[id]}delete MG.rows.Items;delete MG.rows.QuickChecks}
 function mgEd(fn,args,after,opts){return mgDo({do:"ed",fn,args},r=>{after&&after(r)},opts)}
-function mgSlideData(){const id=UI.mod,s=MG.slides[id].find(x=>"slide:"+x.id===UI.mnode)||MG.slides[id][0];
+function mgSlideData(){const {w,s}=wcCur();
   const g=k=>{const el=document.getElementById("ms-"+k);return el?el.value:undefined};
-  const d={item:id,id:s.id,title:g("title"),narr:g("narr")};
-  if(!s.imgId){Object.assign(d,{kicker:g("kicker"),heading:g("heading"),bullets:g("bullets"),footer:g("footer")});const ol=document.getElementById("ms-ol");if(ol)d.lay={ol:ol.checked,cols:g("cols"),tbl:g("tbl"),q:g("q"),qi:g("qi")}}
-  return {s,d}}
-function mgQuizSave(){const Q=UI.quiz,I=MG.info[Q.id];return mgCall({do:"ed",fn:"edSaveModule",args:[{item:Q.id,title:I.title,minutes:I.minutes,desc:I.desc,quiz:Q.qs,pass:Q.pass}]}).then(()=>{I.questions=JSON.parse(JSON.stringify(Q.qs));I.pass=Q.pass;MG.dirty=true},e=>toast(e.message||"Couldn't save the questions."))}
+  const d={title:g("title"),narr:g("narr")};
+  if(!s.imgId&&g("heading")!==undefined){Object.assign(d,{kicker:g("kicker"),heading:g("heading"),bullets:g("bullets"),footer:g("footer")});const ol=document.getElementById("ms-ol");if(ol)d.lay={ol:ol.checked,cols:g("cols"),tbl:g("tbl"),q:g("q"),qi:g("qi")}}
+  return {w,s,d}}
 function mgOpenMod(id){UI.mod=id;UI.mnode="details";UI.quiz=null;UI.mgSure=null;UI.deckAsk=false;UI.tTab="courses";UI.cx="content";UI.tc=null;UI.sel=null;render();scrollTo(0,0)}
 
 Object.assign(ACT,{
@@ -440,31 +442,37 @@ Object.assign(ACT,{
   mgdeck:()=>{const id=UI.mod;toast("Taking the slide images from the deck. This can take a few minutes.");mgDo({do:"job",fn:"deckImages",args:{item:id}},r=>{MG.res.deck=`${r.item||""}\nUpdated ${r.updated} slide images${r.created?", added "+r.created:""} (deck has ${r.deck} slides).${r.kept?"\n"+r.kept+" uploaded pictures were left as they are.":""}${r.stopped?"\nStopped before the time limit: run it again to continue.":""}`;mgChanged(id)})},
   mgsearchone:d=>{const id=d.v;MG.busy["sw:"+id]=true;render();mgCall({do:"job",fn:"searchWords",args:{item:id}},{quiet:true}).then(r=>{(MG.res.sw??={})[id]={text:`${r.filled} of ${r.slides} slides have words${r.missing&&r.missing.length?" (not found in the deck: slide "+r.missing.join(", ")+")":""}.`}},e=>{(MG.res.sw??={})[id]={err:e.message||"Couldn't read the deck."}}).finally(()=>{MG.busy["sw:"+id]=false;render()})},
   mgswall:async()=>{const L=(MG.mods||[]).filter(m=>m.program===MG_P[UI.cprog||"onb"]&&m.deck);MG.busy.swall=true;render();for(const m of L){await ACT.mgsearchone({v:m.id})}MG.busy.swall=false;render()},
-  mgaudio:d=>{const id=UI.mod;mgEd("edSetModuleAudio",[{item:id,on:d.v==="on"}],()=>{mgChanged(id)})},
-  mgpreview:()=>{const id=UI.mod;if(MG.info[id]&&MG.info[id].draft){mgDraftPreview(id);return}if(MG.dirty||!BY[id]){try{sessionStorage.setItem("starlms.preview",id);sessionStorage.setItem("starlms.pvback",JSON.stringify(mgBackState(id)))}catch(e){}toast("Loading the latest content…");location.reload();return}mgPreviewOpen(id)},
-  /* slides */
-  mgslideadd:d=>{const id=UI.mod;mgEd("edAdd",[{item:id,after:d.v||""}],r=>{mgChanged(id);UI.mnode="slide:"+r.id})},
-  mgslidemove:d=>{const id=UI.mod,{s}=mgSlideData();mgEd("edMove",[{item:id,id:s.id,dir:+d.v}],()=>{delete MG.slides[id]})},
-  mgslidedel:()=>{const id=UI.mod,{s}=mgSlideData();UI.mgSure=null;mgEd("edDelete",[{item:id,id:s.id}],()=>{mgChanged(id);UI.mnode="details"})},
-  mgvideo:d=>{const id=UI.mod,{s}=mgSlideData();if(d.v==="rm"){if(!confirm("Remove the video from slide "+s.no+"? The file stays in Google Drive."))return;mgEd("edSlideVideo",[{item:id,id:s.id,link:""}],()=>{delete MG.slides[id]});return}
+  mgaudio:d=>{const w=WC[UI.mod];if(!w)return;w.info.audioOff=d.v==="off";wcEdit(w,{draw:true})},
+  mgpreview:()=>{const id=UI.mod,w=WC[id];
+    if(w&&wcN(w)){const {b}=wcBatch(w);b.dry=true;toast("Opening the preview with your unsaved changes\u2026");mgDo({do:"ed",fn:"edSaveBatch",args:[b]},r=>{if(r&&r.preview)mgPvShow(id,r.preview,"Previewing your unsaved changes. Teachers see them only after you press Save.",true)},{keep:true});return}
+    if(MG.info[id]&&MG.info[id].draft){mgDraftPreview(id);return}if(MG.dirty||!BY[id]){try{sessionStorage.setItem("starlms.preview",id);sessionStorage.setItem("starlms.pvback",JSON.stringify(mgBackState(id)))}catch(e){}toast("Loading the latest content…");location.reload();return}mgPreviewOpen(id)},
+  /* slides: changes stay in the working copy until Save */
+  mgslideadd:d=>{const w=WC[UI.mod];if(!w)return;const s={id:"new-"+(++w.k),isNew:true,no:0,title:"New slide",narr:"",kicker:"",heading:"",bullets:"",footer:"",lay:{},links:[],img:false,imgId:"",audio:false,audioId:"",video:"",sec:20,amode:""};
+    const at=d.v?w.slides.findIndex(x=>x.id===d.v)+1:w.slides.length;w.slides.splice(at||w.slides.length,0,s);wcRenum(w);UI.mnode="slide:"+s.id;UI.mgSure=null;wcEdit(w,{draw:true});setTimeout(()=>document.getElementById("ms-title")?.select(),0)},
+  mgslidemove:d=>{const {w,s}=wcCur();if(s){const i=w.slides.indexOf(s);wcMove("slides",i,i+(+d.v))}},
+  mgslidedel:()=>{const {w,s}=wcCur();if(!s)return;UI.mgSure=null;const i=w.slides.indexOf(s);w.slides.splice(i,1);w.checks=w.checks.filter(q=>q._sid!==s.id);wcRenum(w);const nx=w.slides[i]||w.slides[i-1];UI.mnode=nx?"slide:"+nx.id:"details";wcEdit(w,{draw:true})},
+  mgvideo:d=>{const {w,s}=wcCur();if(!s)return;if(d.v==="rm"){if(!confirm("Remove the video from slide "+s.no+"? The file stays in Google Drive."))return;s._vid={rm:1};s.video="";wcEdit(w,{draw:true});return}
     const link=(document.getElementById("mg-vlink")||{}).value||"";if(!link.trim()){toast("Paste the Drive link of the video first.");return}
-    const go=share=>mgEd("edSlideVideo",[{item:id,id:s.id,link,share}],r=>{if(r&&r.needShare){if(confirm("\u201c"+r.name+"\u201d is not shared yet. Teachers' browsers load it straight from Google Drive, so it must be shared \u201cAnyone with the link can view\u201d. Share it that way now?"))setTimeout(()=>go(true),0);return}delete MG.slides[id];toast("Video added. Now add 1 to 3 questions for it.")});go(false)},
-  mgvsec:()=>{const id=UI.mod,{s}=mgSlideData(),v=((document.getElementById("mg-vsec")||{}).value||"").trim(),m=v.match(/^(?:(\d+):)?(\d{1,2})$/);if(!m){toast("Type the length like 2:30.");return}
-    UI.vsecOpen=null;mgEd("edSlideVideo",[{item:id,id:s.id,sec:(+(m[1]||0))*60+(+m[2])}],()=>{delete MG.slides[id]})},
-  mgvq:()=>{const id=UI.mod,{s}=mgSlideData(),Q=(MG.rows.QuickChecks||{rows:[]}).rows;let k=Q.filter(r=>String(r.CheckID).startsWith(id+"-QC")).length+1;while(Q.some(r=>r.CheckID===id+"-QC"+k))k++;const cid=id+"-QC"+k;
-    mgDo({do:"rowSave",tab:"QuickChecks",create:true,set:{CheckID:cid,ItemID:id,SlideNo:s.no,Question:"",OptionA:"",OptionB:"",OptionC:"",Answer:"A"}},()=>{delete MG.rows.QuickChecks;delete MG.slides[id];MG.dirty=true;UI.vqFocus=cid})},
+    const go=share=>{toast("Checking the video\u2026");w.up++;wcPaint();mgCall({do:"ed",fn:"edCheckVideo",args:[{link,share}]},{quiet:true}).then(r=>{w.up--;
+      if(r&&r.needShare){render();if(confirm("\u201c"+r.name+"\u201d is not shared yet. Teachers' browsers load it straight from Google Drive, so it must be shared \u201cAnyone with the link can view\u201d. Share it that way now?"))setTimeout(()=>go(true),0);return}
+      s._vid={fid:r.fid,sec:r.sec||0};s.video=r.fid;s.sec=r.sec>0?r.sec:(s.sec>20?s.sec:60);MG.vinfo[s.id]={done:1,sec:r.sec||0,issue:r.issue||"",staged:1};
+      wcEdit(w,{draw:true});toast("Video added. Now add 1 to 3 questions for it.")},e=>{w.up--;toast((e&&e.message)||"Couldn't check the video.");render()})};go(false)},
+  mgvsec:()=>{const {w,s}=wcCur(),v=((document.getElementById("mg-vsec")||{}).value||"").trim(),m=v.match(/^(?:(\d+):)?(\d{1,2})$/);if(!m){toast("Type the length like 2:30.");return}
+    const sec=(+(m[1]||0))*60+(+m[2]);UI.vsecOpen=null;s.sec=sec;s._vid=Object.assign({},s._vid&&!s._vid.rm?s._vid:{},{sec});wcEdit(w,{draw:true})},
+  mgvq:()=>{const {w,s}=wcCur();if(!s)return;const cid="new-"+(++w.k);w.checks.push({CheckID:cid,isNew:true,ItemID:w.id,_sid:s.id,SlideNo:s.no,Question:"",OptionA:"",OptionB:"",OptionC:"",Answer:"A",Explanation:""});UI.vqFocus=cid;wcEdit(w,{draw:true})},
   mgvsecopen:d=>{UI.vsecOpen=d.v||null;render();if(d.v)setTimeout(()=>document.getElementById("mg-vsec")?.focus(),0)},
-  mgimgdel:()=>{const id=UI.mod,{s}=mgSlideData();mgEd("edImageRemove",[{item:id,id:s.id}],()=>{delete MG.slides[id]})},
+  mgimgdel:()=>{const {w,s}=wcCur();if(!s)return;s._img={rm:1};s.imgId="";s.img=false;wcEdit(w,{draw:true})},
   mgfromdeck:()=>{UI.deckAsk=!UI.deckAsk;render()},
-  mgfromdeckgo:()=>{const id=UI.mod,{s}=mgSlideData(),n=+mgVal("mg-deckno");if(!(n>=1)){toast("Type the deck slide number.");return}UI.deckAsk=false;mgEd("edImageFromDeck",[{item:id,id:s.id,deckNo:n}],()=>{delete MG.slides[id];MG.dirty=true})},
+  mgfromdeckgo:()=>{const {w,s}=wcCur(),n=+mgVal("mg-deckno");if(!(n>=1)){toast("Type the deck slide number.");return}UI.deckAsk=false;toast("Taking slide "+n+" from the deck\u2026");
+    wcUpload(w,s,"edStageDeckImage",{item:w.id,deckNo:n},r=>{if(r.b64)MEDIA.url["drv:"+r.fid]=wcB64Url(r.b64,"image/jpeg");s._img={fid:r.fid,file:r.file,deck:r.deckSlide};s.imgId=r.fid;s.img=true;s._vid=s._vid||undefined})},
   /* practice checks */
-  mgchkadd:()=>{const id=UI.mod,S=MG.slides[id]||[],Q=MG.rows.QuickChecks.rows,n=Q.filter(r=>String(r.CheckID).startsWith(id+"-QC")).length;let k=n+1;while(Q.some(r=>r.CheckID===id+"-QC"+k))k++;
-    mgDo({do:"rowSave",tab:"QuickChecks",create:true,set:{CheckID:id+"-QC"+k,ItemID:id,SlideNo:(S[S.length-1]||{no:1}).no,Question:"New question",OptionA:"",OptionB:"",OptionC:"",Answer:"A"}},()=>{delete MG.rows.QuickChecks;MG.dirty=true})},
-  mgchkdel:d=>{UI.mgSure=null;mgDo({do:"rowDelete",tab:"QuickChecks",id:d.v},()=>{delete MG.rows.QuickChecks;MG.dirty=true})},
+  mgchkadd:()=>{const w=WC[UI.mod];if(!w)return;const last=w.slides[w.slides.length-1];if(!last){toast("Add a slide first.");return}const cid="new-"+(++w.k);
+    w.checks.push({CheckID:cid,isNew:true,ItemID:w.id,_sid:last.id,SlideNo:last.no,Question:"",OptionA:"",OptionB:"",OptionC:"",Answer:"A",Explanation:""});UI.vqFocus=cid;wcEdit(w,{draw:true})},
+  mgchkdel:d=>{const w=WC[UI.mod];if(!w)return;UI.mgSure=null;w.checks=w.checks.filter(q=>q.CheckID!==d.v);wcEdit(w,{draw:true})},
   /* quiz */
-  mgqadd:()=>{UI.quiz.qs.push({type:"MC",q:"",opts:["","","",""],ans:"A",exp:"",topic:""});render();const L=document.querySelectorAll(".mgq");L[L.length-1]?.scrollIntoView({block:"center"})},
-  mgqdel:d=>{UI.quiz.qs.splice(+d.v,1);mgQuizSave();render()},
-  mgqmove:d=>{const a=UI.quiz.qs,i=+d.v,j=i+(+d.d);if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];mgQuizSave();render()},
+  mgqadd:()=>{UI.quiz.qs.push({type:"MC",q:"",opts:["","","",""],ans:"A",exp:"",topic:""});wcEdit(WC[UI.mod],{draw:true});const L=document.querySelectorAll(".mgq");L[L.length-1]?.scrollIntoView({block:"center"})},
+  mgqdel:d=>{UI.quiz.qs.splice(+d.v,1);wcEdit(WC[UI.mod],{draw:true})},
+  mgqmove:d=>wcMove("quiz",+d.v,+d.v+(+d.d)),
   mgcsvout:()=>{const I=MG.info[UI.mod],rows=[QUIZ_TPL[0]].concat(UI.quiz.qs.map(q=>[q.type,q.q,...(q.type==="MC"?q.opts||[]:["","","",""]).slice(0,4).concat(["","","",""]).slice(0,4),q.ans,q.exp||"",q.topic||""]));mgDownload((I.code||UI.mod)+" questions.csv",rows.map(r=>r.map(csvCell).join(",")).join("\n"))},
   mgcsvtpl:()=>mgDownload("Quiz template.csv",QUIZ_TPL.map(r=>r.map(csvCell).join(",")).join("\n")),
   /* rows */
@@ -491,11 +499,13 @@ Object.assign(ACT,{
 });
 /* Preview a draft (9 Dec 2026): the draft's item, slides and practice checks are loaded for this preview only. It is added to BY (never to ITEMS),
    so it never counts anywhere and nobody else sees it. Loaded fresh each time, so the latest edits show. */
-function mgDraftPreview(id){mgDo({do:"draftPreview",id},r=>{if(!r||!r.item)return;const it=mkItem(r.item),sid=r.item.SessionID;
+function mgDraftPreview(id){mgDo({do:"draftPreview",id},r=>{if(r&&r.item)mgPvShow(id,r,"Previewing the draft. Participants can't see it until you publish it.")},{keep:true})}
+function mgPvShow(id,r,msg,dry){const it=mkItem(r.item),sid=r.item.SessionID;
   it.s=SN[sid]||(SESSIONS.filter(S=>S.c===PMAP[r.item.ProgramID]).slice(-1)[0]||SESSIONS[0]).n;it.draft=1;BY[id]=it;
   const bk=mgBackState(id);PARTS[id]=(r.slides||[]).slice().sort((a,b)=>num(a.SlideNo,0)-num(b.SlideNo,0)).map(mkPart);if(!PARTS[id].length)delete PARTS[id];
   it.secs=(PARTS[id]||[]).reduce((a,x)=>a+x.est,0);delete CCQ[id];(r.checks||[]).forEach(addCheck);
-  delete ((DB.progress||{}).PV||{})[id];mgPreviewOpen(id,bk);toast("Previewing the draft. Participants can't see it until you publish it.")},{keep:true})}
+  if(dry)MG.dirty=true;   // the real item is shown again after a reload
+  delete ((DB.progress||{}).PV||{})[id];mgPreviewOpen(id,bk);toast(msg)}
 /* Preview from the editor remembers where you were, so "Back to the editor" returns to the same module and slide (9 Dec 2026). */
 const mgBackState=id=>({mod:id,mnode:UI.mnode||null,cx:UI.cx,tTab:UI.tTab,tc:UI.tc,cc:UI.cc,ctab:UI.ctab});
 function mgPreviewOpen(id,back){const it=BY[id];if(!it){toast("This item isn't in the course yet. Publish it first.");return}UI.pvBack=back||(UI.mod===id?mgBackState(id):null);UI.cx="teach";UI.mod=null;UI.tTab="courses";UI.tc=cOf(it);UI.cc=UI.tc;UI.ctab="content";UI.open=id;UI.sel=null;render();scrollTo(0,0)}
@@ -510,33 +520,28 @@ const MGC={
     mgCall({do:"setKey",key:k,value:v}).then(r=>{MG.settings=r.settings;if(r.saved&&/^Remind/.test(k)){DB.settings.remind=Object.fromEntries(Object.entries({digest:"RemindDailyDigest",sat:"RemindSaturdayTasks",inactive:"RemindInactive",psr:"RemindPresaleOverdue"}).map(([a,b])=>[a,!!r.settings.groups.find(g=>g.id==="reminders").keys.find(x=>x.k===b).v]))}},
       e=>{if(err)err.textContent=e.message||"Not saved.";if(el.type==="checkbox")el.checked=!el.checked})},
   chkstatus:el=>{const on=el.checked;mgDo({do:"job",fn:"checklistStatus",args:{on}},r=>{MG.res.chkstatus=on?`Made for ${r.teachers} teachers. It is rebuilt every 10 minutes.`:"Off: the sheet stays but is no longer updated.";if(MG.health&&MG.health.runs)MG.health.runs.checklistStatus=on})},
-  basics:()=>{const id=UI.mod,I=MG.info[id],d={item:id,title:mgVal("mi-title"),minutes:+mgVal("mi-min"),desc:mgVal("mi-desc")};
-    if(I.type==="reflection")d.questions=I.questions;if(I.type==="task"){d.steps=I.steps;d.resources=I.resources}if(/test|check/.test(I.type)){d.quiz=I.questions;d.pass=I.pass}
-    mgCall({do:"ed",fn:"edSaveModule",args:[d]}).then(()=>{Object.assign(I,{title:d.title,minutes:d.minutes,desc:d.desc});MG.mods=null;MG.dirty=true;const t=document.querySelector(".mgbt b");if(t)t.textContent=d.title},e=>toast(e.message||"Not saved."))},
-  rule:el=>{const k=el.dataset.k,err=document.getElementById("mgr-"+k+"-err");if(err)err.textContent="";
-    mgCall({do:"rowSave",tab:"Items",id:UI.mod,set:{[k]:el.type==="number"&&el.value!==""?+el.value:el.value}}).then(r=>{const R=MG.rows.Items;if(R&&r.row){const i=R.rows.findIndex(x=>String(x.ItemID)===UI.mod);if(i>=0)R.rows[i]=Object.assign({},R.rows[i],r.row)}MG.dirty=true},e=>{if(err)err.textContent=e.message||"Not saved."})},
-  slide:()=>{const {s,d}=mgSlideData();mgCall({do:"ed",fn:"edSaveText",args:[d]}).then(()=>{Object.assign(s,{title:d.title,narr:d.narr},d.heading!=null?{kicker:d.kicker,heading:d.heading,bullets:d.bullets,footer:d.footer}:{});if(d.lay)s.lay=Object.assign({},s.lay,d.lay);MG.dirty=true;
-    const b=document.querySelector(`.mgtn[data-v="slide:${CSS.escape(s.id)}"] span:not(.num)`);},e=>toast(e.message||"Not saved."))},
-  slinks:el=>{const id=UI.mod,{s}=mgSlideData(),P=LK.parse(el.value);if(P.bad)return;
-    mgCall({do:"ed",fn:"edSaveLinks",args:[{item:id,id:s.id,links:P.rows.map(r=>({label:r.label,u:r.u}))}]}).then(r=>{if(r&&r.slide)s.links=r.slide.links;MG.dirty=true},e=>toast(e.message||"Links not saved."))},
-  amode:el=>{const id=UI.mod,{s}=mgSlideData();mgCall({do:"ed",fn:"edSetSlideAudio",args:[{item:id,id:s.id,mode:el.value}]}).then(()=>{s.amode=el.value;MG.dirty=true;render()},e=>toast(e.message||"Not saved."))},
-  img:async el=>{const f=el.files[0];if(!f)return;if(f.size>10e6){toast("Use an image under 10 MB.");return}const id=UI.mod,{s}=mgSlideData();toast("Uploading the picture…");
-    const b64=await mgB64(f);mgEd("edImageUpload",[{item:id,id:s.id,name:f.name,b64}],()=>{delete MG.slides[id];MG.dirty=true})},
-  aud:async el=>{const f=el.files[0];if(!f)return;if(f.size>25e6){toast("Use an MP3 under 25 MB.");return}const id=UI.mod,{s}=mgSlideData();toast("Uploading the recording…");
-    const [b64,sec]=await Promise.all([mgB64(f),mgSec(f)]);mgEd("edAudioUpload",[{item:id,id:s.id,name:f.name,b64,sec}],()=>{delete MG.slides[id];MG.dirty=true})},
-  chk:el=>{const id=el.closest("[data-row]").dataset.row,k=el.dataset.k;mgCall({do:"rowSave",tab:"QuickChecks",id,set:{[k]:k==="SlideNo"?+el.value:el.value}}).then(r=>{const R=MG.rows.QuickChecks,i=R.rows.findIndex(x=>x.CheckID===id);if(i>=0&&r.row)R.rows[i]=Object.assign({},R.rows[i],r.row);MG.dirty=true},e=>toast(e.message||"Not saved."))},
-  quiz:el=>{const i=+el.closest("[data-qi]").dataset.qi,q=UI.quiz.qs[i],k=el.dataset.k;
+  basics:()=>{const w=WC[UI.mod];if(!w)return;const I=w.info;I.title=mgVal("mi-title");I.minutes=mgVal("mi-min");I.desc=mgVal("mi-desc");const t=document.querySelector(".mgbt b");if(t)t.textContent=I.title;wcEdit(w)},
+  rule:el=>{const w=WC[UI.mod];if(!w)return;const k=el.dataset.k;w.row[k]=el.type==="number"&&el.value!==""?+el.value:el.value;wcEdit(w)},
+  slide:()=>{const {w,s,d}=mgSlideData();if(!s)return;Object.keys(d).forEach(k=>{if(d[k]!==undefined&&k!=="lay")s[k]=d[k]});if(d.lay)s.lay=Object.assign({},s.lay,d.lay);
+    const b=document.querySelector(`.mgtn[data-v="slide:${CSS.escape(s.id)}"] span:not(.num):not(.muted)`);if(b)b.innerHTML=`<span class="num muted">${s.no}</span> ${esc(s.title||s.heading||"Slide "+s.no)}`;wcEdit(w)},
+  slinks:el=>{const {w,s}=wcCur(),P=LK.parse(el.value);if(!s||P.bad)return;s.links=P.rows.map(r=>({label:r.label,u:r.u}));wcEdit(w)},
+  amode:el=>{const {w,s}=wcCur();if(!s)return;s.amode=el.value;wcEdit(w,{draw:true})},
+  img:async el=>{const f=el.files[0];if(!f)return;if(f.size>10e6){toast("Use an image under 10 MB.");return}const {w,s}=wcCur();toast("Uploading the picture…");const b64=await mgB64(f);
+    wcUpload(w,s,"edStageImage",{item:w.id,name:f.name,b64},r=>{MEDIA.url["drv:"+r.fid]=URL.createObjectURL(f);s._img={fid:r.fid,file:r.file,deck:""};s.imgId=r.fid;s.img=true})},
+  aud:async el=>{const f=el.files[0];if(!f)return;if(f.size>25e6){toast("Use an MP3 under 25 MB.");return}const {w,s}=wcCur();toast("Uploading the recording…");const [b64,sec]=await Promise.all([mgB64(f),mgSec(f)]);
+    wcUpload(w,s,"edStageAudio",{item:w.id,name:f.name,b64},r=>{MEDIA.url["drv:"+r.fid]=URL.createObjectURL(f);s._aud={fid:r.fid,file:r.file,sec};s.audioId=r.fid;s.audio=true;s.audioFile=f.name;if(sec>0)s.sec=sec})},
+  chk:el=>{const w=WC[UI.mod];if(!w)return;const id=el.closest("[data-row]").dataset.row,k=el.dataset.k,q=w.checks.find(x=>x.CheckID===id);if(!q)return;
+    if(k==="sid"){q._sid=el.value;wcRenum(w);wcEdit(w,{draw:true})}else{q[k]=el.value;wcEdit(w)}},
+  quiz:el=>{const i=+el.closest("[data-qi]").dataset.qi,q=UI.quiz.qs[i],k=el.dataset.k;if(!q)return;
     if(k.startsWith("opt")){(q.opts??=["","","",""])[+k.slice(3)]=el.value}else q[k]=el.value;
-    if(k==="type"){q.ans=q.type==="TF"?"True":q.type==="MC"?"A":"";q.opts=q.opts||["","","",""];render()}
-    const Q=UI.quiz,ready=Q.qs.every(x=>String(x.q||"").trim()&&(x.type!=="MC"||((x.opts||[])[0]&&(x.opts||[])[1]))&&(x.type!=="SA"||String(x.ans||"").trim()));
-    if(ready)mgQuizSave()},
-  quizpass:el=>{UI.quiz.pass=+el.value;mgQuizSave()},
+    if(k==="type"){q.ans=q.type==="TF"?"True":q.type==="MC"?"A":"";q.opts=q.opts||["","","",""];wcEdit(WC[UI.mod],{draw:true})}else wcEdit(WC[UI.mod])},
+  quizpass:el=>{UI.quiz.pass=+el.value;wcEdit(WC[UI.mod])},
   csv:async el=>{const f=el.files[0];if(!f)return;const R=csvParse(await f.text()),h=(R.shift()||[]).map(x=>x.trim().toLowerCase());const at=k=>h.indexOf(k);
     if(at("question")<0){toast("The CSV needs the template's columns: Type, Question, A, B, C, D, Answer, Explanation, Topic.");return}
     const qs=R.map(r=>{const g=k=>at(k)>=0?String(r[at(k)]||"").trim():"",t=(g("type")||"MC").toUpperCase();return {type:t,q:g("question"),opts:["a","b","c","d"].map(g),ans:g("answer"),exp:g("explanation"),topic:g("topic")}});
-    if(!qs.length){toast("No questions found in that file.");return}UI.quiz.qs=qs;mgQuizSave().then(()=>{toast(qs.length+" questions imported.");render()})},
-  refl:()=>{const id=UI.mod,I=MG.info[id],q=mgVal("mr-q");mgCall({do:"ed",fn:"edSaveModule",args:[{item:id,title:I.title,minutes:I.minutes,desc:I.desc,questions:q}]}).then(()=>{I.questions=q;MG.dirty=true},e=>toast(e.message||"Not saved."))},
-  task:()=>{const id=UI.mod,I=MG.info[id],steps=mgVal("mt-steps"),res=mgVal("mt-res");mgCall({do:"ed",fn:"edSaveModule",args:[{item:id,title:I.title,minutes:I.minutes,desc:I.desc,steps,resources:res}]}).then(()=>{I.steps=steps;I.resources=res;MG.dirty=true},e=>toast(e.message||"Not saved."))},
+    if(!qs.length){toast("No questions found in that file.");return}UI.quiz.qs.splice(0,UI.quiz.qs.length,...qs);toast(qs.length+" questions imported. Press Save to keep them.");wcEdit(WC[UI.mod],{draw:true})},
+  refl:()=>{const w=WC[UI.mod];if(!w)return;w.info.questions=mgVal("mr-q");wcEdit(w)},
+  task:()=>{const w=WC[UI.mod];if(!w)return;w.info.steps=mgVal("mt-steps");w.info.resources=mgVal("mt-res");wcEdit(w)},
   row:el=>{const tab=el.dataset.tab,id=el.dataset.id,k=el.dataset.k;mgCall({do:"rowSave",tab,id,set:{[k]:el.type==="number"&&el.value!==""?+el.value:el.value}}).then(r=>{const R=MG.rows[tab],i=R.rows.findIndex(x=>String(x[R.head[0]])===id);if(i>=0&&r.row)R.rows[i]=Object.assign({},R.rows[i],r.row);MG.dirty=true},e=>toast(e.message||"Not saved."))},
   grp:el=>{const i=+el.closest("[data-gi]").dataset.gi;UI.mgroup.rows[i][el.dataset.k]=el.value;if(!UI.mgroup.dirty){UI.mgroup.dirty=true;const b=document.querySelector('[data-act="mggsave"]');if(b)b.disabled=false}}
 };
@@ -571,27 +576,31 @@ new MutationObserver(ms=>{ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.nodeType==
 document.addEventListener("change",e=>{const el=e.target.closest("[data-mgc]");if(!el||!el.dataset.mgc)return;if(viewOnly()){toast(VIEW_MSG);return}MGC[el.dataset.mgc]?.(el,e)});
 document.addEventListener("submit",e=>{const f=e.target.closest("[data-mgform]");if(!f)return;e.preventDefault();if(f.dataset.mgform==="logq"){MG.logQ=mgVal("mglogq").trim();MG.logs={};render()}});
 /* after each render: recordings in the slide panel */
-function mgAfter(){const vp=document.getElementById("mgvprev");if(vp&&!vp._on){vp._on=1;const st=MG.vplay[vp.getAttribute("src")];if(st)mgVShow();vp.addEventListener("loadedmetadata",()=>mgVMeta(vp));vp.addEventListener("error",()=>mgVErr(vp));mgVInfo()}
+function mgAfter(){try{wcGuard()}catch(e){}const vp=document.getElementById("mgvprev");if(vp&&!vp._on){vp._on=1;const st=MG.vplay[vp.getAttribute("src")];if(st)mgVShow();vp.addEventListener("loadedmetadata",()=>mgVMeta(vp));vp.addEventListener("error",()=>mgVErr(vp));mgVInfo()}
   if(UI.vqFocus){const el=document.querySelector(`[data-row="${UI.vqFocus}"] input[data-k="Question"]`);if(el){UI.vqFocus=null;el.focus();el.scrollIntoView({block:"center"})}}
   document.querySelectorAll("audio[data-maud]").forEach(el=>{const ref=el.getAttribute("data-maud");el.removeAttribute("data-maud");mediaGet(ref).then(u=>{el.src=u}).catch(()=>{})})}
 /* "Preview as participant" after a change reloads the app for the latest content, then opens the item */
 setTimeout(()=>{let id=null,bk=null;try{id=sessionStorage.getItem("starlms.preview");bk=JSON.parse(sessionStorage.getItem("starlms.pvback")||"null");sessionStorage.removeItem("starlms.preview");sessionStorage.removeItem("starlms.pvback")}catch(e){}if(id&&UI.auth&&isMaster())mgPreviewOpen(id,bk&&bk.mod===id?bk:null)},0);
 /* Video slide preview in the editor: checks the video plays in the app and keeps its length up to date. */
-function mgVMeta(v){MG.vplay[v.getAttribute("src")]="ok";mgVShow();const c=MG.slides[UI.mod],s=c&&c.find(x=>"slide:"+x.id===UI.mnode)||null;
-  const inf=s&&MG.vinfo[s.id]||{},d=Math.round(v.duration||0);if(s&&!(inf.sec>0)&&inf.done&&d>0&&Math.abs(d-(s.sec||0))>1&&!v._saved){v._saved=1;mgEd("edSlideVideo",[{item:UI.mod,id:s.id,sec:d}],()=>{s.sec=d},{quiet:true,keep:true}).then(()=>{const L=document.querySelector(".mgmedia b.num");if(L)L.textContent=mmss(d)})}}
+function mgVMeta(v){MG.vplay[v.getAttribute("src")]="ok";mgVShow();const s=mgCurSlide(),w=WC[UI.mod];
+  const inf=s&&MG.vinfo[s.id]||{},d=Math.round(v.duration||0);if(!s||inf.sec>0||!inf.done||!(d>0)||Math.abs(d-(s.sec||0))<=1||v._saved)return;v._saved=1;
+  const show=()=>{const L=document.querySelector(".mgmedia b.num");if(L)L.textContent=mmss(d)};
+  if(s.isNew||s._vid){s.sec=d;s._vid=Object.assign({},s._vid&&!s._vid.rm?s._vid:{},{sec:d});show();wcEdit(w);return}
+  /* a correction of a saved video's length: saved at once, as before (it is not an edit) */
+  mgEd("edSlideVideo",[{item:UI.mod,id:s.id,sec:d}],()=>{s.sec=d;const b=w&&w.base.slides.find(x=>x.id===s.id);if(b)b.sec=d},{quiet:true,keep:true}).then(show)}
 function mgVErr(v){MG.vplay[v.getAttribute("src")]="bad";mgVShow()}
 /* Video box (9 Dec 2026): the length comes from Google Drive (edVideoInfo); "Plays in the app" comes from the preview player. Typing the length is only a fallback. */
 MG.vinfo={};MG.vplay={};
-const mgCurSlide=()=>{const c=MG.slides[UI.mod];return c&&(c.find(x=>"slide:"+x.id===UI.mnode)||c[0])||null};
+const mgCurSlide=()=>{const c=WC[UI.mod]&&WC[UI.mod].slides;return c&&(c.find(x=>"slide:"+x.id===UI.mnode)||c[0])||null};
 function mgVidLine(s){const inf=MG.vinfo[s.id]||{},pl=MG.vplay[VURL(s.video)];
   const len=`Length <b class="num">${mmss(s.sec||0)}</b>${inf.sec>0?` <span class="muted">(from Google Drive)</span>`:pl==="ok"?` <span class="muted">(from the video)</span>`:inf.done?` <span class="muted">(Google hasn't worked it out yet: it can take a few minutes after upload)</span>`:` <span class="muted">(checking\u2026)</span>`}`;
   const play=pl==="ok"?`<span class="t-ok">Plays in the app \u2713</span>`:pl==="bad"?`<span class="t-bad">It doesn't play inside the app.</span> ${inf.issue?esc(inf.issue):"Teachers will see Google's player instead, with a timer as long as the video."}`:`Checking that it plays in the app\u2026`;
   return `<div id="mgvline" class="stack" style="gap:4px;font-size:13px"><div>${len} <button class="link" style="font-size:13px" data-act="mgvsecopen" data-v="${esc(s.id)}">Length wrong?</button></div><div id="mgvstat">${play}</div></div>`}
 function mgVShow(){const s=mgCurSlide(),el=document.getElementById("mgvline");if(s&&s.video&&el)el.outerHTML=mgVidLine(s)}
-function mgVInfo(){const s=mgCurSlide();if(!s||!s.video||MG.vinfo[s.id])return;MG.vinfo[s.id]={pending:1};
+function mgVInfo(){const s=mgCurSlide();if(!s||!s.video||MG.vinfo[s.id]||s.isNew||s._vid)return;MG.vinfo[s.id]={pending:1};
   mgCall({do:"ed",fn:"edVideoInfo",args:[{item:UI.mod,id:s.id}]},{quiet:true}).then(r=>{MG.vinfo[s.id]=Object.assign({done:1},r||{});if(r&&r.saved>0)s.sec=r.saved;mgVShow();const vp=document.getElementById("mgvprev");if(vp&&!(r&&r.sec>0)&&vp.readyState>=1)mgVMeta(vp)},()=>{MG.vinfo[s.id]={done:1};mgVShow()})}
-function mgVidQs(I,s,checks,SL){const qs=checks.filter(q=>+q.SlideNo===s.no);
-  return `<div class="mgmedia"><span class="eyebrow">Questions after the video</span><small class="muted">Teachers answer these one by one after watching; each must be right to go on. Saved when you leave a box.</small>
+function mgVidQs(I,s,checks,SL){const qs=checks.filter(q=>q._sid===s.id);
+  return `<div class="mgmedia"><span class="eyebrow">Questions after the video</span><small class="muted">Teachers answer these one by one after watching; each must be right to go on.</small>
    ${qs.map((q,k)=>mgChkOne(q,SL,k+1)).join("")||`<small class="t-bad">No questions yet: add 1 to 3 so teachers must answer them after watching.</small>`}
    <div class="row"><button class="btn btn-g" data-act="mgvq">${ic("plus",16)} Add a question</button></div></div>`}
 /* Publish (9 Dec 2026): which batches must do it, and what it replaces. Earlier batches see it as "New \u00b7 optional" and keep their progress and reports. */
@@ -606,6 +615,146 @@ function mgPubForm(I){const nb=I.nextBatch||"";
    <div class="row"><button class="btn btn-y" data-act="mgpublish">Publish</button><button class="link" data-act="mgsureoff">Cancel</button></div></div>`}
 /* "Links on this slide" (9 Dec 2026): every slide, as buttons under the slide (or the video). A new button starts with the slide's name. */
 function mgLinksBox(s){const txt=(s.links||[]).map(x=>x.label+" | "+x.u).join("\n"),dl=String(s.title||"").replace(/^New slide$/,"").trim();
-  return `<div class="mgmedia"><span class="eyebrow">Links on this slide</span><small class="muted">Buttons teachers can open (optional), shown under the ${s.video?"video":"slide"}. Write the button text and paste the link; saved when you leave a box. Up to 12.${(s.links||[]).some(x=>x.l!=null)?" Links from the Google Slides deck stay clickable on the picture too.":""}</small>
+  return `<div class="mgmedia"><span class="eyebrow">Links on this slide</span><small class="muted">Buttons teachers can open (optional), shown under the ${s.video?"video":"slide"}. Write the button text and paste the link. Up to 12.${(s.links||[]).some(x=>x.l!=null)?" Links from the Google Slides deck stay clickable on the picture too.":""}</small>
    <textarea class="inp" id="ms-lks" data-links="1" data-mgc="slinks" data-deflabel="${esc(dl)}" rows="3">${esc(txt)}</textarea></div>`}
+/* ---------- "Edit, then Save" (10 Dec 2026): changes in the module editor stay on this device until Save ----------
+   WC[id] is the working copy (details, rules, slides, practice checks, questions). Every edit changes it at once (no waiting);
+   the bar shows how many changes are waiting; Save sends them in one request (edSaveBatch). Pictures, audio and videos go to
+   Drive when chosen but are attached only on Save (Discard bins them). Unsaved work is also kept in localStorage, so a closed
+   tab can restore it. Leaving the module with unsaved changes asks Save / Discard / Go back. */
+const WC={};
+const wcClone=o=>JSON.parse(JSON.stringify(o??null));
+const WC_TXT=["title","narr","kicker","heading","bullets","footer"], WC_LAY=["ol","cols","tbl","q","qi"], WC_CHK=["Question","OptionA","OptionB","OptionC","Answer","Explanation"];
+const wcLay=l=>{l=l||{};return {ol:!!l.ol,cols:String(l.cols||""),tbl:String(l.tbl||""),q:String(l.q||""),qi:String(l.qi||"")}};
+const wcLinks=L=>JSON.stringify((L||[]).map(x=>[String(x.label||""),String(x.u||"")]));
+function wcOf(id){
+  if(WC[id])return WC[id];
+  const I=mgInfo(id);if(!I)return null;
+  const mod=I.type==="module",S=mod?mgSlides(id):[],Q=mod?mgRows("QuickChecks"):null,IT=mgRows("Items");
+  if(!S||(mod&&!Q)||!IT)return null;
+  const slides=wcClone(S),bn={};slides.forEach(s=>{bn[s.no]=s.id});
+  const checks=mod?Q.rows.filter(r=>String(r.ItemID)===id).map(r=>Object.assign(wcClone(r),{_sid:bn[+r.SlideNo]||""})):[];
+  const w={id,info:wcClone(I),slides,checks,row:wcClone(IT.rows.find(x=>String(x.ItemID)===id)||{}),quiz:{id,qs:wcClone(I.questions||[]),pass:I.pass},staged:[],k:0,up:0};
+  w.base=wcClone({info:w.info,slides:w.slides,checks:w.checks,row:w.row,quiz:w.quiz});w.sig=wcHash(JSON.stringify(w.base));
+  WC[id]=w;wcOffer(w);return w}
+function wcHash(s){let h=5381;for(let i=0;i<s.length;i++)h=(h*33^s.charCodeAt(i))>>>0;return h.toString(36)}
+function wcRenum(w){w.slides.forEach((s,i)=>{s.no=i+1});const no={};w.slides.forEach(s=>{no[s.id]=s.no});w.checks.forEach(q=>{q.SlideNo=no[q._sid]||""})}
+const wcChecks=w=>{const at={};w.slides.forEach((s,i)=>{at[s.id]=i});return w.checks.slice().sort((a,b)=>(at[a._sid]??1e9)-(at[b._sid]??1e9))};
+/* what Save sends, and how many changes that is */
+function wcBatch(w){
+  const B=w.base,I=w.info,b={item:w.id};let n=0;
+  if(String(I.title)!==String(B.info.title)||+I.minutes!==+B.info.minutes||String(I.desc||"")!==String(B.info.desc||"")){b.details={title:I.title,minutes:+I.minutes,desc:I.desc||""};n++}
+  const rules={};Object.keys(w.row).forEach(k=>{if(String(w.row[k]??"")!==String(B.row[k]??""))rules[k]=w.row[k]});
+  if(Object.keys(rules).length){b.rules=rules;n+=Object.keys(rules).length}
+  if(I.type==="module"){
+    if(!!I.audioOff!==!!B.info.audioOff){b.maudio=!I.audioOff;n++}
+    const bs={};B.slides.forEach(s=>{bs[s.id]=s});let sl=0;
+    const out=w.slides.map(s=>{const p=bs[s.id],o={id:s.id};if(s.isNew){o.isNew=true;sl++}
+      const lay=wcLay(s.lay),layCh=JSON.stringify(lay)!==JSON.stringify(wcLay(p&&p.lay));
+      if(!p||layCh||WC_TXT.some(k=>String(s[k]||"")!==String(p[k]||""))){o.t={};WC_TXT.forEach(k=>{o.t[k]=String(s[k]||"")});if(layCh&&!s.imgId&&!s.video)o.t.lay=lay}
+      if(p?wcLinks(s.links)!==wcLinks(p.links):(s.links||[]).length)o.links=(s.links||[]).map(x=>({label:x.label,u:x.u}));
+      if(String(s.amode||"")!==String(p?p.amode||"":""))o.amode=s.amode||"";
+      if(s._img)o.img=s._img;if(s._aud)o.audio=s._aud;if(s._vid)o.video=s._vid;
+      if(p&&Object.keys(o).length>1)sl++;return o});
+    const keep=new Set(w.slides.map(s=>s.id)),gone=B.slides.filter(s=>!keep.has(s.id)).length;sl+=gone;
+    const kept=w.slides.filter(s=>bs[s.id]).map(s=>s.id).join(),was=B.slides.filter(s=>keep.has(s.id)).map(s=>s.id).join();if(kept!==was)sl++;
+    const bc={};B.checks.forEach(q=>{bc[q.CheckID]=q});const set=[];
+    w.checks.forEach(q=>{const p=bc[q.CheckID];if(q.isNew||!p||q._sid!==p._sid||WC_CHK.some(k=>String(q[k]??"")!==String(p[k]??""))){const x={id:q.CheckID,sid:q._sid};if(q.isNew)x.isNew=true;WC_CHK.forEach(k=>{x[k]=String(q[k]??"")});set.push(x)}});
+    const ids=new Set(w.checks.map(q=>q.CheckID)),del=B.checks.filter(q=>!ids.has(q.CheckID)).map(q=>q.CheckID);
+    if(set.length||del.length)b.checks={set,del};n+=sl+set.length+del.length;
+    if(sl||set.length||del.length)b.slides=out;
+  }else if(/test|check/.test(I.type)){
+    const a=w.quiz.qs,z=B.quiz.qs;let c=Math.abs(a.length-z.length);for(let i=0;i<Math.min(a.length,z.length);i++)if(JSON.stringify(a[i])!==JSON.stringify(z[i]))c++;
+    if(String(w.quiz.pass??"")!==String(B.quiz.pass??""))c++;if(c){b.extra={quiz:a,pass:+w.quiz.pass||0};n+=c}
+  }else if(I.type==="reflection"){if(String(I.questions||"")!==String(B.info.questions||"")){b.extra={questions:I.questions||""};n++}}
+  else if(I.type==="task"){const s=String(I.steps||"")!==String(B.info.steps||""),r=String(I.resources||"")!==String(B.info.resources||"");if(s||r){b.extra={steps:I.steps||"",resources:I.resources||""};n+=s+r}}
+  return {b,n}}
+const wcN=w=>w?wcBatch(w).n:0;
+function wcBarHtml(w){const n=wcN(w);
+  if(!w||(!n&&!w.saving&&!w.up))return `<div id="wcbar" hidden></div>`;
+  const msg=w.saving?`<span class="mgspin" aria-hidden="true"></span>Saving…`:w.up?`<span class="mgspin" aria-hidden="true"></span>Uploading…`:w.err?`<span class="t-bad">${ic("warn",15)} Not saved: ${esc(w.err)}</span>`:`<b>${n} unsaved change${n>1?"s":""}</b>`;
+  const off=w.saving||w.up?"disabled":"";
+  return `<div id="wcbar" class="wcbar" role="region" aria-label="Unsaved changes"><span id="wcmsg" class="row" style="gap:8px" role="status" aria-live="polite">${msg}${w.err&&n?` <b class="muted">${n} unsaved</b>`:""}</span><span class="sp"></span><button class="btn btn-g" data-act="wcdiscard" ${off}>Discard</button><button class="btn btn-y" data-act="wcsave" ${off}>Save</button></div>`}
+/* the bar is updated in place, so a click on Save that blurs a field (and repaints the bar) still lands */
+function wcPaint(){const w=WC[UI.mod],el=document.getElementById("wcbar");
+  if(el){const t=document.createElement("div");t.innerHTML=wcBarHtml(w);const nb=t.firstElementChild;
+    if(!el.hidden&&!nb.hidden){el.querySelector("#wcmsg").innerHTML=nb.querySelector("#wcmsg").innerHTML;el.querySelectorAll("button").forEach((b,i)=>{b.disabled=nb.querySelectorAll("button")[i].disabled})}else el.replaceWith(nb)}
+  if(w)wcStore(w)}
+/* a change was made in the working copy */
+function wcEdit(w,{draw}={}){if(!w)return;w.err="";if(draw)render();else wcPaint()}
+/* the device copy (restore after a closed tab) */
+const wcKey=id=>"starlms.wc."+id;
+function wcStore(w){clearTimeout(w._t);w._t=setTimeout(()=>{try{if(!wcN(w)&&!w.staged.length)localStorage.removeItem(wcKey(w.id));else localStorage.setItem(wcKey(w.id),JSON.stringify({at:Date.now(),sig:w.sig,info:w.info,slides:w.slides,checks:w.checks,row:w.row,quiz:w.quiz,staged:w.staged,k:w.k}))}catch(e){}},300)}
+function wcOffer(w){try{const s=JSON.parse(localStorage.getItem(wcKey(w.id))||"null");if(s&&s.at)(UI.wcRestore??={})[w.id]={at:s.at,same:s.sig===w.sig}}catch(e){}}
+function wcRestoreBox(w){const r=(UI.wcRestore||{})[w.id];if(!r)return "";
+  return `<div class="mgnote row" role="alert"><span><b>You have unsaved changes on this device</b> from ${esc(new Date(r.at).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}))}.${r.same?"":" The module was saved since then (maybe by someone else): check them before you save."}</span><span class="sp"></span><button class="btn btn-y" data-act="wcrestore">Restore them</button><button class="btn btn-g" data-act="wcforget">Discard them</button></div>`}
+/* Save */
+function wcSave(w,then){
+  const {b,n}=wcBatch(w);if(w.saving||w.up)return Promise.resolve(false);
+  const used=new Set();w.slides.forEach(s=>{[s._img,s._aud,s._vid].forEach(x=>{if(x&&x.fid)used.add(x.fid)})});
+  b.trash=w.staged.filter(f=>!used.has(f));
+  if(!n){if(b.trash.length)mgCall({do:"ed",fn:"edSaveBatch",args:[{item:w.id,trash:b.trash}]},{quiet:true}).catch(()=>{});w.staged=[];wcStore(w);then&&then(true);return Promise.resolve(true)}
+  w.saving=1;w.err="";wcPaint();
+  return mgCall({do:"ed",fn:"edSaveBatch",args:[b]}).then(r=>{
+    const id=w.id,I=w.info;w.saving=0;
+    if(I.type==="module"){MG.slides[id]=r.slides;if(r.info)MG.info[id]=r.info;const Q=MG.rows.QuickChecks;if(Q)Q.rows=Q.rows.filter(x=>String(x.ItemID)!==id).concat(r.checks||[])}
+    else{const nI=wcClone(I);if(b.extra&&b.extra.quiz){nI.questions=wcClone(w.quiz.qs);nI.pass=w.quiz.pass}MG.info[id]=nI}
+    const R=MG.rows.Items;if(R){const i=R.rows.findIndex(x=>String(x.ItemID)===id);if(i>=0){Object.assign(R.rows[i],w.row);if(b.details)Object.assign(R.rows[i],{Title:b.details.title,DurationMin:b.details.minutes,Description:b.details.desc})}}
+    const m=/^slide:(new-\d+)$/.exec(UI.mnode||"");if(m&&r.ids&&r.ids[m[1]])UI.mnode="slide:"+r.ids[m[1]];
+    delete WC[id];try{localStorage.removeItem(wcKey(id))}catch(e){}if(UI.wcRestore)delete UI.wcRestore[id];
+    MG.mods=null;MG.dirty=true;toast("Saved.");then&&then(true);render();return true},
+   e=>{w.saving=0;w.err=(e&&e.message)||"Couldn't save. Check your connection and try again.";render();then&&then(false);return false})}
+function wcDiscard(w){const t=w.staged.slice();if(t.length)mgCall({do:"ed",fn:"edSaveBatch",args:[{item:w.id,trash:t}]},{quiet:true}).catch(()=>{});
+  delete WC[w.id];try{localStorage.removeItem(wcKey(w.id))}catch(e){}if(UI.wcRestore)delete UI.wcRestore[w.id];
+  if(/^slide:new-/.test(UI.mnode||"")&&UI.mod===w.id)UI.mnode="details"}
+/* leaving a module with unsaved changes */
+function wcGuard(){if(document.getElementById("wcask"))return;
+  const w=Object.values(WC).find(x=>x.id!==UI.mod&&!(UI.pvBack&&UI.pvBack.mod===x.id)&&!x.saving&&wcN(x)>0);if(!w)return;
+  const n=wcN(w),d=document.createElement("div");d.id="wcask";d.className="wcmodal";
+  d.innerHTML=`<div class="wcdlg" role="alertdialog" aria-modal="true" aria-labelledby="wcaskt" aria-describedby="wcaskd"><h2 id="wcaskt">Save your changes?</h2><p id="wcaskd">You have ${n} unsaved change${n>1?"s":""} in ${esc(w.info.code||"")} ${esc(w.info.title||"")}.</p><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn btn-y" data-act="wcasksave" data-v="${esc(w.id)}">Save</button><button class="btn btn-g" data-act="wcaskdrop" data-v="${esc(w.id)}">Discard</button><button class="btn btn-g" data-act="wcaskstay" data-v="${esc(w.id)}">Go back to the editor</button></div></div>`;
+  document.body.appendChild(d);setTimeout(()=>d.querySelector(".btn-y")?.focus(),0)}
+addEventListener("beforeunload",e=>{if(Object.values(WC).some(w=>wcN(w)>0||w.up)){e.preventDefault();e.returnValue=""}});
+/* uploads: to Drive now, on the slide at Save */
+function wcUpload(w,s,fn,args,done){w.up++;wcPaint();return mgCall({do:"ed",fn,args:[args]},{quiet:true}).then(r=>{w.up--;if(r&&r.fid)w.staged.push(r.fid);done(r);w.err="";render()},e=>{w.up--;toast((e&&e.message)||"The upload didn't work. Try again.");render()})}
+const wcB64Url=(b64,type)=>{const bin=atob(b64),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);return URL.createObjectURL(new Blob([u8],{type}))};
+/* drag and drop (mouse and touch) by the ⠿ handle; ↑↓ buttons do the same */
+const wcGrip=label=>`<span class="wcgrip" role="img" aria-label="Drag to move${label?" "+esc(label):""}" title="Drag to move">⠿</span>`;
+function wcMove(kind,from,to){const w=WC[UI.mod];if(!w||from===to||to<0)return;
+  if(kind==="slides"){const a=w.slides;if(to>=a.length)return;a.splice(to,0,a.splice(from,1)[0]);wcRenum(w)}
+  else if(kind==="quiz"){const a=w.quiz.qs;if(to>=a.length)return;a.splice(to,0,a.splice(from,1)[0])}
+  else if(kind==="checks"){const a=wcChecks(w);if(to>=a.length)return;const q=a.splice(from,1)[0];a.splice(to,0,q);const nb=a[to-1]||a[to+1];if(nb)q._sid=nb._sid;w.checks=a;wcRenum(w)}
+  wcEdit(w,{draw:true})}
+document.addEventListener("pointerdown",e=>{const g=e.target.closest(".wcgrip");if(!g||viewOnly()||(e.pointerType==="mouse"&&e.button))return;const it=g.closest("[data-drag]");if(!it)return;
+  e.preventDefault();const kind=it.dataset.drag,list=[...document.querySelectorAll(`[data-drag="${kind}"]`)],from=list.indexOf(it);let dest=from,p=from;
+  it.classList.add("wcdragging");try{g.setPointerCapture(e.pointerId)}catch(x){}
+  const clear=()=>list.forEach(x=>x.classList.remove("wcbefore","wcafter"));
+  const mv=ev=>{const y=ev.clientY;p=list.length;for(let i=0;i<list.length;i++){const r=list[i].getBoundingClientRect();if(y<r.top+r.height/2){p=i;break}}
+    dest=p>from?p-1:p;clear();if(dest!==from){if(p<list.length)list[p].classList.add("wcbefore");else list[list.length-1].classList.add("wcafter")}
+    if(y<70)scrollBy(0,-14);else if(y>innerHeight-70)scrollBy(0,14);
+    const tr=it.closest(".mgtree");if(tr){const r=tr.getBoundingClientRect();if(y<r.top+30)tr.scrollTop-=12;else if(y>r.bottom-30)tr.scrollTop+=12}};
+  const up=()=>{g.removeEventListener("pointermove",mv);g.removeEventListener("pointerup",up);g.removeEventListener("pointercancel",up);it.classList.remove("wcdragging");clear();if(dest!==from)wcMove(kind,from,dest)};
+  g.addEventListener("pointermove",mv);g.addEventListener("pointerup",up);g.addEventListener("pointercancel",up)});
+document.addEventListener("click",e=>{if(e.target.closest(".wcgrip")){e.preventDefault();e.stopPropagation()}},true);
+const wcCur=()=>{const w=WC[UI.mod];if(!w)return {};const s=w.slides.find(x=>"slide:"+x.id===UI.mnode)||w.slides[0];return {w,s}};
+const wcBusy=()=>{const w=WC[UI.mod];if(w&&(wcN(w)||w.up)){toast("Save or discard your changes first.");return true}return false};
+Object.assign(ACT,{
+  wcsave:()=>{const w=WC[UI.mod];if(w)wcSave(w)},
+  wcdiscard:()=>{const w=WC[UI.mod];if(!w)return;const n=wcN(w);if(n&&!confirm("Discard "+n+" unsaved change"+(n>1?"s":"")+"? This can't be undone."))return;wcDiscard(w);toast("Changes discarded.");render()},
+  wcasksave:d=>{document.getElementById("wcask")?.remove();const w=WC[d.v];if(!w)return;const here={...w.ui};wcSave(w,ok=>{if(!ok){Object.assign(UI,here);render();toast("Not saved: "+(w.err||"try again."))}})},
+  wcaskdrop:d=>{document.getElementById("wcask")?.remove();const w=WC[d.v];if(w)wcDiscard(w);toast("Changes discarded.");render()},
+  wcaskstay:d=>{document.getElementById("wcask")?.remove();const w=WC[d.v];if(w&&w.ui)Object.assign(UI,w.ui);UI.mod=d.v;render()},
+  wcrestore:()=>{const w=WC[UI.mod];if(!w)return;let s=null;try{s=JSON.parse(localStorage.getItem(wcKey(w.id))||"null")}catch(e){}delete UI.wcRestore[w.id];
+    if(s){Object.assign(w,{info:s.info,slides:s.slides,checks:s.checks,row:s.row,quiz:s.quiz,staged:s.staged||[],k:s.k||0});wcRenum(w);UI.quiz=null;toast("Restored. Press Save to keep them.")}render()},
+  wcforget:()=>{const w=WC[UI.mod];if(!w)return;let s=null;try{s=JSON.parse(localStorage.getItem(wcKey(w.id))||"null");localStorage.removeItem(wcKey(w.id))}catch(e){}delete UI.wcRestore[w.id];
+    if(s&&(s.staged||[]).length)mgCall({do:"ed",fn:"edSaveBatch",args:[{item:w.id,trash:s.staged}]},{quiet:true}).catch(()=>{});render()},
+  wcmove:d=>wcMove(d.kind,+d.v,+d.v+(+d.d)),
+  wcchkslide:d=>{const w=WC[UI.mod],q=w&&w.checks.find(x=>x.CheckID===d.v);if(!q)return;const i=w.slides.findIndex(s=>s.id===q._sid),j=i+(+d.d);if(j<0||j>=w.slides.length)return;q._sid=w.slides[j].id;wcRenum(w);wcEdit(w,{draw:true})}
+});
+/* these work on what is saved: ask to save first */
+for(const k of ["mgcheck","mgfix","mgdeck","mgpublish","mgunpub"]){const f=ACT[k];ACT[k]=d=>wcBusy()?undefined:f(d)}
+{const f=ACT.mgsure;ACT.mgsure=d=>{if((d.v==="publish"||d.v==="unpub")&&wcBusy())return;return f(d)}}
+{const f=ACT.mgdeldraft;ACT.mgdeldraft=d=>{const w=WC[UI.mod];if(w)wcDiscard(w);return f(d)}}
+/* typing counts at once (the field's change event still runs when you leave it) */
+document.addEventListener("input",e=>{const el=e.target.closest("[data-mgc]");if(!el||!UI.mod||viewOnly())return;const k=el.dataset.mgc;
+  if(!/^(basics|rule|slide|chk|quiz|quizpass|refl|task)$/.test(k)||el.tagName==="SELECT"||el.type==="checkbox"||el.type==="file")return;MGC[k]?.(el,e)});
 /* end of AppManage */
