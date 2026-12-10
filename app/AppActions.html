@@ -248,11 +248,11 @@ const ACT={
   gotrainers:()=>{UI.tTab="users";UI.uTab="trainers";UI.sel=null;UI.uform=null;UI.upload=false;UI.tform=null;render();scrollTo(0,0)},
   tformopen:()=>{UI.tform={};UI.stErr="";render();document.getElementById("tform")?.scrollIntoView({block:"start"})},
   tformclose:()=>{UI.tform=null;UI.stErr="";render()},
-  staddtr:()=>{const g=id=>(document.getElementById(id)?.value||"").trim(),n=g("nt-name"),e=normEmail(g("nt-email")),m=g("nt-role")==="1",cs=ALLC.filter(c=>document.getElementById("nt-c-"+c)?.checked);
+  staddtr:()=>{const g=id=>(document.getElementById(id)?.value||"").trim(),n=g("nt-name"),e=normEmail(g("nt-email")),rv=g("nt-role"),v=rv==="2",m=v?"v":rv==="1",cs=ALLC.filter(c=>document.getElementById("nt-c-"+c)?.checked);
     UI.stErr=!n?"Add the trainer's name.":!emailOk(e)?"Enter a valid email address.":TRAINERS.some(t=>t.email===e)||USERS.some(u=>u.email===e)?"That email is already in use.":!m&&!cs.length?"Choose at least one course they are responsible for.":"";
     if(UI.stErr){UI.tform={n,e,m,c:cs};render();return}
-    srvDo("trainerAdd",{name:n,email:e,master:m,courses:cs},r=>{mergeTrainer(r.trainer);UI.tform=null;
-      toast(n+" added as "+(m?"master trainer":"trainer for "+r.trainer.courses.map(c=>COURSE[c]).join(", "))+". They sign in with "+PWHOW+".");render()},
+    srvDo("trainerAdd",{name:n,email:e,master:m===true,role:v?"viewer":m===true?"master":"trainer",courses:cs},r=>{mergeTrainer(r.trainer);UI.tform=null;
+      toast(n+" added as "+(v?"a viewer (preview only)":m?"master trainer":"trainer for "+r.trainer.courses.map(c=>COURSE[c]).join(", "))+". They sign in with "+PWHOW+".");render()},
       x=>{UI.stErr=x.message||"Couldn't add the trainer.";UI.tform={n,e,m,c:cs};render()})},
   strole:d=>{const t=TRAINERS.find(x=>x.id===d.v);if(!t||t.id===UI.auth.id)return;
     if(!confirm((t.master?"Make "+t.name+" a trainer? They will keep only the courses ticked for them.":"Make "+t.name+" a master trainer? They will see every training and manage trainers.")))return;
@@ -288,7 +288,7 @@ const ACT={
     srvDo("feedback",{u,item:d.id,text:v},r=>{const x=DB.reflections[u][d.id];x.fb=v;x.fbBy=r.by;x.fbAt=r.at;toast("Feedback saved.");render()})},
 };
 const CENTER_ACTS=new Set(["sel","unsel","signout","cvc","cvb","pwlater","chkopen","chkcancel","chkrev","chkseen"]);
-document.addEventListener("click",e=>{const a=e.target.closest("[data-act]");if(!a||a.disabled)return;if(a.tagName==="A")return;if(UI.center&&!CENTER_ACTS.has(a.dataset.act))return;ACT[a.dataset.act]?.(a.dataset,e)});
+document.addEventListener("click",e=>{const a=e.target.closest("[data-act]");if(!a||a.disabled)return;if(a.tagName==="A")return;if(UI.center&&!CENTER_ACTS.has(a.dataset.act))return;if(viewOnly()&&VIEW_BLOCK.has(a.dataset.act)){e.preventDefault();toast(VIEW_MSG);return}ACT[a.dataset.act]?.(a.dataset,e)});
 document.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.matches("tr.click")){e.preventDefault();ACT.sel(e.target.dataset)}});
 document.addEventListener("click",e=>{
   const a=e.target.closest("a[data-gateopen]"); if(!a) return;
@@ -368,6 +368,11 @@ document.addEventListener("input",e=>{if(e.target.id==="askq")UI.askDraft=e.targ
 document.addEventListener("toggle",e=>{if(e.target.classList&&e.target.classList.contains("askq"))UI.askOpen=e.target.open},true);
 document.addEventListener("change",e=>{
   if(e.target.id==="uptrainer"){UI.upTrainer=e.target.value;return}
+  if(e.target.classList.contains("trrole")){const t=TRAINERS.find(x=>x.id===e.target.dataset.v),want=e.target.value;if(!t)return;const cur=t.viewOnly?"viewer":t.master?"master":"trainer";
+    const L={trainer:"a trainer (they keep only the courses ticked for them)",master:"a master trainer (they see every training and manage trainers)",viewer:"a viewer (preview only: they see everything, change nothing, and see emails with stars)"};
+    if(viewOnly()){e.target.value=cur;toast(VIEW_MSG);return}
+    if(!confirm("Make "+t.name+" "+L[want]+"?")){e.target.value=cur;return}
+    srvDo("trainerUpdate",{id:t.id,role:want,...(want==="trainer"?{courses:t.courses&&t.courses.length&&!t.master?t.courses:["onb"]}:{})},r=>{mergeTrainer(r.trainer);toast(t.name+" is now "+(r.trainer.viewOnly?"a viewer":r.trainer.master?"a master trainer":"a trainer")+".");render()},x=>{e.target.value=cur;toast(x.message||"Not changed.")});return}
   if(e.target.id==="upchk"){UI.upChk=e.target.value;render();return}
   if(e.target.id==="upinv"){UI.upInv=e.target.checked;return}
   if(e.target.id==="uf-chk"&&UI.uform){UI.uform={...UI.uform,v:ufVals(),inv:null};render();return}

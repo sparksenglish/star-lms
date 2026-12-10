@@ -568,7 +568,7 @@ const LK={
   scan(root){(root.querySelectorAll?root.querySelectorAll("textarea[data-links]:not([data-lkdone])"):[]).forEach(t=>{t.dataset.lkdone="1";LK.build(t)})}
 };
 new MutationObserver(ms=>{ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.nodeType===1)LK.scan(n.matches&&n.matches("textarea[data-links]")?n.parentNode:n)}))}).observe(document.documentElement,{childList:true,subtree:true});
-document.addEventListener("change",e=>{const el=e.target.closest("[data-mgc]");if(!el||!el.dataset.mgc)return;MGC[el.dataset.mgc]?.(el,e)});
+document.addEventListener("change",e=>{const el=e.target.closest("[data-mgc]");if(!el||!el.dataset.mgc)return;if(viewOnly()){toast(VIEW_MSG);return}MGC[el.dataset.mgc]?.(el,e)});
 document.addEventListener("submit",e=>{const f=e.target.closest("[data-mgform]");if(!f)return;e.preventDefault();if(f.dataset.mgform==="logq"){MG.logQ=mgVal("mglogq").trim();MG.logs={};render()}});
 /* after each render: recordings in the slide panel */
 function mgAfter(){const vp=document.getElementById("mgvprev");if(vp&&!vp._on){vp._on=1;const st=MG.vplay[vp.getAttribute("src")];if(st)mgVShow();vp.addEventListener("loadedmetadata",()=>mgVMeta(vp));vp.addEventListener("error",()=>mgVErr(vp));mgVInfo()}

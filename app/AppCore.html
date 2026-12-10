@@ -80,8 +80,19 @@ const TASKS=C0.tasks.slice().sort((a,b)=>num(a.No,0)-num(b.No,0)).map(r=>({id:St
 /* ---------- Server connection ---------- */
 /* Events the server already writes to the ActivityLog itself (not sent twice). */
 const SERVER_EV=/^(Signed in|Confirmed joining|Submitted|Asked a question|Changed password|Sign-in email changed|Finished module|Look and find|Self-reflection)/;
+/* Viewer (preview only) trainer accounts, 10 Dec 2026: see everything a master trainer sees, change nothing.
+   The server refuses changes and stars email addresses (src/viewer.js); here change buttons are greyed out and no change is sent. */
+const VIEW_MSG="This is a preview account: you can look at everything, but you can't change anything.";
+const viewOnly=()=>!!(UI.auth&&UI.auth.kind==="trainer"&&(TRAINERS.find(t=>t.id===UI.auth.id)||{}).viewOnly);
+const VIEW_READ={login:1,resume:1,logout:1,codeRequest:1,codeLogin:1,changePassword:1,content:1,media:1,searchWords:1,health:1};
+const VIEW_ED_READ={edModules:1,edSlides:1,edMedia:1,edCourses:1,edModuleInfo:1,pgEditorData:1,edVideoInfo:1};
+function viewerMay(a,d){d=d||{};if(VIEW_READ[a])return true;if(a==="manage")return /^(settings|health|logs|rows|draftPreview)$/.test(d.do||"")||(d.do==="ed"&&!!VIEW_ED_READ[d.fn]);
+  if(a==="centerAccounts")return !d.do||d.do==="list";if(a==="chkCenterRemind")return d.do!=="send";if(a==="invite")return !d.do||d.do==="preview";return false}
+const VIEW_BLOCK=new Set("aopass attall attsave bkset chkfusend chkrev chkseen crldsave crsend decide dmsave dysave dyset feedback hiclearyes hisend hitick importcsv invsend mark markopen mgarchive mgaudio mgcaadd mgcaedit mgcaonoff mgcaresend mgcasave mgchkadd mgchkdel mgdeck mgdeldraft mgfix mgfromdeck mgfromdeckgo mggadd mggdel mggmove mggsave mgimgdel mgjob mgnewopen mgnewsave mgpagedel mgpagemove mgpagesave mgpidel mgpimove mgpisave mgpublish mgpw mgqadd mgqdel mgqmove mgrepair mgretrysave mgrowadd mgrowdel mgsetup mgslideadd mgslidedel mgslidemove mgsure mgsync mgunpub mgvideo mgvq mgvsec mgvsecopen qdone qdoneall repgdoc rsubmit rvsave simsave staddtr stchips stmeet stprofile stremind strole sync tformopen tssubmit trdel trreset trcourse useradd userdel useredit usersave hiedit taskedit redit dmopen attopen chkfu crb samplecsv toggleupload".split(" "));
+function viewMark(){if(!viewOnly())return;document.querySelectorAll("[data-act]").forEach(el=>{if(VIEW_BLOCK.has(el.dataset.act)&&!el.classList.contains("vo-off")){el.classList.add("vo-off");el.setAttribute("aria-disabled","true");el.title="Preview only"}});
+  document.querySelectorAll("#app [data-mgc], #app textarea, #app select[data-k]").forEach(el=>{if(!el.closest("#srch,.filters,.tfilters")&&!el.matches("[type=search],#tsel,.mgselect select"))el.disabled=true})}
 const SRV={dirty:{},timer:null,logs:[],ltimer:null,
-  call(action,data){return callApi(action,data).catch(e=>{if(e&&e.error==="busy")return new Promise(r=>setTimeout(r,2000)).then(()=>callApi(action,data));throw e}).catch(e=>{if(e&&e.error==="auth")sessionEnded();throw e})},
+  call(action,data){if(viewOnly()&&!viewerMay(action,data))return Promise.reject({error:"viewonly",message:VIEW_MSG});return callApi(action,data).catch(e=>{if(e&&e.error==="busy")return new Promise(r=>setTimeout(r,2000)).then(()=>callApi(action,data));throw e}).catch(e=>{if(e&&e.error==="auth")sessionEnded();throw e})},
   /* module progress is saved shortly after it changes (slide completed, slide changed, paused) */
   progress(id){if(UI.role!=="teacher"||UI.uid==="PV")return;this.dirty[id]=1;clearTimeout(this.timer);this.timer=setTimeout(()=>this.flush(),15000)},
   queueLog(x){this.logs.push(x);clearTimeout(this.ltimer);this.ltimer=setTimeout(()=>this.flush(),30000)},
@@ -235,8 +246,8 @@ function pwView(){const first=UI.pwMust, forced=first&&B.viaCode;
 function whoChip(){
   if(!UI.auth) return "";
   const a=UI.auth.kind==="trainer"?TRAINERS.find(t=>t.id===UI.auth.id):UBY[UI.auth.id];
-  const sub=UI.auth.kind==="trainer"?(a.isCenter?"Center view \u00b7 "+a.center:a.master?"Master trainer":"Trainer"):a.path;
-  return `<div class="row" style="gap:10px"><div style="text-align:right;line-height:1.25"><b style="font-size:13px">${esc(a.name)}</b><div class="muted" style="font-size:11.5px">${esc(sub)}</div></div><button class="btn btn-g" data-act="signout" style="padding:7px 14px">Sign out</button></div>`;
+  const sub=UI.auth.kind==="trainer"?(a.isCenter?"Center view \u00b7 "+a.center:a.viewOnly?"Viewer":a.master?"Master trainer":"Trainer"):a.path;
+  return `<div class="row" style="gap:10px">${a&&a.viewOnly?`<span class="vo-tag" title="${esc(VIEW_MSG)}">Preview only</span>`:""}<div style="text-align:right;line-height:1.25"><b style="font-size:13px">${esc(a.name)}</b><div class="muted" style="font-size:11.5px">${esc(sub)}</div></div><button class="btn btn-g" data-act="signout" style="padding:7px 14px">Sign out</button></div>`;
 }
 /* CSV upload */
 function parseCSV(text){
