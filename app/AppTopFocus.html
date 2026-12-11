@@ -159,7 +159,7 @@ function trainerHome(){
 function navMount(){const n=document.getElementById("tnav");if(n){n.hidden=true;n.innerHTML=""}}
 function trShell(body){
   const D=tfData(),nrev=D.rev.length,cur=UI.sel?"users":(UI.tTab||"home");
-  const menu=[{v:"home",l:"Top Focus",ic:"home"},{v:"courses",l:"Courses",ic:"book"},{v:"users",l:"Teachers",ic:"user"},{h:""},{v:"review",l:"Review",ic:"task",n:nrev||""},...(D.me&&D.me.master?[{v:"centers",l:"Centers",ic:"people"}]:[]),{v:"settings",l:"Settings",ic:"gear"}];
+  const menu=[{v:"home",l:"Top Focus",ic:"home"},{v:"courses",l:"Courses",ic:"book"},{v:"users",l:"Teachers",ic:"user"},{h:""},{v:"review",l:"Review",ic:"task",n:nrev||""},...(D.me&&D.me.master?[{v:"centers",l:"Centers",ic:"people"}]:[]),...(pwTrainerOk()?[{v:"weekly",l:"Weekly cases",ic:"spark"}]:[]),{v:"settings",l:"Settings",ic:"gear"}];
   const nav=`<nav class="mgnav lhnav" aria-label="Trainer menu">${menu.map(m=>m.h!=null?`<div class="mgsep"></div>`:`<button type="button" class="mgi" data-act="ttab" data-v="${m.v}" aria-current="${cur===m.v||(m.v==="courses"&&cur==="content")?"page":"false"}">${lic(m.ic)}<span>${esc(m.l)}</span>${m.n?`<b class="mgn">${m.n}</b>`:""}</button>`).join("")}</nav>`;
   const sel=`<div class="mgselect"><label class="eyebrow" for="tsel">Go to</label><select class="inp" id="tsel" data-mgc="tshell">${menu.filter(m=>m.v).map(m=>`<option value="${m.v}" ${m.v===cur?"selected":""}>${esc(m.l)}</option>`).join("")}</select></div>`;
   return sel+`<div class="mg lh">${nav}<div class="mgpanel">${body}</div></div>`}

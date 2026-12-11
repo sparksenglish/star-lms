@@ -1,0 +1,220 @@
+/* STAR app file AppWeekly */
+/* ---------- Presale weekly case study + weekly reflection (11 Dec 2026; server: weekly.js and grade.js in star-lms-api) ----------
+   Beta only for now (window.STAR_BETA, set by the beta build): teachers get "Weekly case" in their menu and a Home card,
+   trainers (master and Presale) get "Weekly cases". Teachers see the case, their score and feedback, their Spark Streak and
+   the Center Shine leaderboard, and the weekly reflection. Nothing shows to teachers until a master trainer switches it on. */
+const PW_BETA=!!(typeof window!=="undefined"&&window.STAR_BETA);
+LH_IC.spark="M12 2l2.2 6.6L21 11l-6.8 2.4L12 20l-2.2-6.6L3 11l6.8-2.4z";
+const PW_TZ={timeZone:"Asia/Jakarta"};
+const pwDay=t=>t?new Date(t).toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short",...PW_TZ}):"";
+const pwDT=t=>t?pwDay(t)+", "+new Date(t).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit",...PW_TZ}):"";
+const pwWords=s=>(String(s||"").toLowerCase().match(/[\p{L}\p{N}]+(?:'[\p{L}]+)?/gu)||[]).length;
+const pwBand=b=>`<span class="pwband pw-${String(b||"").toLowerCase().replace(/\s+/g,"")}">${esc(b||"")}</span>`;
+const PW_FLAG={F1:"Low support rating",F2:"Needed help, didn't get it",F3:"Same challenge 2 weeks",F4:"Team asks for support",F5:"Vague answer",F6:"Strong practice to share",F7:"Request without team names"};
+
+/* ---------- teacher ---------- */
+function pwCanSee(){return PW_BETA&&UI.role==="teacher"&&UI.pw&&UI.pw.on}
+function pwLoad(force){
+  if(!PW_BETA||UI.role!=="teacher")return;
+  if(!force&&(UI.pwBusy||(UI.pwAt&&Date.now()-UI.pwAt<5*60e3)))return;
+  UI.pwBusy=true;
+  SRV.call("pwState",{}).then(r=>{UI.pwBusy=false;UI.pwAt=Date.now();UI.pw=r||{on:false};render()},()=>{UI.pwBusy=false;UI.pwAt=Date.now()})}
+function pwHomeCard(){
+  if(!pwCanSee())return "";const P=UI.pw,c=P.case,a=P.answer;
+  const right=c&&!a?`<button class="btn btn-y" data-act="lnav" data-v="weekly">Open this week's case</button>`:`<button class="btn btn-g" data-act="lnav" data-v="weekly">See the weekly case</button>`;
+  const line=P.ended?"Presale has ended at your center. Your streak is kept.":c?(a?`Done ✓ · ${a.score}/100 · ${esc(c.theme)}`:`This week: ${esc(c.theme)} · closes ${esc(pwDT(c.closes))}`):P.next?`Next case: ${esc(pwDT(P.next.opens))}`:"No case this week.";
+  const rf=P.refl.open&&!P.refl.done?`<p class="pwhint">Your weekly reflection is open until ${esc(pwDT(P.refl.closes))}.</p>`:"";
+  return `<section class="pwhome"><div class="pwspark" aria-hidden="true">${lic("spark",26)}</div><div class="pwhl"><span class="eyebrow">Spark Streak</span><h2><span class="num">${P.streak}</span> week${P.streak===1?"":"s"} in a row</h2><p class="muted">${line}</p>${rf}</div><div class="pwhr">${right}</div></section>`}
+function pwStreakCard(P){
+  const dot=w=>`<li class="pwdot pw-${w.state}" title="${esc(w.theme)}: ${w.state==="done"?"done"+(w.score!=null?", "+w.score+"/100":""):w.state==="missed"?"missed":w.state==="paused"?"not counted":w.state==="open"?"open now":""}"><span class="pwsr">${esc(w.theme)}: ${w.state}</span>${w.state==="done"?"✓":w.state==="open"?"○":w.state==="paused"?"–":"·"}</li>`;
+  return `<section class="pwstreak"><div class="pwspark" aria-hidden="true">${lic("spark",30)}</div><div><span class="eyebrow">Spark Streak</span><h2><span class="num">${P.streak}</span> week${P.streak===1?"":"s"} in a row</h2>
+    ${P.weeks.length?`<ol class="pwdots" aria-label="Your last ${P.weeks.length} weeks">${P.weeks.map(dot).join("")}</ol>`:`<p class="muted">Your first case starts your streak.</p>`}</div></section>`}
+function pwShineCard(S,mine){
+  if(!S||!S.list||!S.list.length)return "";
+  return mgCard("Center Shine",`Who did ${S.open?"this week's":"last week's"} case${S.theme?": "+esc(S.theme):""}. Every teacher counts.`,
+    `<ol class="pwshine">${S.list.map(x=>`<li ${x.center===mine?'aria-current="true" class="me"':""}><span class="num pwrank">${x.rank}</span><span class="pwc">${esc(x.center)}${x.center===mine?' <small class="muted">(your center)</small>':""}</span><span class="pwbar" aria-hidden="true"><i style="width:${x.pct}%"></i></span><span class="num pwof">${x.done} of ${x.total}</span></li>`).join("")}</ol>`)}
+function pwFeedback(a){
+  return `<div class="pwres"><div class="pwscore"><b class="num">${a.score}</b><span>/100</span>${pwBand(a.band)}</div>
+   <div class="pwfb">${String(a.feedback||"").split("\n").slice(1).map(l=>`<p>${esc(l)}</p>`).join("")}</div>
+   ${a.trainer?`<div class="pwtr"><span class="eyebrow">From your trainer${a.by?" · "+esc(a.by):""}</span><p>${esc(a.trainer)}</p></div>`:""}
+   ${a.changed?`<p class="muted" style="font-size:13px">Your trainer checked this score.</p>`:""}
+   <details class="pwans"><summary>Your answer (${a.words} words)</summary><p>${esc(a.text)}</p></details></div>`}
+function pwCaseCard(P){
+  const c=P.case,a=P.answer;
+  if(P.ended)return mgCard("This week","",`<p>Presale has ended at your center${P.ends?" ("+esc(pwDay(P.ends))+")":""}, so there are no more cases. Your Spark Streak is kept.</p>`);
+  if(!c)return mgCard("This week","",`<p>No case is open right now.${P.next?` The next case opens on <b>${esc(pwDT(P.next.opens))}</b>.`:""}</p>`);
+  if(a)return mgCard(c.theme,`Case ${c.no} · sent ${esc(pwDT(a.at))}`,pwFeedback(a));
+  const key="starlms.pw."+c.id,draft=(()=>{try{return localStorage.getItem(key)||""}catch(e){return ""}})(),n=pwWords(draft);
+  return mgCard(c.theme,`Case ${c.no} · ${esc(c.area||"")} · closes <b>${esc(pwDT(c.closes))}</b>`,
+   `<div class="pwcase"><h3 class="eyebrow">The situation</h3><p>${esc(c.scenario)}</p><h3 class="eyebrow">Your task</h3><p><b>${esc(c.task)}</b></p></div>
+    <label class="mglab" for="pwtext">Your answer <span class="muted">(English or Indonesian, ${c.wmin}–${c.wmax} words)</span></label>
+    <textarea class="inp pwtext" id="pwtext" rows="10" data-mgc="pwtext" data-case="${esc(c.id)}">${esc(draft)}</textarea>
+    <div class="row" style="gap:10px;flex-wrap:wrap"><span class="muted" id="pwwc" aria-live="polite">${pwWcTxt(n,c)}</span><span class="sp"></span>
+     <button class="btn btn-y" data-act="pwsend" data-v="${esc(c.id)}" ${UI.pwSending?"disabled":""}>${UI.pwSending?'<span class="mgspin" aria-hidden="true"></span>Checking your answer…':"Send my answer"}</button></div>
+    <p class="muted" style="font-size:13px;margin:0">You can send it once. Your answer is kept on this device while you write.</p>`)}
+const pwWcTxt=(n,c)=>`${n} word${n===1?"":"s"}${n&&n<c.wmin?` · aim for at least ${c.wmin}`:n>c.wmax?` · over ${c.wmax}: please shorten`:""}`;
+function pwReflCard(P){
+  const R=P.refl;
+  if(R.done)return mgCard("Weekly reflection","",`<p>✓ Sent ${esc(pwDT(R.at))}. Thank you. The next one opens on Saturday at 12:00.</p>`);
+  if(!R.open)return mgCard("Weekly reflection","",`<p>Opens on <b>${esc(pwDT(R.opens))}</b>, after your presale session, until Tuesday 23:59.</p>`);
+  const Q=P.questions,v=UI.pwr||{},q=n=>Q.find(x=>x.no===n)||{};
+  const lab=n=>`<span class="pwqn">${n}</span><span><b>${esc(q(n).en)}</b><br><small class="muted">${esc(q(n).id)}</small></span>`;
+  const ta=(n,rows)=>`<label class="pwq" for="pwr${n}">${lab(n)}</label><textarea class="inp" id="pwr${n}" rows="${rows}" data-mgc="pwr" data-n="${n}">${esc(v["q"+n]||"")}</textarea>`;
+  return mgCard("Weekly reflection",`About your presale session. Not scored. English or Indonesian. Closes ${esc(pwDT(R.closes))}.`,
+   `<div class="stack pwrefl">${ta(1,3)}${ta(2,3)}
+    <label class="pwq" for="pwr3">${lab(3)}</label><select class="inp" id="pwr3" data-mgc="pwr" data-n="3"><option value="">Choose one</option>${q(3).options.map(o=>`<option ${v.q3===o?"selected":""}>${esc(o)}</option>`).join("")}</select>
+    ${ta(4,2)}<fieldset class="pwrate"><legend>How would you rate the support? <small class="muted">1 = no support, 5 = very well supported</small></legend>${[1,2,3,4,5].map(n=>`<label><input type="radio" name="pwr4r" value="${n}" data-mgc="pwr" data-n="4r" ${+v.q4r===n?"checked":""}> ${n}</label>`).join("")}</fieldset>
+    ${ta(5,2)}${ta(6,2)}
+    <fieldset class="pwq7"><legend>${lab(7)}</legend>${q(7).options.map(o=>`<label><input type="radio" name="pwr7" value="${esc(o)}" data-mgc="pwr" data-n="7" ${v.q7===o?"checked":""}> ${esc(o)}</label>`).join("")}</fieldset>
+    ${/^Yes/.test(v.q7||"")?ta(8,2):""}
+    <div class="row"><span class="sp"></span><button class="btn btn-y" data-act="pwreflsend" ${UI.pwSending?"disabled":""}>Send my reflection</button></div></div>`)}
+function pwTeacherView(){
+  const P=UI.pw;
+  if(!P){pwLoad();return `<div class="mgtitle"><div><h1>Weekly case</h1></div></div>`+mgWait("Opening…")}
+  if(!P.on)return `<div class="mgtitle"><div><h1>Weekly case</h1></div></div><p class="muted">The weekly case study is not open for you.</p>`;
+  return `<div class="mgtitle"><div><h1>Weekly case</h1><p class="muted">A short case every week, Wednesday to Friday. Keep your Spark Streak going.</p></div></div>
+   <div class="stack pwpage">${pwStreakCard(P)}${pwCaseCard(P)}${pwReflCard(P)}${pwShineCard(P.shine,P.center)}
+   ${P.past.length?mgCard("Your past cases","",P.past.map(x=>`<details class="pwpast"><summary><b>${esc(x.theme)}</b><span class="sp"></span><span class="num">${x.a.score}/100</span> ${pwBand(x.a.band)}</summary>${pwFeedback(x.a)}</details>`).join("")):""}</div>`}
+
+/* ---------- trainer ---------- */
+function pwTrainerOk(){if(!PW_BETA||UI.role==="teacher"||UI.center)return false;const me=meT();return !!me&&(me.master||(me.courses||[]).includes("psr"))}
+function pwTLoad(){if(UI.pwtBusy)return;UI.pwtBusy=true;UI.pwtErr="";
+  SRV.call("pwTrainer",{do:"state"}).then(r=>{UI.pwtBusy=false;UI.pwt=r;render()},e=>{UI.pwtBusy=false;UI.pwtErr=(e&&e.message)||"Couldn't load.";render()})}
+function pwT(d,ok,msg){UI.pwtSaving=true;render();
+  return SRV.call("pwTrainer",d).then(r=>{UI.pwtSaving=false;UI.pwt=r;if(msg)toast(msg);ok&&ok(r);render()},e=>{UI.pwtSaving=false;toast((e&&e.message)||"Couldn't save.");render()})}
+const pwCase=(T,id)=>(T.cases||[]).find(c=>c.id===id);
+function pwCheckList(T){return T.answers.filter(a=>!a.test&&!a.by&&(a.redflags||(a.words>=120&&a.auto<=50)||/keywords/i.test(a.gradedBy)&&a.band==="Below pass"))}
+function pwTrainerView(){
+  if(!pwTrainerOk())return `<p class="muted">The weekly case study is for Presale trainers and master trainers.</p>`;
+  const T=UI.pwt;
+  if(!T){if(!UI.pwtErr)setTimeout(pwTLoad,0);return `<div class="tf"><section class="tf-head"><h1>Weekly cases</h1></section>${UI.pwtErr?`<div class="rv wrong">${esc(UI.pwtErr)} <button class="link" data-act="pwtreload">Try again</button></div>`:mgWait("Loading…")}</div>`}
+  const tabs=[["week","This week"],["answers","Answers"],["refl","Reflections"],["teachers","Teachers"],["centers","Centers"],["cases","Cases"],["settings","Settings"]];
+  const tab=UI.pwTab||"week";
+  const body=tab==="answers"?pwTAnswers(T):tab==="refl"?pwTRefl(T):tab==="teachers"?pwTTeachers(T):tab==="centers"?pwTCenters(T):tab==="cases"?pwTCases(T):tab==="settings"?pwTSettings(T):pwTWeek(T);
+  const off=!T.on?`<div class="mgnote" role="status"><b>Off for teachers.</b> Teachers see nothing and get no emails until a master trainer switches it on (Settings). You can try every case yourself.</div>`:"";
+  return `<div class="tf"><section class="tf-head"><div class="eyebrow">Presale · beta</div><h1>Weekly cases</h1><p class="muted" style="margin:6px 0 0">The weekly case study and reflection for presale teachers. Only Presale and master trainers see this page.</p></section>
+   ${off}<div class="tabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" aria-selected="${tab===k}" data-act="pwtab" data-v="${k}">${l}</button>`).join("")}</div><div class="stack">${body}</div></div>`}
+function pwAnsRow(T,a){
+  const c=pwCase(T,a.caseId)||{},open=UI.pwOpenAns===a.id;
+  const head=`<button type="button" class="pwarow" data-act="pwopen" data-v="${esc(a.id)}" aria-expanded="${open}"><b>${esc(a.name)}</b><span class="muted">${esc(a.center)} · ${esc(c.theme||a.caseId)}</span><span class="sp"></span>${a.redflags?`<span class="mgchip bad">${a.redflags.split("\n").length} red flag${a.redflags.split("\n").length>1?"s":""}</span>`:""}${a.test?'<span class="mgchip">Test</span>':""}<span class="num">${a.score}/100</span>${pwBand(a.band)}</button>`;
+  if(!open)return `<li>${head}</li>`;
+  const P=(a.parts||[]).map(p=>{const cp=(c.parts||[]).find(x=>x.no===p.no)||{};return `<tr><td>${esc(cp.name||"Part "+p.no)}</td><td class="num">${p.score}</td><td>${esc((p.ideas||[]).join("; "))}${p.quote?`<br><small class="muted">“${esc(p.quote)}”</small>`:""}</td><td class="muted">${p.by==="ai"?"AI":"keywords"}</td></tr>`}).join("");
+  return `<li class="open">${head}<div class="pwadet">
+   <p class="pwanstext">${esc(a.text)}</p>
+   <table class="pwparts"><thead><tr><th>Part</th><th>Points</th><th>What the answer showed</th><th>By</th></tr></thead><tbody>${P}</tbody></table>
+   <p class="muted" style="font-size:13px">${a.words} words${a.lenPts?" (−5 for length)":""} · ${esc(a.lang==="id"?"Indonesian":"English")} · graded by ${esc(a.gradedBy)}${a.note?" · "+esc(a.note):""}${a.changed?` · automatic score was ${a.auto}`:""}</p>
+   ${a.redflags?`<div class="rv wrong"><b>Red flags</b> (−10 each)<br>${esc(a.redflags).replace(/\n/g,"<br>")}</div>`:""}
+   <details><summary>Feedback the teacher sees</summary><p class="pwfbt">${esc(a.feedback).replace(/\n/g,"<br>")}</p></details>
+   ${a.test?`<div class="row"><span class="sp"></span><button class="btn btn-g" data-act="pwdeltest" data-v="${esc(a.id)}">Delete this test answer</button></div>`:`<div class="pwrev"><label>Score<input class="inp num" id="pwsc-${esc(a.id)}" inputmode="numeric" value="${a.changed?a.score:""}" placeholder="${a.auto}"></label>
+     <label style="flex:1">Your feedback for ${esc(a.name.split(" ")[0])}<textarea class="inp" id="pwfb-${esc(a.id)}" rows="2">${esc(a.trainer||"")}</textarea></label>
+     <button class="btn btn-y" data-act="pwreview" data-v="${esc(a.id)}" ${UI.pwtSaving?"disabled":""}>Save</button></div><p class="muted" style="font-size:13px;margin:0">Leave the score empty to keep the automatic one. ${a.by?"Last checked by "+esc(a.by)+".":""}</p>`}
+  </div></li>`}
+function pwTWeek(T){
+  const c=pwCase(T,T.cur)||pwCase(T,T.last),cur=!!T.cur;
+  const sum=c?mgCard(cur?"This week's case":"Last case",`${esc(pwDT(c.opens))} to ${esc(pwDT(c.closes))}`,`<p><b>${esc(c.theme)}</b> · Case ${c.no}</p><p class="pwbig"><span class="num">${c.done}</span> of <span class="num">${c.of}</span> teachers answered</p>`)
+    :mgCard("No case yet",T.imported?"":"Import the case pool in Settings first.",T.imported?`<p>The first case opens on ${esc(pwDT((T.cases[0]||{}).opens))}.</p>`:"");
+  const ids=new Set([T.cur,T.last].filter(Boolean)),below=T.answers.filter(a=>!a.test&&ids.has(a.caseId)&&a.band==="Below pass"&&!a.by),chk=pwCheckList(T).filter(a=>!below.includes(a));
+  const flags=T.reflections.filter(r=>r.flags.some(f=>!r.notes[f]&&f!=="F6"));
+  return sum+pwShineCard(T.shine,"")
+   +mgCard("Below pass: 5-minute talk",below.length?"Talk with each teacher, then write your feedback and Save.":"",below.length?`<ul class="pwlist">${below.map(a=>pwAnsRow(T,a)).join("")}</ul>`:`<p class="tf-done">Nobody below pass.</p>`)
+   +mgCard("Check these scores","Answers the automatic grading may have misjudged: red flags, or long answers with low scores.",chk.length?`<ul class="pwlist">${chk.slice(0,30).map(a=>pwAnsRow(T,a)).join("")}</ul>`:`<p class="tf-done">Nothing to check.</p>`)
+   +mgCard("Reflection flags",flags.length?`${flags.length} reflection${flags.length>1?"s":""} with open flags.`:"",flags.length?`<button class="btn btn-y" data-act="pwtab" data-v="refl">Open reflections</button>`:`<p class="tf-done">No open flags.</p>`)}
+function pwTAnswers(T){
+  const f=UI.pwAf||"",list=T.answers.filter(a=>!f||a.caseId===f);
+  const sel=`<label class="row" style="gap:8px">Case<select class="inp" data-mgc="pwaf" style="width:auto"><option value="">All cases</option>${T.cases.filter(c=>c.opens<=T.now).map(c=>`<option value="${esc(c.id)}" ${f===c.id?"selected":""}>${c.no}. ${esc(c.theme)}</option>`).join("")}</select></label>`;
+  return mgCard("Answers",`${list.length} answer${list.length===1?"":"s"}. Open one to see the parts, change the score or write feedback.`,sel+(list.length?`<ul class="pwlist">${list.slice(0,200).map(a=>pwAnsRow(T,a)).join("")}</ul>`:`<p class="muted">No answers yet.</p>`))}
+function pwTRefl(T){
+  const weeks=[...new Set(T.reflections.map(r=>r.weekOf))].sort().reverse(),w=UI.pwRw&&weeks.includes(UI.pwRw)?UI.pwRw:weeks[0]||"",list=T.reflections.filter(r=>r.weekOf===w);
+  const info=Object.fromEntries((T.flagInfo||[]).map(f=>[f.id,f]));
+  const sel=weeks.length?`<label class="row" style="gap:8px">Week of<select class="inp" data-mgc="pwrw" style="width:auto">${weeks.map(x=>`<option ${x===w?"selected":""} value="${x}">${esc(pwDay(Date.parse(x+"T12:00:00+07:00")))}</option>`).join("")}</select></label>`:"";
+  const one=r=>{const open=UI.pwOpenRefl===r.id;
+    const chips=r.flags.map(f=>`<span class="mgchip ${r.notes[f]?"":"warn"}" title="${esc((info[f]||{}).trigger||"")}">${f} ${esc(PW_FLAG[f]||"")}${r.notes[f]?" ✓":""}</span>`).join("");
+    const head=`<button type="button" class="pwarow" data-act="pwopenrefl" data-v="${esc(r.id)}" aria-expanded="${open}"><b>${esc(r.name)}</b><span class="muted">${esc(r.center)} · support ${r.rate}/5</span><span class="sp"></span>${chips||'<span class="muted">No flags</span>'}</button>`;
+    if(!open)return `<li>${head}</li>`;
+    const qa=(T.questions||[]).map((q,i)=>`<div class="pwqa"><span class="pwqn">${q.no}</span><div><small class="muted">${esc(q.en)}</small><p>${esc(r.q[i]||"—")}${q.no===4?` <b>(${r.rate}/5)</b>`:""}</p></div></div>`).join("");
+    const fl=r.flags.filter(f=>f!=="F6").map(f=>{const I=info[f]||{},n=r.notes[f],wk=r.worked[f];
+      return `<div class="pwflag"><div><b>${f} · ${esc(I.trigger||PW_FLAG[f])}</b><p>${esc(I.action||"")}</p><small class="muted">Check: ${esc(I.check||"")}${wk===true?" · <b>✓ next week looks better</b>":wk===false?" · <b>✗ not yet</b>":""}</small></div>
+       ${n?`<div class="pwdone">✓ Done by ${esc(n.by)} ${esc(pwDay(n.at))}${n.note?": "+esc(n.note):""} <button class="link" data-act="pwflag" data-v="${esc(r.id)}" data-f="${f}" data-undo="1">Undo</button></div>`
+        :`<div class="pwrev"><input class="inp" id="pwfn-${esc(r.id)}-${f}" placeholder="What you did (optional)"><button class="btn btn-g" data-act="pwflag" data-v="${esc(r.id)}" data-f="${f}">Mark done</button></div>`}</div>`}).join("");
+    const share=r.flags.includes("F6")?`<div class="pwdone">✓ Marked to share (F6) <button class="link" data-act="pwflag" data-v="${esc(r.id)}" data-f="F6" data-undo="1">Undo</button></div>`:`<button class="btn btn-g" data-act="pwflag" data-v="${esc(r.id)}" data-f="F6">Share this best practice (F6)</button>`;
+    return `<li class="open">${head}<div class="pwadet">${qa}${fl}<div class="row">${share}</div></div></li>`};
+  return mgCard("Weekly reflections",T.reflOpen?`This week's reflections are open until Tuesday 23:59.`:"",sel+(list.length?`<ul class="pwlist">${list.map(one).join("")}</ul>`:`<p class="muted">No reflections yet.</p>`))}
+function pwTTeachers(T){
+  const v=UI.pwAdd||{},cs=[...new Set(T.teachers.map(t=>t.center).concat(T.centers.map(c=>c.center)))].sort();
+  const others=USERS.filter(u=>!T.teachers.some(t=>t.id===u.id)).sort((a,b)=>a.name.localeCompare(b.name));
+  const rows=T.teachers.map(t=>`<tr><td><b>${esc(t.name)}</b>${t.added?' <span class="mgchip">Added by a trainer</span>':""}</td><td>${esc(t.center)}</td><td class="num">${t.streak}</td><td class="num">${t.done}</td><td>${esc(pwDay(t.since))}</td><td>${t.added?`<button class="link" data-act="pwremove" data-v="${esc(t.id)}">Take out</button>`:""}</td></tr>`).join("");
+  return mgCard("Presale teachers",`${T.teachers.length} teacher${T.teachers.length===1?"":"s"}: everyone who passed Demo day, and teachers a trainer added.`,
+    T.teachers.length?`<div class="tblwrap"><table class="pwtbl"><thead><tr><th>Teacher</th><th>Center</th><th>Streak</th><th>Cases done</th><th>Since</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`:`<p class="muted">Nobody yet.</p>`)
+   +mgCard("Add a presale teacher","For teachers who passed Demo day outside STAR LMS. They get a STAR LMS account for the weekly case only"+(T.on?" and a sign-in email now.":"; the sign-in email goes out when the weekly case study is switched on."),
+    `<div class="fgrid"><label>Full name<input class="inp" id="pwa-name" value="${esc(v.name||"")}"></label><label>Email<input class="inp" id="pwa-email" type="email" value="${esc(v.email||"")}"></label>
+     <label>Center<input class="inp" id="pwa-center" list="pwa-cs" value="${esc(v.center||"")}"><datalist id="pwa-cs">${cs.map(c=>`<option value="${esc(c)}">`).join("")}</datalist></label><label>Passed Demo day on<input class="inp" id="pwa-since" type="date" value="${esc(v.since||"")}"></label></div>
+     <div class="row"><span class="sp"></span><button class="btn btn-y" data-act="pwadd" ${UI.pwtSaving?"disabled":""}>Add teacher</button></div>
+     <details><summary>Already in STAR LMS? Add them without a new account</summary><div class="row" style="gap:8px;margin-top:8px"><select class="inp" id="pwa-uid"><option value="">Choose a teacher</option>${others.map(u=>`<option value="${esc(u.id)}">${esc(u.name)} · ${esc(u.center||"")}</option>`).join("")}</select><button class="btn btn-g" data-act="pwaddold">Add</button></div></details>`)}
+function pwTCenters(T){
+  return mgCard("Presale end date per center","After this date the center's teachers get no new cases or reflections, and their Spark Streak is kept. Leave empty while presale runs.",
+   `<div class="tblwrap"><table class="pwtbl"><thead><tr><th>Center</th><th>Teachers</th><th>Presale ends</th><th></th></tr></thead><tbody>${T.centers.map((c,i)=>`<tr><td><b>${esc(c.center)}</b></td><td class="num">${c.teachers}</td><td><input class="inp" type="date" id="pwce-${i}" value="${c.ends?new Date(c.ends+7*3600e3).toISOString().slice(0,10):""}" aria-label="Presale ends at ${esc(c.center)}"></td><td><button class="btn btn-g" data-act="pwcenter" data-v="${i}">Save</button></td></tr>`).join("")}</tbody></table></div>`)}
+function pwTCases(T){
+  if(!T.cases.length)return mgCard("Cases","The case pool is not in the Sheet yet. A master trainer imports it in Settings.","");
+  const one=c=>{const open=UI.pwOpenCase===c.id,now=T.now,st=c.opens>now?"Coming":c.closes<now?"Closed":"Open now";
+    const head=`<button type="button" class="pwarow" data-act="pwopencase" data-v="${esc(c.id)}" aria-expanded="${open}"><span class="num pwrank">${c.no}</span><b>${esc(c.theme)}</b><span class="muted">${esc(pwDay(c.opens))} – ${esc(pwDay(c.closes))}</span><span class="sp"></span><span class="mgchip ${st==="Open now"?"ok":""}">${st}</span>${c.opens<=now?`<span class="num">${c.done}/${c.of}</span>`:""}</button>`;
+    if(!open)return `<li>${head}</li>`;
+    const tried=UI.pwt&&UI.pwt.tried?T.answers.find(a=>a.id===UI.pwt.tried&&a.caseId===c.id):null;
+    return `<li class="open">${head}<div class="pwadet"><p class="muted">${esc(c.area||"")}</p><h3 class="eyebrow">The situation (teachers see)</h3><p>${esc(c.scenario)}</p><h3 class="eyebrow">Task (teachers see)</h3><p><b>${esc(c.task)}</b></p>
+     <h3 class="eyebrow">Rubric (trainers only)</h3><ol>${c.parts.map(p=>`<li><b>${esc(p.name)}</b>: ${esc(p.must)}</li>`).join("")}</ol>
+     <h3 class="eyebrow">Red flags (trainers only, −10 each)</h3><ul>${c.redflags.map(f=>`<li>${esc(f)}</li>`).join("")}</ul>
+     <details><summary>Model answer (trainers only)</summary><p>${esc(c.model)}</p></details>
+     <p class="muted"><b>Trainer check:</b> ${esc(c.check)}</p>
+     <div class="pwtry"><label class="mglab" for="pwtry-${esc(c.id)}">Try this case (saved as a test answer; teachers never see it)</label><textarea class="inp" id="pwtry-${esc(c.id)}" rows="5" placeholder="Write an answer as a teacher would"></textarea>
+      <div class="row"><button class="link" data-act="pwtrymodel" data-v="${esc(c.id)}">Use the model answer</button><span class="sp"></span><button class="btn btn-y" data-act="pwtry" data-v="${esc(c.id)}" ${UI.pwtSaving?"disabled":""}>${UI.pwtSaving?'<span class="mgspin" aria-hidden="true"></span>Grading…':"Grade it"}</button></div></div>
+     ${tried?`<ul class="pwlist">${pwAnsRow(T,Object.assign({},tried,{name:"Your test"}))}</ul>`:""}</div></li>`};
+  return mgCard("The 21 cases",`One per week, Wednesday 08:00 to Friday 23:59. Edit the text in the Sheet (PresaleCases, PresaleRubric).`,`<ul class="pwlist">${T.cases.map(one).join("")}</ul>`)}
+function pwTSettings(T){
+  const me=meT(),M=me&&me.master;
+  return mgCard("Weekly case study",T.on?"On: teachers see their case and get the emails.":"Off: teachers see nothing and get no emails.",
+    `<div class="row" style="gap:10px;flex-wrap:wrap"><span class="mgchip ${T.on?"ok":""}">${T.on?"On":"Off"}</span><span class="sp"></span>${M?`<button class="btn ${T.on?"btn-g":"btn-y"}" data-act="pwswitch" data-v="${T.on?0:1}">${T.on?"Switch off":"Switch on for teachers"}</button>`:'<span class="muted">A master trainer switches it on.</span>'}</div>`)
+   +mgCard("Case pool",`${T.imported} of ${T.poolSize} cases are in the Sheet.`,M?`<div class="row" style="gap:10px"><button class="btn btn-${T.imported?"g":"y"}" data-act="pwimport">${T.imported?"Import new cases":"Import the case pool"}</button>${T.imported?`<label class="row" style="gap:6px"><input type="checkbox" id="pwimp-rep"> replace the ones already there</label>`:""}</div>`:"")
+   +mgCard("Holidays","A case whose Friday is a holiday closes on the next working day (Saturday). One date per line or with commas, like 2026-12-25.",
+    `<textarea class="inp" id="pwhol" rows="3">${esc(T.holidays.join("\n"))}</textarea><div class="row"><span class="sp"></span><button class="btn btn-g" data-act="pwhol">Save holidays</button></div>`)
+   +mgCard("Automatic grading",`Free AI (Cloudflare) first; keyword rules when today's free AI is used up or it can't answer. Used today: ${T.aiUsed} of ${T.aiCap}.`,
+    M?`<div class="fgrid"><label>AI grading<select class="inp" id="pwai"><option value="1" ${T.ai?"selected":""}>On (AI, then keywords)</option><option value="0" ${!T.ai?"selected":""}>Off (keywords only)</option></select></label><label>AI model<input class="inp" id="pwmodel" value="${esc(T.model)}"></label></div><div class="row"><span class="sp"></span><button class="btn btn-g" data-act="pwaisave">Save</button></div>`:`<p class="muted">Model: ${esc(T.model)}</p>`)}
+
+/* ---------- handlers ---------- */
+Object.assign(ACT,{
+  pwsend:d=>{const el=document.getElementById("pwtext"),c=UI.pw&&UI.pw.case;if(!el||!c)return;const n=pwWords(el.value);
+    if(!n){toast("Write your answer first.");return}
+    if(!confirm(`Send your answer now? (${n} words)\n\nYou can send it once.`))return;
+    UI.pwSending=true;render();
+    SRV.call("pwAnswer",{caseId:d.v,text:el.value}).then(r=>{UI.pwSending=false;UI.pw=r;UI.pwAt=Date.now();try{localStorage.removeItem("starlms.pw."+d.v)}catch(e){}render();window.scrollTo(0,0)},
+      e=>{UI.pwSending=false;toast((e&&e.message)||"Couldn't send. Your answer is still here; try again.");render()})},
+  pwreflsend:()=>{const v=UI.pwr||{};UI.pwSending=true;render();
+    SRV.call("pwReflect",{a:v}).then(r=>{UI.pwSending=false;UI.pw=r;UI.pwr={};try{localStorage.removeItem("starlms.pwr")}catch(e){}toast("Thank you. Your reflection is sent.");render()},
+      e=>{UI.pwSending=false;toast((e&&e.message)||"Couldn't send.");render()})},
+  pwtab:d=>{UI.pwTab=d.v;render()},
+  pwtreload:()=>{UI.pwtErr="";pwTLoad();render()},
+  pwopen:d=>{UI.pwOpenAns=UI.pwOpenAns===d.v?null:d.v;render()},
+  pwopenrefl:d=>{UI.pwOpenRefl=UI.pwOpenRefl===d.v?null:d.v;render()},
+  pwopencase:d=>{UI.pwOpenCase=UI.pwOpenCase===d.v?null:d.v;render()},
+  pwreview:d=>{const s=(document.getElementById("pwsc-"+d.v)||{}).value||"",f=(document.getElementById("pwfb-"+d.v)||{}).value||"";pwT({do:"review",id:d.v,score:s.trim(),feedback:f},null,"Saved. The teacher sees it now.")},
+  pwflag:d=>{const n=(document.getElementById("pwfn-"+d.v+"-"+d.f)||{}).value||"";pwT({do:"flag",id:d.v,flag:d.f,note:n,undo:!!d.undo},null,d.undo?"Undone.":"Marked done.")},
+  pwcenter:d=>{const c=UI.pwt.centers[+d.v];if(!c)return;pwT({do:"center",center:c.center,ends:(document.getElementById("pwce-"+d.v)||{}).value||""},null,"Saved.")},
+  pwadd:()=>{const g=k=>(document.getElementById("pwa-"+k)||{}).value||"";UI.pwAdd={name:g("name"),email:g("email"),center:g("center"),since:g("since")};
+    pwT({do:"add",...UI.pwAdd},()=>{UI.pwAdd={}},"Added.")},
+  pwaddold:()=>{const u=(document.getElementById("pwa-uid")||{}).value;if(!u){toast("Choose a teacher.");return}pwT({do:"add",uid:u},null,"Added.")},
+  pwremove:d=>{if(!confirm("Take this teacher out of the weekly case study? Their answers stay."))return;pwT({do:"remove",uid:d.v},null,"Taken out.")},
+  pwtry:d=>{const t=(document.getElementById("pwtry-"+d.v)||{}).value||"";if(!t.trim()){toast("Write an answer first.");return}pwT({do:"try",caseId:d.v,text:t})},
+  pwtrymodel:d=>{const c=pwCase(UI.pwt,d.v),el=document.getElementById("pwtry-"+d.v);if(c&&el)el.value=c.model.replace(/^"|"$/g,"")},
+  pwdeltest:d=>pwT({do:"delTest",id:d.v},null,"Deleted."),
+  pwswitch:d=>{const on=d.v==="1";if(!confirm(on?"Switch the weekly case study on? Teachers who passed Demo day see it at once, and the emails start (new case on Wednesday, Friday reminder, Monday reflection reminder).":"Switch it off? Teachers stop seeing it and no emails go out."))return;pwT({do:"settings",on},null,on?"On for teachers.":"Switched off.")},
+  pwimport:()=>pwT({do:"import",replace:!!(document.getElementById("pwimp-rep")||{}).checked},null,"Imported."),
+  pwhol:()=>pwT({do:"settings",holidays:(document.getElementById("pwhol")||{}).value||""},null,"Holidays saved."),
+  pwaisave:()=>pwT({do:"settings",ai:(document.getElementById("pwai")||{}).value==="1",model:(document.getElementById("pwmodel")||{}).value||""},null,"Saved.")
+});
+Object.assign(MGC,{
+  pwtext:el=>{const c=UI.pw&&UI.pw.case;if(!c)return;try{localStorage.setItem("starlms.pw."+el.dataset.case,el.value)}catch(e){}const w=document.getElementById("pwwc");if(w)w.textContent=pwWcTxt(pwWords(el.value),c)},
+  pwr:el=>{const v=UI.pwr||(UI.pwr={}),n=el.dataset.n;v["q"+n]=el.value;try{localStorage.setItem("starlms.pwr",JSON.stringify(v))}catch(e){}if(n==="7")render()},
+  pwaf:el=>{UI.pwAf=el.value;render()},
+  pwrw:el=>{UI.pwRw=el.value;render()}
+});
+document.addEventListener("input",e=>{const el=e.target.closest("[data-mgc=pwtext],[data-mgc=pwr]");if(el&&el.tagName==="TEXTAREA")MGC[el.dataset.mgc](el)});
+try{const v=JSON.parse(localStorage.getItem("starlms.pwr")||"null");if(v)UI.pwr=v}catch(e){}
+/* end of AppWeekly */

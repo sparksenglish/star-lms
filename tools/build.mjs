@@ -10,6 +10,7 @@ import { createHash } from 'node:crypto';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..'), APP = join(ROOT, 'app'), OUT = join(ROOT, 'dist');
 const API = process.env.STAR_API || 'https://star-lms-api.se-learning-development.workers.dev';
+const BETA = process.env.STAR_BETA === '1';   // the beta site (beta.star-lms.pages.dev): new screens for trainers to try first
 const read = f => readFileSync(join(APP, f), 'utf8').replace(/\r/g, '');
 rmSync(OUT, { recursive: true, force: true }); mkdirSync(OUT, { recursive: true });
 
@@ -39,7 +40,7 @@ swap("<?!= include_('Styles') ?>", read('Styles.html') + `
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/icon-192.png">
-<script>window.STAR_API=${JSON.stringify(API)};window.STAR_BUILD=${JSON.stringify(build)};</script>
+<script>window.STAR_API=${JSON.stringify(API)};window.STAR_BUILD=${JSON.stringify(build)};${BETA ? 'window.STAR_BETA=true;' : ''}</script>
 <script src="/api.js?v=${build}"></script>
 <script src="/app.js?v=${build}"></script>`);
 swap('const APP_URL=<?!= JSON.stringify(appUrl) ?>;', 'const APP_URL=location.origin+"/";');
@@ -54,4 +55,4 @@ writeFileSync(join(OUT, 'index.html'), html);
 cpSync(join(ROOT, 'static'), OUT, { recursive: true });
 writeFileSync(join(OUT, 'sw.js'), readFileSync(join(ROOT, 'static', 'sw.js'), 'utf8').replace('__BUILD__', build));
 writeFileSync(join(OUT, '_headers'), '/index.html\n  Cache-Control: no-cache\n/\n  Cache-Control: no-cache\n/sw.js\n  Cache-Control: no-cache\n/*.js\n  Cache-Control: public, max-age=31536000, immutable\n');
-console.log('Built dist/ (build ' + build + ', ' + parts.length + ' app files, server ' + API + ')');
+console.log('Built dist/ (build ' + build + ', ' + parts.length + ' app files, server ' + API + (BETA ? ', BETA' : '') + ')');

@@ -12,11 +12,14 @@ function learnerHub(){
   if(UI.course&&(UI.open||UI.task))return teacherView();   /* a step gets the whole width */
   const cs=myCourses(u), ck=chkAud(u)?chkSum(u):null;
   if(UI.lsec==="chk"&&!ck)UI.lsec=null;
+  pwLoad();   /* Presale weekly case (beta): asks once, then every 5 minutes */
+  if(UI.lsec==="weekly"&&!pwCanSee()&&UI.pw)UI.lsec=null;
   const s=UI.lsec||(UI.course?"c:"+UI.course:"home");
-  const menu=[{v:"home",l:"Home",ic:"home"},{h:"My courses"},...cs.map(c=>({v:"c:"+c,l:COURSE[c],ic:cOpen(u,c)?"book":"lock",dis:!cOpen(u,c)})),{h:""},
-    ...(ck?[{v:"chk",l:"New Hire Checklist",ic:"clip",n:ck.overdue?"!":ck.ret||"",bad:ck.overdue}]:[]),{v:"profile",l:"Profile",ic:"user"}];
+  const menu=[{v:"home",l:"Home",ic:"home"},...(cs.length?[{h:"My courses"}]:[]),...cs.map(c=>({v:"c:"+c,l:COURSE[c],ic:cOpen(u,c)?"book":"lock",dis:!cOpen(u,c)})),{h:""},
+    ...(ck?[{v:"chk",l:"New Hire Checklist",ic:"clip",n:ck.overdue?"!":ck.ret||"",bad:ck.overdue}]:[]),
+    ...(pwCanSee()?[{v:"weekly",l:"Weekly case",ic:"spark",n:UI.pw.case&&!UI.pw.answer?"1":""}]:[]),{v:"profile",l:"Profile",ic:"user"}];
   const nav=`<nav class="mgnav lhnav" aria-label="Your STAR">${menu.map(m=>m.h!=null?(m.h?`<div class="mgh">${esc(m.h)}</div>`:`<div class="mgsep"></div>`):`<button type="button" class="mgi" data-act="lnav" data-v="${m.v}" ${m.dis?"disabled":""} aria-current="${s===m.v?"page":"false"}">${lic(m.ic)}<span>${esc(m.l)}</span>${m.n?`<b class="mgn ${m.bad?"bad":""}">${m.n}</b>`:""}</button>`).join("")}</nav>`;
-  const body=s==="profile"?profileView(u):s==="chk"?chkView(u):s.startsWith("c:")?teacherView():learnerHome(u);
+  const body=s==="weekly"?pwTeacherView():s==="profile"?profileView(u):s==="chk"?chkView(u):s.startsWith("c:")?teacherView():learnerHome(u);
   const sel=`<div class="mgselect"><label class="eyebrow" for="lhsel">Go to</label><select class="inp" id="lhsel" data-mgc="lnav">${menu.filter(m=>m.v&&!m.dis).map(m=>`<option value="${m.v}" ${m.v===s?"selected":""}>${esc(m.l)}</option>`).join("")}</select></div>`;
   return sel+`<div class="mg lh">${nav}<div class="mgpanel">${body}</div></div>`;
 }
@@ -47,6 +50,8 @@ function lhWeekHtml(wk){
     ${e.meet&&e.kind==="live"?`<a class="btn btn-g" href="${esc(e.meet)}" target="_blank" rel="noopener">${lic("meet",16)} Join</a>`:e.chk?`<button class="link" data-act="chkgo">Open</button>`:e.task?`<button class="link" data-act="opentask" data-id="${e.task}">Open</button>`:e.kind==="due"?"":`<button class="link" data-act="lgo" data-c="${e.c}" data-id="${e.id}">Open</button>`}</li>`}).join("")}</ul>`:`<p class="muted" style="margin:0">Nothing due in the next two weeks.</p>`;
 }
 function learnerHome(u){
+  if(UBY[u]&&UBY[u].weeklyOnly)return `<div class="mgtitle"><div><h1>Welcome, ${esc(UBY[u].name.split(" ")[0])}</h1><p class="muted">${esc(UBY[u].center)} \u00b7 Presale weekly case study</p></div></div>
+   <div class="stack lhone">${pwHomeCard()||(UI.pw?`<p class="muted">The weekly case study is not open yet.</p>`:mgWait("Opening\u2026"))}</div>`;   /* added by a trainer for the weekly case only (11 Dec 2026) */
   const user=UBY[u], nx=lhNext(u), wk=lhWeek(u), ck=chkAud(u)?chkSum(u):null, cs=myCourses(u);
   const open=cs.filter(c=>cOpen(u,c)), items=open.flatMap(c=>lmsItems(c,u)), done=items.filter(i=>isDone(u,i)).length;
   const qs=DB.questions[u]||[], qd=qs.filter(q=>q.done||q.status==="Discussed"||q.discussedBy).length;
@@ -61,7 +66,7 @@ function learnerHome(u){
     return `<button class="lhcourse ${I.cls} ${lock?"locked":""}" data-act="lnav" data-v="c:${c}" ${lock?"disabled":""}><span class="lhband" aria-hidden="true"></span><span class="lhct"><small class="muted">${esc(I.tag)}</small><b>${esc(COURSE[c])}</b>
       <small class="muted">${lock?(c==="onb"?"Starts "+esc(dayTxt(user.batch)):"Opens after Academic Onboarding"):!n?"Completed":pct+"% done"}</small></span>${lock?lic("lock"):`<span class="lhring" style="--p:${pct}"><span class="num">${pct}%</span></span>`}</button>`};
   return `<div class="mgtitle"><div><h1>Welcome back, ${esc(user.name.split(" ")[0])}</h1><p class="muted">${esc(user.center)} \u00b7 ${esc(user.path)}</p></div></div>
-   <div class="stack lhone">${slsaCard(u)}${lhNews(u)}${cont}${mgCard("To do","",week)}<section class="stack" style="gap:10px"><h2 class="lhh2">My courses</h2><div class="lhcourses">${cs.map(card).join("")}</div></section></div>`;
+   <div class="stack lhone">${pwHomeCard()}${slsaCard(u)}${lhNews(u)}${cont}${mgCard("To do","",week)}<section class="stack" style="gap:10px"><h2 class="lhh2">My courses</h2><div class="lhcourses">${cs.map(card).join("")}</div></section></div>`;
 }
 /* "New" notice (9 Dec 2026): items published for later batches that this person can still look at (optional for them), for 60 days after their first batch.
    Dismissed per item on this device. */
@@ -75,7 +80,7 @@ function lhNews(u){const seen=newsSeen(),cs=myCourses(u);
       <div class="row" style="gap:8px;flex:none"><button class="btn btn-y" data-act="lgo" data-c="${cOf(it)}" data-id="${it.id}">Open</button><button class="btn btn-g" data-act="newseen" data-v="${it.id}">Dismiss</button></div></div>`}).join("")}</section>`}
 Object.assign(ACT,{
   newseen:d=>{const s=newsSeen();if(!s.includes(d.v))s.push(d.v);try{localStorage.setItem(NEWS_KEY,JSON.stringify(s.slice(-200)))}catch(e){}render()},
-  lnav:d=>{const v=d.v;stopAudio();UI.open=null;UI.task=null;UI.quiz=null;UI.result=null;UI.lsec=/^(chk|profile)$/.test(v)?v:null;
+  lnav:d=>{const v=d.v;stopAudio();UI.open=null;UI.task=null;UI.quiz=null;UI.result=null;UI.lsec=/^(chk|profile|weekly)$/.test(v)?v:null;if(v==="weekly")pwLoad(true);
     if(v.startsWith("c:")){const c=v.slice(2);if(!cOpen(UI.uid,c))return;UI.course=c;UI.tab="journey";UI.session=null}else UI.course=null;render();scrollTo(0,0)},
   ptab:d=>{UI.ptab=d.v;render()},
   lgo:d=>{UI.lsec=null;UI.course=d.c;UI.tab="journey";UI.session=null;ACT.open({id:d.id})}
