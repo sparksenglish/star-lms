@@ -1,9 +1,9 @@
 /* STAR app file AppWeekly */
 /* ---------- Presale weekly case study + weekly reflection (11 Dec 2026; server: weekly.js and grade.js in star-lms-api) ----------
-   Beta only for now (window.STAR_BETA, set by the beta build): teachers get "Weekly case" in their menu and a Home card,
+   On the main site (was beta only until 11 Dec 2026): teachers get "Weekly case" in their menu and a Home card,
    trainers (master and Presale) get "Weekly cases". Teachers see the case, their score and feedback, their Spark Streak and
    the Center Shine leaderboard, and the weekly reflection. Nothing shows to teachers until a master trainer switches it on. */
-const PW_BETA=!!(typeof window!=="undefined"&&window.STAR_BETA);
+const PW_BETA=true;   // on the main site since 11 Dec 2026 (it was beta only); teachers see it only when a master trainer switches it on
 LH_IC.spark="M12 2l2.2 6.6L21 11l-6.8 2.4L12 20l-2.2-6.6L3 11l6.8-2.4z";
 const PW_TZ={timeZone:"Asia/Jakarta"};
 const pwDay=t=>t?new Date(t).toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short",...PW_TZ}):"";
@@ -92,7 +92,7 @@ function pwTrainerView(){
   const tab=UI.pwTab||"week";
   const body=tab==="answers"?pwTAnswers(T):tab==="refl"?pwTRefl(T):tab==="teachers"?pwTTeachers(T):tab==="centers"?pwTCenters(T):tab==="cases"?pwTCases(T):tab==="settings"?pwTSettings(T):pwTWeek(T);
   const off=!T.on?`<div class="mgnote" role="status"><b>Off for teachers.</b> Teachers see nothing and get no emails until a master trainer switches it on (Settings). You can try every case yourself.</div>`:"";
-  return `<div class="tf"><section class="tf-head"><div class="eyebrow">Presale · beta</div><h1>Weekly cases</h1><p class="muted" style="margin:6px 0 0">The weekly case study and reflection for presale teachers. Only Presale and master trainers see this page.</p></section>
+  return `<div class="tf"><section class="tf-head"><div class="eyebrow">Presale</div><h1>Weekly cases</h1><p class="muted" style="margin:6px 0 0">The weekly case study and reflection for presale teachers. Only Presale and master trainers see this page.</p></section>
    ${off}<div class="tabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" aria-selected="${tab===k}" data-act="pwtab" data-v="${k}">${l}</button>`).join("")}</div><div class="stack">${body}</div></div>`}
 function pwAnsRow(T,a){
   const c=pwCase(T,a.caseId)||{},open=UI.pwOpenAns===a.id;
@@ -143,7 +143,11 @@ function pwTTeachers(T){
   const v=UI.pwAdd||{},cs=[...new Set(T.teachers.map(t=>t.center).concat(T.centers.map(c=>c.center)))].sort();
   const others=USERS.filter(u=>!T.teachers.some(t=>t.id===u.id)).sort((a,b)=>a.name.localeCompare(b.name));
   const rows=T.teachers.map(t=>`<tr><td><b>${esc(t.name)}</b>${t.added?' <span class="mgchip">Added by a trainer</span>':""}</td><td>${esc(t.center)}</td><td class="num">${t.streak}</td><td class="num">${t.done}</td><td>${esc(pwDay(t.since))}</td><td>${t.added?`<button class="link" data-act="pwremove" data-v="${esc(t.id)}">Take out</button>`:""}</td></tr>`).join("");
-  return mgCard("Presale teachers",`${T.teachers.length} teacher${T.teachers.length===1?"":"s"}: everyone who passed Demo day, and teachers a trainer added.`,
+  const wt=T.waiting||[];
+  const waitCard=mgCard("Pass from the Presale course","People in the Presale course who have not passed Demo day in STAR LMS yet. Tick them and tap Pass: they can do this week's case right away.",
+    wt.length?`<div class="tblwrap"><table class="pwtbl"><tbody>${wt.map(w=>`<tr><td><input type="checkbox" class="pwpk" value="${esc(w.id)}" id="pwp-${esc(w.id)}" aria-label="Pass ${esc(w.name)}"></td><td><label for="pwp-${esc(w.id)}"><b>${esc(w.name)}</b></label></td><td>${esc(w.center)}</td></tr>`).join("")}</tbody></table></div>
+      <div class="row"><span class="sp"></span><button class="btn btn-y" data-act="pwpass" ${UI.pwtSaving?"disabled":""}>Pass ticked teachers</button></div>`:`<p class="muted">Everyone in the Presale course is already in.</p>`);
+  return waitCard+mgCard("Presale teachers",`${T.teachers.length} teacher${T.teachers.length===1?"":"s"}: everyone who passed Demo day, and teachers a trainer added.`,
     T.teachers.length?`<div class="tblwrap"><table class="pwtbl"><thead><tr><th>Teacher</th><th>Center</th><th>Streak</th><th>Cases done</th><th>Since</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`:`<p class="muted">Nobody yet.</p>`)
    +mgCard("Add a presale teacher","For teachers who passed Demo day outside STAR LMS. They get a STAR LMS account for the weekly case only"+(T.on?" and a sign-in email now.":"; the sign-in email goes out when the weekly case study is switched on."),
     `<div class="fgrid"><label>Full name<input class="inp" id="pwa-name" value="${esc(v.name||"")}"></label><label>Email<input class="inp" id="pwa-email" type="email" value="${esc(v.email||"")}"></label>
@@ -199,6 +203,9 @@ Object.assign(ACT,{
   pwcenter:d=>{const c=UI.pwt.centers[+d.v];if(!c)return;pwT({do:"center",center:c.center,ends:(document.getElementById("pwce-"+d.v)||{}).value||""},null,"Saved.")},
   pwadd:()=>{const g=k=>(document.getElementById("pwa-"+k)||{}).value||"";UI.pwAdd={name:g("name"),email:g("email"),center:g("center"),since:g("since")};
     pwT({do:"add",...UI.pwAdd},()=>{UI.pwAdd={}},"Added.")},
+  pwpass:()=>{const ids=[...document.querySelectorAll(".pwpk:checked")].map(x=>x.value);if(!ids.length){toast("Tick at least one teacher.");return}
+    if(!confirm("Pass "+ids.length+" teacher"+(ids.length===1?"":"s")+" for the weekly case study? They can start right away."))return;
+    pwT({do:"add",uids:ids},null,"Passed. They can do this week's case now.")},
   pwaddold:()=>{const u=(document.getElementById("pwa-uid")||{}).value;if(!u){toast("Choose a teacher.");return}pwT({do:"add",uid:u},null,"Added.")},
   pwremove:d=>{if(!confirm("Take this teacher out of the weekly case study? Their answers stay."))return;pwT({do:"remove",uid:d.v},null,"Taken out.")},
   pwtry:d=>{const t=(document.getElementById("pwtry-"+d.v)||{}).value||"";if(!t.trim()){toast("Write an answer first.");return}pwT({do:"try",caseId:d.v,text:t})},
