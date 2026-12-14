@@ -12,8 +12,8 @@ function trainerView(){
 const enrolled=(mine,c)=>{const me=meT();return mine.filter(u=>myCourses(u.id).includes(c)&&canSee(me,u,c))};
 /* ---------- Batch report (one per course per batch): cover + participation + results per module.
    View/edit in STAR, print to PDF, or download as Word (.docx) to open and edit in Google Docs. ---------- */
-const REP_PAIRS={onb:[["NH 01 Sparks Ecosystem","ONB-1.4","ONB-1.6"],["NH 02 Persona & Culture Awareness","ONB-2.1","ONB-2.3"],["NH 03 Sparks Conduct & Safeguarding","ONB-3.1","ONB-3.3"],["NH 04 Sparks Way of Teaching","ONB-4.1","ONB-4.3"]],psr:[["Presale Readiness","PSR-1.1","PSR-5.1"]],stm:[]};
-const REP_TITLE={onb:["Onboarding Training Report","Onboarding Program"],psr:["Presale Readiness Training Report","Presale Readiness Program"],stm:["Senior Teacher Mastery Report","Senior Teacher Mastery Program"]};
+const REP_PAIRS={onb:[["NH 01 Sparks Ecosystem","ONB-1.4","ONB-1.6"],["NH 02 Persona & Culture Awareness","ONB-2.1","ONB-2.3"],["NH 03 Sparks Conduct & Safeguarding","ONB-3.1","ONB-3.3"],["NH 04 Sparks Way of Teaching","ONB-4.1","ONB-4.3"]],psr:[["Presale Readiness","PSR-1.1","PSR-5.1"]]};
+const REP_TITLE={onb:["Onboarding Training Report","Onboarding Program"],psr:["Presale Readiness Training Report","Presale Readiness Program"]};
 const pts=r=>r?{s:r.score*10,m:r.max*10,p:r.score/r.max*100}:null;
 const preRec=(u,id)=>{const a=ATT(u,id);return a.length?a[0]:null};
 const bestRec=(u,id)=>{const a=ATT(u,id);return a.length?a.reduce((x,y)=>y.pct>x.pct?y:x):null};
@@ -66,7 +66,7 @@ function reportView(me,mine,c,b){
    <div><div class="rsub">Assessment Summary</div>${rtab(["Assessment","Average score","Highest","Lowest"],m.summary)}${m.improve?`<p style="margin:8px 0 0"><b><i>${esc(m.improve)}</i></b></p>`:""}</div>
    <div class="repnote" contenteditable="true" data-repnote="${m.nk}" title="Click to edit">${esc(m.text)}</div>
    <div><div class="rsub">Individual Assessment Results</div>${rtab(["No.","Participant","Position","Center",`Pre-test (/${m.max})`,`Post-test (/${m.max})`,"Improvement"],m.rows)}</div></section>`).join("")}
-  ${R.checks.length?`<section class="card stack rep"><h2>${c==="stm"?"Session Checks":"Quizzes"}</h2>${rtab(["Check","Done","Average (best)","Highest","Lowest"],R.checks)}</section>`:""}
+  ${R.checks.length?`<section class="card stack rep"><h2>Quizzes</h2>${rtab(["Check","Done","Average (best)","Highest","Lowest"],R.checks)}</section>`:""}
   ${c==="onb"?`<section class="card stack rep"><h2>Onboarding Tasks</h2>${rtab(["No.","Participant",...TASKS.map(t=>t.title)],R.tasks)}<p class="muted" style="margin:0;font-size:12.5px">Due ${esc(R.due)} (Sunday of the batch week).</p></section>
   <section class="card stack rep"><h2>Readiness Decisions</h2>${rtab(["Participant","Decision","Reason / next steps"],R.ready)}</section>`:""}
   <section class="card stack rep"><h2>Trainer Notes and Recommendations</h2><div class="repnote" contenteditable="true" data-repnote="${R.notesKey}" title="Click to edit">${esc(R.notes)}</div></section>`;
@@ -101,7 +101,7 @@ async function buildDocx(D,R){
     if(m.improve) kids.push(P(m.improve,{b:true,i:true,before:120}));
     kids.push(P(m.text,{before:120,after:160}),SH("Individual Assessment Results"),T(["No.","Participant","Position","Center",`Pre-test (/${m.max})`,`Post-test (/${m.max})`,"Improvement"],m.rows,[1],[6,24,20,17,11,11,11]));
   }
-  if(R.checks.length) kids.push(H(R.c==="stm"?"Session Checks":"Quizzes"),T(["Check","Done","Average (best)","Highest","Lowest"],R.checks,[0]));
+  if(R.checks.length) kids.push(H("Quizzes"),T(["Check","Done","Average (best)","Highest","Lowest"],R.checks,[0]));
   if(R.c==="onb"){kids.push(H("Onboarding Tasks"),T(["No.","Participant",...TASKS.map(t=>t.title)],R.tasks),P(`Due ${R.due} (Sunday of the batch week).`,{sz:18,color:"5A6E62",before:80}));
     kids.push(H("Readiness Decisions"),T(["Participant","Decision","Reason / next steps"],R.ready,[0,2]));}
   kids.push(H("Trainer Notes and Recommendations"),P(R.notes));
@@ -135,13 +135,6 @@ function coursesHome(me,mine,batches){
   return `<section class="row" style="align-items:flex-end"><div class="stack" style="gap:6px"><div class="eyebrow">Trainer \u00b7 ${esc(me.name)}</div><h1>Courses</h1><p class="muted" style="margin:0">${mine.length} teachers across ${batches.length} batch${batches.length===1?"":"es"}. Open a course to see its batches, content and toolkit.</p></div></section>
   <div class="cgrid">${Object.keys(COURSE).filter(c=>trC(me).includes(c)).map(card).join("")}</div>`;
 }
-/* Batch table cells: the course's tasks (submitted / reviewed) and the New Hire Checklist (same counts as chkSum and the Checklist chip). */
-const bvTask=(u,c)=>{const T=REVTASKS(c);if(!T.length)return '<span class="muted">\u2014</span>';const xs=T.map(t=>taskSub(u,t.id)).filter(Boolean),ok=xs.filter(x=>x.status==="Approved").length,rv=xs.filter(x=>x.status==="Needs revision").length,wt=xs.filter(revWaiting).length;
-  return `<span class="num">${xs.length} of ${T.length}</span> <span class="muted">submitted</span>${xs.length?`<div class="muted num" style="font-size:12px">${[ok?ok+" approved":"",wt?wt+" to review":"",rv?rv+" to revise":""].filter(Boolean).join(" \u00b7 ")}</div>`:""}`};
-const bvChk=u=>{const s=chkSum(u);if(!s)return `<span class="muted" title="No New Hire Checklist for this teacher (position, Onboarding already passed, or batch before ChecklistFrom)">Not required</span>`;
-  if(s.complete)return `<span class="chip c-done">${s.aud==="pst"?"Done (self-tracked)":"Complete"}</span>`;
-  const ex=[s.wait?`<span class="chip c-wait">${s.wait} waiting for center</span>`:"",s.ret?`<span class="chip c-bad">${s.ret} returned</span>`:"",s.overdue?`<span class="chip c-bad">Overdue</span>`:""].join("");
-  return `<div class="row" style="gap:8px;flex-wrap:nowrap"><div class="bar lightbar mini"><i style="width:${s.pct}%"></i></div><span class="num">${s.done}/${s.req}</span></div>${s.aud==="pst"?'<div class="muted" style="font-size:12px">Self-tracked</div>':""}${ex?`<div style="margin-top:3px">${ex}</div>`:""}`};
 const qPassed=(u,c)=>{const q=cItems(c).filter(i=>i.type==="check"||i.type==="post_test");return q.filter(i=>isDone(u,i)).length+" of "+q.length};
 function teachersView(me,mine,batches){
   const ut=me.master?(UI.uTab||"people"):"people";
@@ -150,9 +143,9 @@ function teachersView(me,mine,batches){
   const fc=UI.fCenter||"all", fr=UI.fRole||"all", ft=me.master?(UI.fTrainer||"all"):"all";
   const pool=mine.filter(u=>(UI.batch==="all"||String(u.batch)===UI.batch)&&(fc==="all"||u.center===fc)&&(fr==="all"||u.type===fr)&&(ft==="all"||u.trainer===ft));
   const centers=[...new Set(mine.map(u=>u.center))].sort(), anyF=UI.batch!=="all"||fc!=="all"||fr!=="all"||ft!=="all";
-  const groups={all:pool,attention:pool.filter(u=>status(u.id)[1]==="Needs attention"),notstarted:pool.filter(u=>doneCount(u.id)===0),onb:pool.filter(u=>doneCount(u.id)>0&&!onbDone(u.id)),st:pool.filter(u=>isST(u.id)),psr:pool.filter(u=>psrOpen(u.id)&&!psrDone(u.id)),cleared:pool.filter(u=>isPresale(u.id)&&psrDone(u.id)),chkonly:pool.filter(u=>u.chkOnly)};
-  const showOnb=tcSee("onb"), mainC=u=>showOnb?(isST(u)&&onbDone(u)?"stm":"onb"):(myCourses(u).find(c=>c!=="onb")||"onb");   /* 11 Nov: own courses only */
-  const labels=[["all","All"],["attention","Needs attention"],["notstarted","Not started"],...(showOnb?[["onb","In onboarding"]]:[]),...(tcSee("psr")?[["psr","In presale"],["cleared","Cleared for presale"]]:[]),...(tcSee("stm")?[["st","Senior Teachers"]]:[]),...(groups.chkonly.length?[["chkonly","Checklist only"]]:[])];
+  const groups={all:pool,attention:pool.filter(u=>status(u.id)[1]==="Needs attention"),notstarted:pool.filter(u=>doneCount(u.id)===0),onb:pool.filter(u=>doneCount(u.id)>0&&!onbDone(u.id)),psr:pool.filter(u=>psrOpen(u.id)&&!psrDone(u.id)),cleared:pool.filter(u=>isPresale(u.id)&&psrDone(u.id)),chkonly:pool.filter(u=>u.chkOnly)};
+  const showOnb=tcSee("onb"), mainC=u=>showOnb?"onb":(myCourses(u).find(c=>c!=="onb")||"onb");   /* 11 Nov: own courses only */
+  const labels=[["all","All"],["attention","Needs attention"],["notstarted","Not started"],...(showOnb?[["onb","In onboarding"]]:[]),...(tcSee("psr")?[["psr","In presale"],["cleared","Cleared for presale"]]:[]),...(groups.chkonly.length?[["chkonly","Checklist only"]]:[])];
   const list=groups[UI.filter]||groups.all;
   const presale=u=>!isPresale(u)?`<span class="muted">Not assigned</span>`:!psrOpen(u)?`<span class="muted">After onboarding</span>`:psrDone(u)?`<span class="chip c-done">${TR(u,"PSR-5.2")?.o==="support"?"Cleared with support":"Cleared"}</span>`:`<div class="row" style="gap:8px;flex-wrap:nowrap"><div class="bar lightbar mini"><i style="width:${Math.round(doneCount(u,"psr")/Math.max(1,lmsItems("psr",u).length)*100)}%"></i></div><span class="num">${doneCount(u,"psr")}/${lmsItems("psr",u).length}</span></div>`;
   return `<section class="row" style="align-items:flex-end"><div class="stack" style="gap:6px"><div class="eyebrow">Trainer \u00b7 ${esc(me.name)}</div><h1>Users</h1><p class="muted" style="margin:0">${me.master?"Every participant, across all trainers.":"Participants assigned to you."} New participants come from the Teacher Onboarding Tracker: press Sync from tracker. You can also add one person by hand, or open someone to update their details.</p></div><div class="row sp">${UI.uform&&!UI.uform.id?"":`<button class="btn btn-n" data-act="useradd">Add user</button>`}${(meT()?.master||trC(meT()).includes("onb"))?`<button class="btn btn-y" data-act="sync" ${UI.syncing?"disabled":""}>${UI.syncing?"Syncing\u2026":"Sync from tracker"}</button>`:""}</div></section>
@@ -167,9 +160,9 @@ function teachersView(me,mine,batches){
    ${anyF?`<span class="muted num" style="font-size:12.5px">${pool.length} of ${mine.length} teachers</span><button class="link" data-act="fclear">Clear filters</button>`:""}</div>
   <div class="filters">${labels.map(([k,l])=>`<button aria-pressed="${(groups[UI.filter]?UI.filter:"all")===k}" data-act="filter" data-v="${k}">${l}<span>${groups[k].length}</span></button>`).join("")}</div>
   <section class="card" style="padding:6px 0"><div class="tbl"><table><thead><tr><th style="padding-left:20px">Teacher</th><th>Main course</th><th>Current</th>${showOnb?`<th>Module 0 quiz<span class="thn">Best score on the quiz after NH 0.1 and NH 0.2</span></th>`:""}<th>Quizzes passed<span class="thn">In their main course</span></th>${showOnb?"<th>Presale</th>":""}<th>Last activity</th><th style="padding-right:20px">Status</th></tr></thead><tbody>
-  ${list.map(user=>{const u=user.id,mc=mainC(u),st=mc==="stm",pct=coursePct(u,mc),n=nextItem(u),[c,l]=status(u),f=flags(u),m0=best(u,"ONB-1.3");
-   return `<tr class="click" data-act="sel" data-v="${u}" tabindex="0"><td style="padding-left:20px"><b style="font-weight:600">${esc(user.name)}</b><div class="muted" style="font-size:12px">${esc(user.path)} \u00b7 ${esc(user.center)}${me.master?" \u00b7 Onboarding trainer: "+esc(trName(user.trainer)):""}</div><div style="margin-top:3px"><span class="chip">${esc(accessTxt(u))}</span>${user.chkOnly?`<span class="chip" title="Academic Onboarding not required (counts as passed). New Hire Checklist only.">Checklist only</span>`:""}${slsaChip(u)}${chkChip(u)}</div><div class="muted num" style="font-size:12px;word-break:break-all">${esc(user.email)}</div></td>
-   <td><div class="row" style="gap:8px;flex-wrap:nowrap"><div class="bar lightbar mini"><i style="width:${pct}%"></i></div><span class="num">${pct}%</span></div><div class="muted" style="font-size:12px">${mc==="stm"?"ST Mastery":mc==="psr"?"Presale":"Onboarding"}</div></td>
+  ${list.map(user=>{const u=user.id,mc=mainC(u),pct=coursePct(u,mc),n=nextItem(u),[c,l]=status(u),f=flags(u),m0=best(u,"ONB-1.3");
+   return `<tr class="click" data-act="sel" data-v="${u}" tabindex="0"><td style="padding-left:20px"><b style="font-weight:600">${esc(user.name)}</b><div class="muted" style="font-size:12px">${esc(user.path)} \u00b7 ${esc(user.center)}${me.master?" \u00b7 Onboarding trainer: "+esc(trName(user.trainer)):""}</div><div style="margin-top:3px"><span class="chip">${esc(accessTxt(u))}</span>${user.chkOnly?`<span class="chip" title="Academic Onboarding not required (counts as passed). New Hire Checklist only.">Checklist only</span>`:""}${hoChip(u)}${chkChip(u)}</div><div class="muted num" style="font-size:12px;word-break:break-all">${esc(user.email)}</div></td>
+   <td><div class="row" style="gap:8px;flex-wrap:nowrap"><div class="bar lightbar mini"><i style="width:${pct}%"></i></div><span class="num">${pct}%</span></div><div class="muted" style="font-size:12px">${mc==="psr"?"Presale":"Onboarding"}</div></td>
    <td style="min-width:170px">${n?`${sLab(n.s)}<div class="muted" style="font-size:12px">${esc(n.code+" "+short(n))}</div>`:"Done"}</td>${showOnb?`<td class="num">${m0==null?"\u2014":m0+"%"}</td>`:""}<td class="num">${qPassed(u,mc)}</td>${showOnb?`<td style="min-width:130px">${presale(u)}</td>`:""}<td class="num">${ago(lastAct(u))}</td>
    <td style="padding-right:20px;min-width:170px"><span class="chip ${c}">${esc(l)}</span>${f.map(x=>`<span class="flag">${esc(x)}</span>`).join("")}</td></tr>`}).join("")||`<tr><td colspan="8" style="padding-left:20px" class="muted">No teachers in this group.</td></tr>`}
   </tbody></table></div></section>`;

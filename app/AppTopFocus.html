@@ -55,7 +55,6 @@
 @media (max-width:700px){.tf-head h1{font-size:24px}.tf-rowbtn{padding:12px 14px}.tf-body{padding:6px 14px 12px}}
 `;document.head.appendChild(s)})();
 
-const TF_LISTS=["rev","att","wait","bk","fu","attend","q","ready","chk"];
 const tfAgo=t=>{if(!t)return "";const d=Math.floor((Date.now()-t)/DAY);return d<=0?"today":d===1?"yesterday":d+" days"};
 const tfBatch=b=>"Batch "+isoWeek(+b);
 const tfCourses=(me,mine)=>ALLC.filter(c=>trC(me).includes(c)&&enrolled(mine,c).length);

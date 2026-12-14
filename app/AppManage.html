@@ -8,7 +8,7 @@
    (the server answers at once and writes to the Sheet in the background); work done by
    Apps Script (slides, images, audio, publishing) shows "Saving..." until it is done. Every change is in the AuditLog. */
 const MG={saving:0,saved:0,err:"",settings:null,health:null,setup:null,logs:{},logKind:"error",logQ:"",mods:null,courses:null,slides:{},info:{},rows:{},pages:null,dirty:false,busy:{},res:{}};
-const MG_P={onb:"ONB",psr:"PSR",stm:"STM"}, MG_C={ONB:"onb",PSR:"psr",STM:"stm"};
+const MG_P={onb:"ONB",psr:"PSR"}, MG_C={ONB:"onb",PSR:"psr"};
 const MG_TYPE={module:"Module",pre_test:"Pre-test",post_test:"Post-test",check:"Check",task:"Task",reflection:"Reflection"};
 const isMaster=()=>{const m=meT();return !!(m&&m.master)};
 /* a small set of line icons (24px grid, stroke) */
@@ -608,7 +608,7 @@ const mgDay=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s||""));return m
 function mgPubForm(I){const nb=I.nextBatch||"";
   return `<div class="mgnote stack" style="gap:10px"><b>Publish ${esc(I.code)} ${esc(I.title)}</b>
    <label class="stack" style="gap:4px"><span><b>First batch that must do it</b> <span class="muted">(batches start on Mondays)</span></span><input class="inp" type="date" id="pub-from" value="${esc(nb)}" style="max-width:220px"></label>
-   <p class="muted" style="margin:0;font-size:13px">Batches that started before it can still open it: they see <b>New \u00b7 optional</b> and a notice on their home page, but it doesn't count for them, so their progress, Presale/ST Mastery access, reports and reminders don't change. The next batch is ${esc(mgDay(nb))}.</p>
+   <p class="muted" style="margin:0;font-size:13px">Batches that started before it can still open it: they see <b>New \u00b7 optional</b> and a notice on their home page, but it doesn't count for them, so their progress, Presale access, reports and reminders don't change. The next batch is ${esc(mgDay(nb))}.</p>
    ${(I.canReplace||[]).length?`<label class="stack" style="gap:4px"><span><b>Does it replace an item?</b> <span class="muted">(for a new version, e.g. a video version)</span></span><select class="inp" id="pub-rep" style="max-width:420px"><option value="">No, it's new</option>${I.canReplace.map(x=>`<option value="${esc(x.id)}">Replaces ${esc(x.name)}</option>`).join("")}</select></label>
    <p class="muted" style="margin:0;font-size:13px">The item it replaces is hidden from that batch on; earlier batches keep it and what they did.</p>`:""}
    <label class="opt" style="padding:8px 10px"><input type="checkbox" id="pub-all"><span>Every batch must do it, including people who started or finished already (changes their progress and reports)</span></label>

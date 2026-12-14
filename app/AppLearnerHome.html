@@ -66,7 +66,7 @@ function learnerHome(u){
     return `<button class="lhcourse ${I.cls} ${lock?"locked":""}" data-act="lnav" data-v="c:${c}" ${lock?"disabled":""}><span class="lhband" aria-hidden="true"></span><span class="lhct"><small class="muted">${esc(I.tag)}</small><b>${esc(COURSE[c])}</b>
       <small class="muted">${lock?(c==="onb"?"Starts "+esc(dayTxt(user.batch)):"Opens after Academic Onboarding"):!n?"Completed":pct+"% done"}</small></span>${lock?lic("lock"):`<span class="lhring" style="--p:${pct}"><span class="num">${pct}%</span></span>`}</button>`};
   return `<div class="mgtitle"><div><h1>Welcome back, ${esc(user.name.split(" ")[0])}</h1><p class="muted">${esc(user.center)} \u00b7 ${esc(user.path)}</p></div></div>
-   <div class="stack lhone">${pwHomeCard()}${slsaCard(u)}${lhNews(u)}${cont}${mgCard("To do","",week)}<section class="stack" style="gap:10px"><h2 class="lhh2">My courses</h2><div class="lhcourses">${cs.map(card).join("")}</div></section></div>`;
+   <div class="stack lhone">${pwHomeCard()}${hoCard(u)}${lhNews(u)}${cont}${mgCard("To do","",week)}<section class="stack" style="gap:10px"><h2 class="lhh2">My courses</h2><div class="lhcourses">${cs.map(card).join("")}</div></section></div>`;
 }
 /* "New" notice (9 Dec 2026): items published for later batches that this person can still look at (optional for them), for 60 days after their first batch.
    Dismissed per item on this device. */
@@ -94,7 +94,7 @@ const lsWide=()=>!matchMedia("(max-width:900px)").matches;
 const lsOutOn=()=>UI.lsOut??lsWide(), lsAskOn=()=>UI.lsAsk??lsWide();
 function askPanel(u,it){
   const p=P(u,it.id), L=partsOf(it), N=L.length, i=Math.min(p.part??0,N-1), last=i===N-1, mine=(DB.questions[u]||[]).filter(q=>q.item===it.id);
-  const where=cOf(it)==="psr"?"your presale simulation":cOf(it)==="stm"?"your next check-in with your Teacher Leader or L&D":"the next Readiness Discussion";
+  const where=cOf(it)==="psr"?"your presale simulation":"the next Readiness Discussion";
   return `<aside class="lsask card stack" aria-label="Ask a question"><div class="row"><h2 style="font-size:15px;margin:0">Ask a question</h2><button class="link sp" data-act="lsask">Close</button></div>
    <p class="muted" style="margin:0;font-size:12.5px">${last?"About this module":"About slide "+(i+1)+" of "+N}</p>
    <textarea id="askq" rows="4" placeholder="${last?"Anything you’d like to clarify from this module?":"What would you like to clarify about this slide?"}">${esc(UI.askDraft||"")}</textarea>

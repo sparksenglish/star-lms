@@ -17,7 +17,7 @@ const ACT={
     srvDo("chkFollow",{u,items,msg},r=>{chkBusy(false);((DB.fups??={})[u]??=[]).push(r);UI.chkFu=null;toast(r.to?"Follow-up sent to "+r.to+".":"Follow-up saved. No email was sent.");render()},chkFail)},
   chkseen:d=>{srvDo("chkSeen",{id:d.v},r=>{for(const k in DB.fups||{}){const f=(DB.fups[k]||[]).find(x=>x.id===r.id);if(f)Object.assign(f,r)}render()})},
   chkgo:()=>{stopAudio();UI.lsec="chk";UI.course=null;UI.task=null;UI.open=null;UI.quiz=null;UI.result=null;render();scrollTo(0,0)},
-  slsalater:()=>{UI.slsaLater=true;if(!UBY[UI.uid].slsaSeen)slsaMark("seen");else render()},
+  slsalater:()=>{UI.slsaLater=true;if(!UBY[UI.uid].slsaSeen)hoMark("seen");else render()},
   tnav:()=>{UI.navOpen=!UI.navOpen;navMount()},
   role:d=>{UI.role=d.v;UI.open=null;UI.quiz=null;UI.result=null;UI.sel=null;render();scrollTo(0,0)},
   tab:d=>{const v=d.v;   /* participants (7 Dec): no course tabs; results, reflections and questions live in Profile, the checklist has its own page */
@@ -279,7 +279,7 @@ const ACT={
   mark:d=>{const part=(document.querySelector('input[name="part"]:checked')||{value:""}).value,notes=(document.getElementById("mnote")||{value:""}).value.trim(),v=(document.querySelector('input[name="attv"]:checked')||{value:"att"}).value,u=UI.sel;
     srvDo("attendance",{item:d.id,marks:[{u,att:v==="att",absent:v==="abs",part,notes}]},r=>{applyRecs(r.item,r.recs);UI.markOpen=null;toast("Attendance saved.");render()})},
   aopass:d=>{const u=d.v,on=d.on==="1",nm=UBY[u].name;
-    if(!confirm(on?`Mark ${nm} as having passed Academic Onboarding before STAR LMS?\n\nAcademic Onboarding will count as complete (100%), the readiness decision is saved as Ready, and ${isPresale(u)||isST(u)?"their next course opens":"any next course opens"} straight away.`
+    if(!confirm(on?`Mark ${nm} as having passed Academic Onboarding before STAR LMS?\n\nAcademic Onboarding will count as complete (100%), the readiness decision is saved as Ready, and ${isPresale(u)?"Presale Readiness opens":UBY[u].type==="st"?"the ST Hub step shows":"any next step opens"} straight away.`
       :`Undo "onboarding passed" for ${nm}?\n\nAcademic Onboarding goes back to their real progress. The readiness decision stays as it is.`))return;
     srvDo("aoPass",{u,on},r=>{UBY[u].aoPassed=r.at||null;if(r.rec)DB.readiness[u]=r.rec;toast(on?"Marked as passed. Academic Onboarding counts as complete.":"Undone.");render()})},
   decide:()=>{const sel=document.querySelector('input[name="dec"]:checked');if(!sel){toast("Choose a decision first.");return}const u=UI.sel;

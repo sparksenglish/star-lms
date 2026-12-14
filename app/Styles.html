@@ -198,7 +198,6 @@ textarea,.inp{width:100%;border:1px solid var(--line);background:var(--surface);
 .cbanner{position:relative;display:grid;gap:2px;align-content:start;text-align:left;border:0;padding:18px 84px 18px 18px;min-height:132px;color:#fff}
 .cbanner:disabled{cursor:not-allowed}
 .cb-onb{background:radial-gradient(circle at 92% 18%,rgba(245,197,24,.9) 0 34px,transparent 35px),radial-gradient(circle at 78% 120%,rgba(255,255,255,.10) 0 70px,transparent 71px),linear-gradient(135deg,#1D5A3C,#2E7D55)}
-.cb-stm{background:radial-gradient(circle at 92% 18%,rgba(245,197,24,.9) 0 34px,transparent 35px),radial-gradient(circle at 78% 120%,rgba(255,255,255,.10) 0 70px,transparent 71px),linear-gradient(135deg,#1D5A3C,#2E7D55)}
 .cb-psr{background:radial-gradient(circle at 92% 18%,rgba(245,197,24,.9) 0 34px,transparent 35px),radial-gradient(circle at 78% 120%,rgba(255,255,255,.10) 0 70px,transparent 71px),linear-gradient(135deg,#1D5A3C,#2E7D55)}
 .locked .cbanner{filter:grayscale(.7);opacity:.75}
 .ctag{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;font-weight:700;opacity:.85}
@@ -664,7 +663,7 @@ div.chksec{margin-top:10px}
 .lhcourses{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
 .lhcourse{display:flex;gap:14px;align-items:center;text-align:left;padding:16px 18px;border-radius:16px;background:var(--surface);border:1px solid var(--line);cursor:pointer;font:inherit;color:inherit;position:relative;overflow:hidden}
 .lhcourse:hover:not(:disabled){border-color:var(--navy)}.lhcourse.locked{cursor:default;opacity:.75}
-.lhband{position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--navy)}.lhcourse.cb-psr .lhband{background:#7A8F86}.lhcourse.cb-stm .lhband{background:var(--yellow)}
+.lhband{position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--navy)}.lhcourse.cb-psr .lhband{background:#7A8F86}
 .lhct{flex:1;display:grid;gap:2px;min-width:0}.lhct b{font-size:15px;font-weight:600}.lhct small{font-size:12px}
 .lhring{--p:0;width:46px;height:46px;border-radius:50%;flex:none;display:grid;place-items:center;background:conic-gradient(var(--navy) calc(var(--p)*1%),var(--line) 0)}
 .lhring span{width:36px;height:36px;border-radius:50%;background:var(--surface);display:grid;place-items:center;font-size:11px;font-weight:600}
@@ -868,7 +867,7 @@ body #app .cph h1{font-size:clamp(24px,2.6vw,32px)}
 @media (prefers-reduced-motion:no-preference){.cpi,.card,.tf-row,.mgcard{transition:transform .18s,box-shadow .18s,background .18s}.card:hover,.tf-row:hover{transform:translateY(-1px)}}
 @media print{#app::before,body::before,body::after{display:none}}
 /* course banners: same gradient hero as the participant screens, with ribbed glass and a soft gold glow */
-.cbanner.cb-onb,.cbanner.cb-stm,.cbanner.cb-psr{background:radial-gradient(circle at 92% 14%,rgba(245,197,24,.55),transparent 42%),repeating-linear-gradient(90deg,rgba(255,255,255,.10) 0 3px,transparent 3px 8px),var(--hero)}
+.cbanner.cb-onb,.cbanner.cb-psr{background:radial-gradient(circle at 92% 14%,rgba(245,197,24,.55),transparent 42%),repeating-linear-gradient(90deg,rgba(255,255,255,.10) 0 3px,transparent 3px 8px),var(--hero)}
 .ccard{border-radius:20px}
 .ctitle{font-weight:500;font-size:22px}
 /* dark mode: text that used the dark green must be light green */
@@ -888,6 +887,11 @@ body #app .cph h1{font-size:clamp(24px,2.6vw,32px)}
 .wcbar{position:sticky;bottom:12px;z-index:20;display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:16px 0 0;padding:10px 14px;background:var(--surface);border:2px solid var(--warn);border-radius:16px;box-shadow:0 6px 24px rgba(0,0,0,.18)}
 .wcbar .btn{min-height:44px}
 .wcmodal{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:16px;background:rgba(0,0,0,.45)}
+/* Hand-off pop-up (AppHandoff): centred over Home on every screen size; the page behind waits until a button is pressed */
+.homodal{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:16px;background:rgba(10,20,14,.55);overflow-y:auto}
+.homodal .hobox{background:var(--surface)!important;backdrop-filter:none!important;width:min(560px,100%);margin:auto;gap:14px;box-shadow:0 24px 60px rgba(0,0,0,.28);max-height:calc(100vh - 32px);overflow-y:auto}
+.homodal .hobox h1{font-size:clamp(20px,4.6vw,26px);line-height:1.25;margin:0}
+body:has(.homodal){overflow:hidden}
 .wcdlg{background:var(--surface);color:var(--fg);border-radius:16px;padding:20px 22px;max-width:440px;width:100%;display:grid;gap:12px;box-shadow:0 12px 40px rgba(0,0,0,.3)}
 .wcdlg h2{margin:0;font-size:20px}.wcdlg p{margin:0}.wcdlg .btn{min-height:44px}
 .wcdi{display:flex;align-items:center;gap:2px;border-radius:8px}.wcdi .mgtn{flex:1;min-width:0}

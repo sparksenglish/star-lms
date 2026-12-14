@@ -1,7 +1,7 @@
 /* STAR app file AppRender */
 /* ---------- Render + actions ---------- */
 const courseCtx=()=>{if(!UI.auth)return "";if(UI.role==="teacher")return UI.course||"";
-  if(UI.tTab==="sttk")return "stm";if(UI.tTab==="content")return UI.open?cOf(BY[UI.open]):(UI.cc||"");if(UI.tTab==="courses"&&UI.tc&&!UI.sel)return UI.open?cOf(BY[UI.open]):UI.tc;return ""};
+  if(UI.tTab==="content")return UI.open?cOf(BY[UI.open]):(UI.cc||"");if(UI.tTab==="courses"&&UI.tc&&!UI.sel)return UI.open?cOf(BY[UI.open]):UI.tc;return ""};
 function acctView(){const me=UBY[UI.uid],row=(k,v)=>v?`<div class="arow2"><span class="eyebrow">${k}</span><span>${v}</span></div>`:"",gm=DB.gmail[UI.uid];
   return `<section class="card stack" style="max-width:640px"><div><h2>My account</h2><p class="muted" style="margin:4px 0 0">To correct your name or other details, ask your trainer.</p></div>
    <div class="stack" style="gap:2px">${row("Name",esc(me.name))}${row("Position",esc(me.path))}${row("Placement",esc(me.center))}${row("Sign-in email",`<span class="num">${esc(me.email)}</span>`)}${gm?row("Sparks Gmail",`<span class="num">${esc(gm.email)}</span>`):""}${row("Batch",esc(batchLab(me.batch)))}</div></section>
@@ -108,8 +108,8 @@ function render0(){
   if(!UI.auth){stopAudio();document.getElementById("app").innerHTML=loginView();return}
   if(UI.pwMust||UI.pwOpen){stopAudio();document.getElementById("app").innerHTML=pwView();return}
   if(!(UI.open&&BY[UI.open].type==="module"&&(UI.role==="teacher"||previewing()))) stopAudio();
-  if(UI.role==="teacher"){const su=UI.uid,sp=UI.lsec!=="profile"&&!UI.slsaLater&&UI.open!==SLSA_AFTER&&slsaDue(su)&&!UBY[su].slsaSeen&&!UBY[su].slsa;
-    if(sp)stopAudio();document.getElementById("app").innerHTML=sp?slsaPage(su):learnerHub();return}   /* learnerHub: AppLearnerHome (left menu + panel) */
+  if(UI.role==="teacher"){const su=UI.uid,sp=hoShow(su);   /* hoShow, hoModal: the hand-off pop-up (AppHandoff) */
+    document.getElementById("app").innerHTML=learnerHub()+(sp?hoModal(su):"");if(sp)setTimeout(()=>document.querySelector(".homodal a.btn,.homodal button")?.focus(),30);return}   /* learnerHub: AppLearnerHome (left menu + panel) */
   if(UI.center){document.getElementById("app").innerHTML=UI.sel&&UBY[UI.sel]?centerDetail(UI.sel):centerView();return}
   document.getElementById("app").innerHTML=trShell(UI.sel||UI.tTab==="users"?trainerView():UI.tTab==="courses"?coursesHub():UI.tTab==="settings"?settingsHub():UI.tTab==="review"?trReviewView():UI.tTab==="centers"?trCentersView():UI.tTab==="weekly"?pwTrainerView():trainerHome());   /* coursesHub, settingsHub: AppManage (master trainers get the Manage tools) */
 }

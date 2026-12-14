@@ -1,6 +1,5 @@
 /* STAR app file AppLearning */
 /* ---------- Presale Toolkit (job aids) ---------- */
-const STK_LAB="ST Toolkit \u00b7 job aids for your acting period";
 function toolkitView(TK=TOOLKIT,lab="Presale Toolkit \u00b7 job aids for event day"){
   const sec=TK.find(s=>s.id===UI.tk)||TK[0];
   const nav=`<div class="filters noprint">${TK.map(s=>`<button aria-pressed="${s.id===sec.id}" data-act="tk" data-v="${s.id}">${esc(s.title)}</button>`).join("")}</div>`;
@@ -126,7 +125,7 @@ const ccqN=(it,i)=>{const r=ccqRaw(it,i);return r?1+((r.more||[]).length):0}, cc
 const ccqFor=(it,i)=>{const r=ccqRaw(it,i),k=r?ccqK(it,i):0,q=k&&r.more?r.more[k-1]:r;return q&&q.ta&&UI.role==="teacher"&&UBY[UI.uid]?.type==="ta"?{...q,...q.ta,ta:null,isTA:true}:q};
 function questionsCard(u){
   const mine=DB.questions[u]||[];
-  return `<section class="card stack"><h2>My questions</h2>${mine.length?`<p class="muted" style="margin:0">${isST(u)?"Your Teacher Leader or L&D goes over your Senior Teacher Mastery questions at your next check-in.":`Your trainer goes over onboarding questions in the Readiness Discussion at the end of Session 2 or Session 4, and presale questions in your presale simulation.`}</p>${qList(mine,false)}`:`<p class="muted" style="margin:0">You haven't asked any questions yet. On any module slide, open "Have a question about this slide?" to send one to your trainer.</p>`}</section>`;
+  return `<section class="card stack"><h2>My questions</h2>${mine.length?`<p class="muted" style="margin:0">Your trainer goes over onboarding questions in the Readiness Discussion at the end of Session 2 or Session 4, and presale questions in your presale simulation.</p>${qList(mine,false)}`:`<p class="muted" style="margin:0">You haven't asked any questions yet. On any module slide, open "Have a question about this slide?" to send one to your trainer.</p>`}</section>`;
 }
 function previewHead(it){
   return `${UI.pvBack&&UI.pvBack.mod===it.id?`<button class="backpill" data-act="pvback"><span aria-hidden="true">\u2190</span> Back to the editor</button>`:`<button class="backpill" data-act="back"><span aria-hidden="true">\u2190</span> Back to ${COURSE[cOf(it)]}</button>`}
@@ -156,7 +155,7 @@ function contentView(embed){
     if(it.retake) return quizPreview(it);
     return meetView("PV",it);}
   const info=it=>it.type==="module"?`${partsOf(it).length} slides \u00b7 ${partsOf(it)[0].ph?"content needed":partsOf(it).every(x=>x.src)?"slides + audio":partsOf(it).some(x=>x.src)?"audio on some slides":partsOf(it).some(x=>x.h)?"built-in slides \u00b7 audio to record":"slides, audio coming"} \u00b7 ${Object.keys(CCQ[it.id]||{}).length} checks`:it.retake?`${questions(it.id).length} questions${questions(it.id)[0].ph?" (placeholder)":""}`:it.type==="sim"?`${SIM.checks.length}-point checklist`:it.meet?"Google Meet":"";
-  const ACCESS={onb:"Everyone takes this first: new teachers, senior teachers, international teachers and teaching assistants.",psr:"Roster: Presale Teacher = Yes. Opens after Academic Onboarding.",stm:"Roster: Teacher Type = Senior Teacher. Opens after Academic Onboarding."};
+  const ACCESS={onb:"Everyone takes this first: teachers, senior teachers, teacher leaders, international teachers, teaching assistants and public speaking teachers.",psr:"Roster: Presale Teacher = Yes. Opens after Academic Onboarding."};
   const secs=c=>cItems(c).reduce((a,i)=>a+itSecs(i),0), hm=s=>{const m=Math.floor(s/60);return m>=60?`${Math.floor(m/60)} h${m%60?" "+m%60+" min":""}`:m+" min"};
   if(!UI.cc){
     const card=c=>{const I=COURSE_INFO[c],ci=cItems(c),mods=ci.filter(i=>i.type==="module"),tests=ci.filter(i=>i.retake),live=ci.filter(i=>i.rule==="trainer_marked"||i.rule==="self_confirmed");
@@ -451,7 +450,7 @@ function scoresCard(u,trainer){
    return `<div class="tile"><div class="eyebrow">${lab}</div><b class="num">${a??"\u2014"}${a!=null?"%":""} \u2192 ${b??"\u2014"}${b!=null?"%":""}</b><div class="muted num" style="font-size:12px">${a!=null&&b!=null?(b-a>=0?"+":"")+(b-a)+" points":"Pre \u2192 best post"}</div></div>`}).join("");
   return `<section class="card stack"><h2>${trainer?"Assessments":"My scores"}</h2>
    <div class="tbl"><table><thead><tr><th>Assessment</th><th>Attempts</th><th>Latest</th><th>Best</th><th>Time (latest)</th><th>Result</th></tr></thead><tbody>${rows}</tbody></table></div>
-   ${isST(u)||!gain?"":`<div><div class="eyebrow">Pre-test to post-test</div><div class="tiles" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr))">${gain}</div></div>`}
+   ${!gain?"":`<div><div class="eyebrow">Pre-test to post-test</div><div class="tiles" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr))">${gain}</div></div>`}
    ${UI.center?"":(()=>{const T=(u==="PV"?ALLC:myCourses(u)).flatMap(c=>REVTASKS(c).map(t=>({...t,c}))),x=T.map(t=>[t,taskSub(u,t.id)]).filter(([,s])=>s);
      return x.length?`<div><div class="eyebrow" style="margin-bottom:6px">Tasks</div><div class="tbl"><table><thead><tr><th>Task</th><th>Status</th><th>Score</th><th>Feedback</th></tr></thead><tbody>${x.map(([t,s])=>`<tr><td><b style="font-weight:600">${esc(t.title)}</b><div class="muted" style="font-size:12px">${esc(COURSE[t.c])} \u00b7 submitted ${fmt(s.at)}</div></td><td><span class="chip ${TSC(s)}">${TSL(s)}</span></td><td class="num">${tScore(s)??"\u2014"}</td><td style="font-size:13px">${s.fb?esc(s.fb)+(s.fbBy?`<div class="muted" style="font-size:12px">${esc(s.fbBy)}</div>`:""):`<span class="muted">${revWaiting(s)?"Waiting for review":"\u2014"}</span>`}</td></tr>`).join("")}</tbody></table></div></div>`:""})()}</section>`;
 }

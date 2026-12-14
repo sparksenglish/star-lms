@@ -6,13 +6,11 @@ function teacherView(){
   const n=nextItem(u,cur), its=lmsItems(cur,u), done=its.filter(i=>isDone(u,i)).length, pct=coursePct(u,cur);
   if(UI.session==null||SB(UI.session).c!==cur) UI.session=n?n.s:cSess(cur)[cSess(cur).length-1].n;
   if(UI.tab==="toolkit"&&cur!=="psr") UI.tab="journey";
-  if(UI.tab==="sttk"&&cur!=="stm") UI.tab="journey";
   let nx;
   if(!n&&cur==="onb"&&!tasksDone(u)){const left=TASKS.filter(t=>!taskSub(u,t.id));
     nx=`<div class="eyebrow">Almost there</div><h2>Submit your onboarding tasks</h2><p class="meta" style="margin:0">${left.length} of ${TASKS.length} still to submit: ${left.map(t=>esc(t.title)).join(", ")}. Due ${fmtDay(taskDue(u))}.</p><button class="btn btn-y" data-act="opentask" data-id="${left[0].id}">Open onboarding tasks \u2192</button>`}
-  else if(!n&&cur==="onb"){const nxt=myCourses(u).filter(c=>c!=="onb");
-    nx=`<div class="eyebrow">Course complete</div><h2>Academic Onboarding complete</h2><p class="meta" style="margin:0">${nxt.length?nxt.map(c=>COURSE[c]).join(" and ")+(nxt.length>1?" are":" is")+" now open.":"Well done. Your trainer will follow up on next steps."}</p>${nxt.length?`<div class="row">${nxt.map(c=>`<button class="btn btn-y" data-act="course" data-v="${c}">Open ${COURSE[c]} \u2192</button>`).join("")}</div>`:`<button class="btn btn-y" data-act="home">Back to my courses</button>`}`}
-  else if(!n&&cur==="stm") nx=`<div class="eyebrow">Course complete</div><h2>Senior Teacher Mastery complete</h2><p class="meta" style="margin:0">Keep the ST Toolkit handy for your weekly tracker work and mentoring.</p><button class="btn btn-y" data-act="tab" data-v="sttk">Open the ST Toolkit \u2192</button>`;
+  else if(!n&&cur==="onb"){const nxt=myCourses(u).filter(c=>c!=="onb"),H=hoDue(u)?hoOf(u):null;   /* H: Senior Teachers continue in ST Hub (AppHandoff) */
+    nx=`<div class="eyebrow">Course complete</div><h2>Academic Onboarding complete</h2><p class="meta" style="margin:0">${nxt.length?nxt.map(c=>COURSE[c]).join(" and ")+(nxt.length>1?" are":" is")+" now open.":H?"Your next step is "+esc(H.the)+".":"Well done. Your trainer will follow up on next steps."}</p>${nxt.length||H?`<div class="row">${nxt.map(c=>`<button class="btn btn-y" data-act="course" data-v="${c}">Open ${COURSE[c]} \u2192</button>`).join("")}${H?hoBtn(u,"Go to "+H.name):""}</div>`:`<button class="btn btn-y" data-act="home">Back to my courses</button>`}`}
   else if(!n) nx=`<div class="eyebrow">Course complete</div><h2>Presale Readiness complete</h2><p class="meta" style="margin:0">Keep the Presale Toolkit open on event days.</p><button class="btn btn-y" data-act="tab" data-v="toolkit">Open the Presale Toolkit \u2192</button>`;
   else{
     const verb={task:hiKind(n)==="book"?n.title:hiKind(n)==="ho"?"Your hands-on session with L&D":(hiKind(n)==="tick"?"Mark as done: ":hiKind(n)==="form"?"Fill in: ":"Submit: ")+n.title,reflection:"Reflect on "+sLab(n.s),sim:CPMODE?"Get ready for your demo":"Book your presale simulation",live:"Join the "+n.title,discussion:"Rejoin Google Meet: "+short(n),module:(P(u,n.id).started?"Continue ":n.reading?"Read ":"Listen to ")+n.title,pre_test:"Take the "+n.title,post_test:(ATT(u,n.id).length?"Retake the ":"Take the ")+n.title,check:(ATT(u,n.id).length?"Retake the ":"Take the ")+n.title}[n.type];
@@ -27,13 +25,13 @@ function teacherView(){
   const header=`<section class="cph"><div class="cphl"><div class="eyebrow">Sparks English</div><h1>${COURSE[cur]}</h1><p class="muted">${cSess(cur).length} ${cur==="psr"&&CPMODE?"checkpoints":"sessions"} · ${ci.length} items · ${mins}</p></div>
     <div class="cphr"><div class="row" style="gap:12px;flex-wrap:nowrap"><div class="bar lightbar" style="flex:1"><i style="width:${pct}%"></i></div><b class="num">${pct}%</b></div><small class="muted num">${done} of ${its.length} steps done</small></div></section>${rv?`<section class="card row rvmode" style="padding:14px 18px"><div><b>Review mode</b><div class="muted" style="font-size:13px">You've finished ${esc(COURSE[cur])}. Every module and slide stays open to read again, with no waiting. Quizzes show your results; they can't be retaken.</div></div><button class="btn btn-g sp" data-act="tab" data-v="scores">My results →</button></section>`:""}`;
   /* 7 Dec: no course tabs. The course page is the outline; resources (toolkits, course pages) open from links under it; results, reflections and questions live in Profile; the checklist has its own page. */
-  const res=[...(cur==="psr"?[["toolkit","Presale Toolkit"]]:[]),...(cur==="stm"?[["sttk","ST Toolkit"]]:[]),...pagesOf(cur).map(p=>["pg:"+p.id,p.name])];
+  const res=[...(cur==="psr"?[["toolkit","Presale Toolkit"]]:[]),...pagesOf(cur).map(p=>["pg:"+p.id,p.name])];
   if(UI.tab!=="journey"&&!res.some(r=>r[0]===UI.tab)) UI.tab="journey";
   if(UI.task){const t=TASKS.find(x=>x.id===UI.task);
     if(t&&cur==="onb"&&taskOpen(u,t)) return lessonLayout(u,cur,{s:(BY[t.after]||{}).s,crumb:"Task: "+t.title},taskCard(u,t));
     UI.task=null}
   if(UI.tab!=="journey"){const r=res.find(x=>x[0]===UI.tab);
-    const main=UI.tab==="toolkit"?toolkitView():UI.tab==="sttk"?toolkitView(TOOLKIT_ST,STK_LAB):pageView(UI.tab.slice(3));
+    const main=UI.tab==="toolkit"?toolkitView():pageView(UI.tab.slice(3));
     return `<div class="lsbar"><nav class="crumb" aria-label="Breadcrumb"><button class="link" data-act="tab" data-v="journey">${esc(COURSE[cur])}</button><span class="muted">/</span><b>${esc(r[1])}</b></nav></div><div class="stack">${main}</div>`}
   if(UI.open&&BY[UI.open]) return lessonLayout(u,cur,BY[UI.open],itemView(u,BY[UI.open]));
   const foot=`<nav class="cpfoot" aria-label="More in this course">${res.map(([k,l])=>`<button class="btn btn-g" data-act="tab" data-v="${k}">${esc(l)}</button>`).join("")}<button class="btn btn-g" data-act="tab" data-v="scores">${rv?"Your results":"Your scores"}</button></nav>`;
@@ -56,7 +54,6 @@ function cpOutline(u,cur,compact){
 }
 const COURSE_INFO={
  onb:{tag:"Everyone \u00b7 Start here",who:"L&D Team",blurb:"Get to know Seven Retail and Sparks English, your teacher persona, conduct and safeguarding, and the Sparks Way of Teaching.",ini:"AO",cls:"cb-onb"},
- stm:{tag:"Senior Teacher",who:"L&D Team",blurb:"Your acting-period pathway: the ST role and scorecard, role-model teaching, mentoring, parent-facing readiness, training creation, program ownership, the 360\u00b0 review and the activity tracker.",ini:"ST",cls:"cb-stm"},
  psr:{tag:"Presale Teacher",who:"L&D Team",blurb:"Run presale Trial Classes, Parents Academy and the Oral Placement Test, then get cleared in a simulation with your trainer.",ini:"PR",cls:"cb-psr"}};
 if(CPMODE)COURSE_INFO.psr.blurb="Learn presale, observe it live, co-teach and practise at your OJT center, then pass Demo day with the L&D team.";
 function homeView(){
@@ -73,7 +70,7 @@ function homeView(){
         ${lock?"":`<div class="row" style="gap:10px"><div class="bar lightbar" style="flex:1;height:6px"><i style="width:${pct}%"></i></div><small class="num muted">${pct}%</small></div>`}</div>
       <div class="cfoot">${status}${lock?"":`<button class="btn btn-n sp" data-act="course" data-v="${c}">${d||(!n)?"Open":"Start"} course \u2192</button>`}</div></article>`};
   return `<section class="stack" style="gap:4px"><div class="eyebrow">STAR LMS \u00b7 Sparks Teacher Academic Readiness</div><h1>Welcome, ${esc(user.name.split(" ")[0])}</h1><p class="muted" style="margin:0">${esc(user.center)} \u00b7 ${esc(user.path)}. Choose a course to continue.</p></section>
-  ${slsaCard(u)}${chkCard(u)}
+  ${hoCard(u)}${chkCard(u)}
   <section aria-label="My courses"><h2 style="font-size:16px;font-weight:700;margin-bottom:12px">My courses</h2><div class="cgrid">${myCourses(u).map(card).join("")}</div></section>`;
 }
 const MTAG={task:["TASK","tg-task"],reflection:["REFLECT","tg-refl"],pre_test:["PRE","tg-pre"],post_test:["POST","tg-post"],check:["QUIZ","tg-quiz"],live:["LIVE","tg-live"],discussion:["MEET","tg-live"],sim:["SIM","tg-live"]};

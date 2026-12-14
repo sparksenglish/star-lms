@@ -2,7 +2,7 @@
 
 /* ---------- Course content from the backend Sheet (built by the server from the yellow tabs) ---------- */
 const C0=B.content;
-const PMAP={ONB:"onb",PSR:"psr",STM:"stm"};
+const PMAP={ONB:"onb",PSR:"psr"};   /* courses the server sends; Senior Teacher Mastery (STM) retired 14 Dec 2026 (Senior Teachers go to ST Hub, AppHandoff) */
 const sp=(s,re)=>String(s==null?"":s).split(re||/\n/).map(x=>x.trim()).filter(Boolean);
 const num=(v,d)=>v===undefined||v===""||v===null||isNaN(+v)?d:+v;
 const pj=(s,d)=>{if(!s)return d;try{return JSON.parse(s)}catch(e){return d}};
@@ -72,7 +72,7 @@ C0.sim.slice().sort((a,b)=>num(a.Order,0)-num(b.Order,0)).forEach(r=>{const s=St
 const tkOf=name=>{const cards=[],byId={};C0.toolkits.filter(r=>r.Toolkit===name).sort((a,b)=>num(a.BlockNo,0)-num(b.BlockNo,0)).forEach(r=>{
   let c=byId[r.CardID];if(!c){c=byId[r.CardID]={id:String(r.CardID),title:String(r.CardTitle||""),intro:String(r.CardIntro||""),blocks:[]};cards.push(c)}
   const b=pj(r.BlockJSON,null);if(b)c.blocks.push(b)});return cards};
-const TOOLKIT=tkOf("Presale Toolkit"),TOOLKIT_ST=tkOf("ST Toolkit");
+const TOOLKIT=tkOf("Presale Toolkit");
 /* Onboarding tasks: Instructions = one step per line; ResourceURL = one "Label | URL" per line */
 const TASKS=C0.tasks.slice().sort((a,b)=>num(a.No,0)-num(b.No,0)).map(r=>({id:String(r.TaskID),after:String(r.ShownAfterItem||""),n:num(r.No,0),title:String(r.Title||""),focus:String(r.Focus||""),kind:String(r.SubmissionType||"link"),
   steps:sp(r.Instructions),links:sp(r.ResourceURL).map(l=>{const m=l.match(/^(.*?)\s*\|\s*(https?:\/\/\S+)\s*$/)||l.match(/^(.*?):\s*(https?:\/\/\S+)\s*$/);return m?{label:m[1]||"Open link",u:m[2]}:{label:"Open link",u:l}}).filter(x=>/^https?:/.test(x.u))}));
@@ -160,7 +160,7 @@ const cSess=c=>SESSIONS.filter(S=>S.c===c);
 const cItems=c=>ITEMS.filter(i=>cOf(i)===c);
 const sNo=n=>cSess(SB(n).c).indexOf(SB(n))+1;
 const sFull=n=>sLab(n)+": "+SB(n).title;
-const sLab=n=>SB(n).c==="psr"&&CPMODE?(sNo(n)===cSess("psr").length?"Last checkpoint":"Checkpoint "+sNo(n)):({psr:"Presale ",stm:"ST "}[SB(n).c]||"")+"Session "+sNo(n);
+const sLab=n=>SB(n).c==="psr"&&CPMODE?(sNo(n)===cSess("psr").length?"Last checkpoint":"Checkpoint "+sNo(n)):({psr:"Presale "}[SB(n).c]||"")+"Session "+sNo(n);
 function partsOf(it){return PARTS[it.id]??=[{n:1,on:it.title,narr:"",est:it.dur*60,ph:true}]}
 const itSecs=it=>it.secs??it.dur*60;
 const fmtDur=sec=>`${Math.floor(Math.round(sec)/60)} min`;
@@ -175,8 +175,9 @@ function questions(id){
 const DAY=864e5, NOW=Date.now();
 const USERS=[];
 const UBY={};
-/* Course access comes from the roster. Everyone (Teacher, Senior Teacher, International Teacher, Teaching Assistant) takes Academic Onboarding first.
-   Position = Senior Teacher adds Senior Teacher Mastery; Presale Teacher = Yes adds Presale Readiness. Both open after Academic Onboarding. */
+/* Course access comes from the roster. Everyone (Teacher, Senior Teacher, Teacher Leader, International Teacher, Teaching Assistant,
+   Public Speaking Teacher) takes Academic Onboarding first. Presale Teacher = Yes adds Presale Readiness, which opens after Academic Onboarding.
+   Senior Teachers and Public Speaking Teachers then continue in another app (ST Hub / SLSA Teacher LMS, AppHandoff). */
 /* Onboarding tasks: submitted at the end of NH 02, 03 and 04. They never block the next module, but Academic Onboarding
    is only complete once all three are in. Deadline: the Sunday of the participant's batch week. Overdue tasks are flagged. */
 const taskSub=(u,id)=>((DB.tasks||{})[u]||{})[id];
@@ -190,12 +191,11 @@ function sessPct(u,n){if(aoP(u)&&SB(n).c==="onb")return 100;const its=ITEMS.filt
 /* Course progress: Academic Onboarding = average of its four sessions (each session includes its task); other courses = items done. */
 const coursePct=(u,c)=>c==="onb"?Math.round(cSess("onb").reduce((a,S)=>a+sessPct(u,S.n),0)/cSess("onb").length):Math.round(doneCount(u,c)/Math.max(1,lmsItems(c,u).length)*100);
 const taskOpen=(u,t)=>u==="PV"||isDone(u,BY[t.after]);
-const isST=u=>UBY[u]?.type==="st";
 const isPresale=u=>!!UBY[u]?.presale;
 /* 11 Nov: a trainer who is not a master trainer sees only the courses on their account (Trainers.ResponsibleCourses).
    Participants, center accounts and master trainers see every course. The server sends nothing else (scopeRecords_ in Trainers.gs). */
 const tcSee=c=>{if(UI.role!=="trainer"||UI.center)return true;const m=typeof meT==="function"?meT():null;if(!m||m.master||m.isCenter)return true;return !m.courses||!m.courses.length||m.courses.includes(c)};
-const myCourses=u=>u==="PV"?Object.keys(COURSE):UBY[u]&&UBY[u].weeklyOnly?[]:["onb",...(isST(u)?["stm"]:[]),...(isPresale(u)?["psr"]:[])].filter(tcSee);
+const myCourses=u=>u==="PV"?Object.keys(COURSE):UBY[u]&&UBY[u].weeklyOnly?[]:["onb",...(isPresale(u)?["psr"]:[])].filter(tcSee);
 const TYPE_LAB={new:"Teacher",st:"Senior Teacher",tl:"Teacher Leader",intl:"International Teacher",ta:"Teaching Assistant",ps:"Public Speaking Teacher"};
 const accessTxt=u=>{const x=UBY[u];return TYPE_LAB[x.type]+(x.emp?" \u00b7 "+x.emp:"")+(x.presale?" \u00b7 Presale":"")};
 const ownItems=u=>myCourses(u).flatMap(c=>cItems(c));
@@ -329,7 +329,7 @@ const SAMPLE_CSV=["Batch Join Date\tTeacher Name\tPosition\tPlacement\tEmail\tTe
 function uploadCard(){
   const pv=UI.csv;
   let body=`<p class="muted" style="margin:0">Upload one CSV per batch. The first row must have these columns: <b>${COLS.map(c=>c[1]).join(", ")}</b>. Each participant's email becomes their sign-in. The first time, they sign in with ${esc(PWHOW)}, then create a password.</p>
-   <div class="note"><b>Which courses each participant sees</b><br>Everyone takes <b>Academic Onboarding</b> first.<br><b>Position</b>: Teacher, Senior Teacher, Teacher Leader, International Teacher, Teaching Assistant or Public Speaking Teacher. Everyone \u2192 Academic Onboarding; Senior Teacher \u2192 also Senior Teacher Mastery.<br><b>Teacher Type</b>: Full time or Part time (recorded only; it doesn't change the courses).<br><b>Presale Teacher</b>: Yes \u2192 also Presale Readiness; No \u2192 not shown.<br>Batch: joined Monday or Tuesday \u2192 that week's batch; Wednesday to Sunday \u2192 next week's batch.<br>Senior Teacher Mastery and Presale Readiness open once Academic Onboarding is complete.</div>
+   <div class="note"><b>Which courses each participant sees</b><br>Everyone takes <b>Academic Onboarding</b> first.<br><b>Position</b>: Teacher, Senior Teacher, Teacher Leader, International Teacher, Teaching Assistant or Public Speaking Teacher. Everyone \u2192 Academic Onboarding. Senior Teachers then go to ST Hub and Public Speaking Teachers to the SLSA Teacher LMS.<br><b>Teacher Type</b>: Full time or Part time (recorded only; it doesn't change the courses).<br><b>Presale Teacher</b>: Yes \u2192 also Presale Readiness; No \u2192 not shown.<br>Batch: joined Monday or Tuesday \u2192 that week's batch; Wednesday to Sunday \u2192 next week's batch.<br>Presale Readiness opens once Academic Onboarding is complete.</div>
    ${meT()?.master?`<div class="row"><label class="eyebrow" for="uptrainer">Assign new participants to</label><select id="uptrainer" class="inp" style="width:auto;padding:6px 10px">${onbTrainers().map(t=>`<option value="${t.id}" ${(UI.upTrainer||meT().id)===t.id?"selected":""}>${esc(t.name)}${t.master?" (master)":""}</option>`).join("")}</select></div>`:""}
    <div class="row"><label class="eyebrow" for="upchk">Academic Onboarding</label><select id="upchk" class="inp" style="width:auto;padding:6px 10px"><option value="0" ${UI.upChk!=="1"?"selected":""}>New participants do Academic Onboarding</option><option value="1" ${UI.upChk==="1"?"selected":""}>New participants: Checklist only</option></select></div>
    <label class="opt" style="padding:8px 10px"><input type="checkbox" id="upinv" ${UI.upInv!==false?"checked":""}><span>Email each new participant an invitation (${UI.upChk==="1"?"New Hire Checklist only":"Academic Onboarding"}). People already registered are not emailed.</span></label>
@@ -340,7 +340,7 @@ function uploadCard(){
     const n=pv.rows.filter(r=>r.status==="new").length,u=pv.rows.filter(r=>r.status==="update").length,e=pv.rows.filter(r=>r.status==="error").length;
     const tag={new:'<span class="chip c-done">New</span>',update:'<span class="chip c-progress">Update</span>',error:'<span class="chip c-bad">Skipped</span>'};
     body+=`<div class="tbl"><table><thead><tr><th>Row</th><th>Teacher</th><th>Email</th><th>Position \u00b7 Placement</th><th>Teacher Type</th><th>Courses</th><th>Batch join date \u00b7 Batch</th><th>Result</th></tr></thead><tbody>
-     ${pv.rows.map(r=>`<tr><td class="num">${r.line}</td><td>${esc(r.name||"\u2014")}</td><td class="num" style="word-break:break-word;min-width:190px">${esc(r.email||"\u2014")}</td><td>${esc([r.position,r.placement].filter(Boolean).join(" \u00b7 ")||"\u2014")}</td><td>${esc(r.emp||r.empRaw||"\u2014")}</td><td style="min-width:150px">${r.type?esc([COURSE.onb,r.type==="st"?COURSE.stm:"",r.presale?COURSE.psr:""].filter(Boolean).join(" + ")):"\u2014"}</td><td class="num">${r.date!=null?fmtDay(r.date)+`<div class="muted" style="font-size:11.5px">${esc(batchLab(batchStart(r.date)))}</div>`:`<span style="color:var(--bad)">${esc(r.dateRaw||"\u2014")}</span>`}</td><td>${tag[r.status]}<div class="muted" style="font-size:12px">${esc(r.msg)}</div></td></tr>`).join("")}
+     ${pv.rows.map(r=>`<tr><td class="num">${r.line}</td><td>${esc(r.name||"\u2014")}</td><td class="num" style="word-break:break-word;min-width:190px">${esc(r.email||"\u2014")}</td><td>${esc([r.position,r.placement].filter(Boolean).join(" \u00b7 ")||"\u2014")}</td><td>${esc(r.emp||r.empRaw||"\u2014")}</td><td style="min-width:150px">${r.type?esc([COURSE.onb,r.presale?COURSE.psr:""].filter(Boolean).join(" + ")):"\u2014"}</td><td class="num">${r.date!=null?fmtDay(r.date)+`<div class="muted" style="font-size:11.5px">${esc(batchLab(batchStart(r.date)))}</div>`:`<span style="color:var(--bad)">${esc(r.dateRaw||"\u2014")}</span>`}</td><td>${tag[r.status]}<div class="muted" style="font-size:12px">${esc(r.msg)}</div></td></tr>`).join("")}
      </tbody></table></div>
      <div class="row"><button class="btn btn-n" data-act="importcsv" ${n+u?"":"disabled"}>Import ${n} new${u?` and update ${u}`:""}</button><button class="link" data-act="cancelcsv">Cancel</button>${e?`<span class="muted" style="font-size:12.5px">${e} row${e>1?"s":""} will be skipped. Fix ${e>1?"them":"it"} in the file and upload again.</span>`:""}</div>
      <p class="muted" style="margin:0;font-size:12.5px">Dates are read as day/month/year. Check the Batch join date column before importing.</p>`;
@@ -405,14 +405,13 @@ const doneCount=(u,c)=>(c?cItems(c):ownItems(u)).filter(it=>!isSkipIt(it,u)&&isD
 const onbDone=u=>tcSee("onb")?!nextItem(u,"onb")&&tasksDone(u):!!(DB.onbOK&&DB.onbOK[u]);   /* without onboarding records: the server's yes/no */
 const psrDone=u=>!nextItem(u,"psr");
 const psrOpen=u=>u==="PV"||(isPresale(u)&&onbDone(u));
-const stmOpen=u=>u==="PV"||(isST(u)&&onbDone(u));
 /* Academic Onboarding opens on the batch's Monday: Sessions 1\u20132 on Monday, Sessions 3\u20134 on Tuesday.
-   Presale Readiness and Senior Teacher Mastery open once Academic Onboarding is complete. */
+   Presale Readiness opens once Academic Onboarding is complete. */
 const openAt=(u,it)=>u==="PV"||cOf(it)!=="onb"?0:UBY[u].batch+(it.s>=3?DAY:0);
 const timeLock=(u,it)=>Date.now()<openAt(u,it);
 const dayTxt=t=>new Date(t).toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"short"});
 const onbStarted=u=>u==="PV"||aoP(u)||Date.now()>=UBY[u].batch;
-const cOpen=(u,c)=>c==="psr"?psrOpen(u):c==="stm"?stmOpen(u):onbStarted(u);
+const cOpen=(u,c)=>c==="psr"?psrOpen(u):onbStarted(u);
 const best=(u,id)=>{const a=ATT(u,id);return a.length?Math.max(...a.map(x=>x.pct)):null};
 const latest=(u,id)=>{const a=ATT(u,id);return a.length?a[a.length-1]:null};
 const lastAct=u=>{const l=DB.log[u];return l&&l.length?Math.max(...l.map(x=>x.t)):null};
@@ -440,17 +439,15 @@ function flags(u){
 const simLab=o=>(SIM.outcomes.find(x=>x[0]===o)||[,""])[1];
 function status(u){
   if(!tcSee("onb")){   /* a trainer without Academic Onboarding: the status of their own course only */
-    const c=myCourses(u).find(x=>x!=="onb"), nm=c==="stm"?"ST Mastery":"Presale";
+    const c=myCourses(u).find(x=>x!=="onb"), nm="Presale";
     if(!c) return ["",""];
     if(!onbDone(u)) return ["",nm+" not open yet"];
     if(c==="psr"&&psrDone(u)) return ["c-done",TR(u,"PSR-5.2")?.o==="support"?"Presale: cleared with support":"Cleared for presale"];
-    if(c==="stm"&&!nextItem(u,"stm")) return ["c-done","ST Mastery complete"];
     if(flags(u).length) return ["c-bad","Needs attention"];
     return doneCount(u,c)?["c-progress",nm+" in progress"]:["","Not started"];
   }
   if(onbDone(u)){
     if(!DB.readiness[u]) return ["c-warn","Awaiting readiness decision"];
-    if(isST(u)){if(!nextItem(u))return ["c-done","ST Mastery complete"];if(flags(u).length)return ["c-bad","Needs attention"];return doneCount(u,"stm")?["c-progress","ST Mastery in progress"]:["c-progress","ST Mastery not started"]}
     if(psrDone(u)) return ["c-done",TR(u,"PSR-5.2")?.o==="support"?"Presale: cleared with support":"Cleared for presale"];
     if(flags(u).length) return ["c-bad","Needs attention"];
     if(doneCount(u,"psr")) return ["c-progress","Presale in progress"];

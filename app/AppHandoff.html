@@ -1,0 +1,35 @@
+/* STAR app file AppHandoff */
+/* ---------- Hand-off to the next app: a centred pop-up, then a card on Home ----------
+   Public Speaking Teachers -> SLSA Teacher LMS, once the NH 04 Post-Test is passed.
+   Senior Teachers -> ST Hub, once Academic Onboarding is complete (14 Dec 2026; replaced the ST Mastery course).
+   The server sends the link as me.nextLink (Settings SLSALink / STHubLink) and keeps the first "seen" and "opened" times
+   (Users SLSASeenAt / SLSAOpenedAt, route "slsa"). */
+const SLSA_AFTER="ONB-4.3";
+const HANDOFF={
+  ps:{name:"SLSA Teacher LMS",the:"the SLSA Teacher LMS",role:"Public Speaking Teacher",after:"NH 04 Post-Test passed",when:"after the NH 04 Post-Test",due:u=>BY[SLSA_AFTER]&&(aoP(u)||isDone(u,BY[SLSA_AFTER]))},
+  st:{name:"ST Hub",the:"ST Hub",role:"Senior Teacher",after:"Academic Onboarding complete",when:"after Academic Onboarding",due:u=>aoP(u)||onbDone(u)}};
+const hoOf=u=>HANDOFF[(UBY[u]||{}).type]||null;
+const hoDue=u=>{const H=hoOf(u);return !!(H&&H.due(u))};
+const hoUrl=u=>String((UBY[u]&&UBY[u].nextLink)||"");
+/* Trainers and centers: "Sent to ST Hub · date" once the teacher pressed the button. */
+const hoChip=u=>{const x=UBY[u],H=hoOf(u);return x&&H&&x.slsa?`<span class="chip c-done" title="Opened ${esc(H.the)}">Sent to ${esc(H.name)} · ${esc(fmtDay(x.slsa))}</span>`:""};
+const hoBtn=(u,lab)=>hoUrl(u)?`<a class="btn btn-y" href="${esc(hoUrl(u))}" target="_blank" rel="noopener" data-handoff="1">${esc(lab)} ↗</a>`:`<span class="muted">The link to ${esc((hoOf(u)||{}).the||"")} isn't set yet. Ask your trainer.</span>`;
+/* What is still open in STAR LMS when the pop-up shows. */
+function hoLeft(u){if(aoP(u))return [];
+  const its=lmsItems("onb",u).filter(i=>!isDone(u,i)&&i.rule!=="optional").map(i=>i.title),tk=TASKS.filter(t=>!taskSub(u,t.id)).map(t=>"Onboarding task: "+t.title);
+  const k=typeof chkSum==="function"?chkSum(u):null;
+  return its.concat(tk).concat(k&&!k.complete?[`New Hire Checklist (${k.done} of ${k.req} done)`]:[]).concat(myCourses(u).includes("psr")&&!psrDone(u)?["Presale Readiness"]:[])}
+/* Shown once, over the Home page, until the teacher presses one of the two buttons. */
+function hoModal(u){const H=hoOf(u),left=hoLeft(u);
+  return `<div class="homodal" role="dialog" aria-modal="true" aria-labelledby="hotitle"><section class="card stack hobox">
+  <div class="eyebrow">${esc(H.after)}</div>
+  <h1 id="hotitle">Well done, ${esc(UBY[u].name.split(" ")[0])}! Your next step is ${esc(H.the)}</h1>
+  <p style="margin:0">As a <b>${esc(H.role)}</b>, you continue your training in <b>${esc(H.the)}</b>. Press the button to open it in a new tab.</p>
+  <div class="row" style="gap:10px">${hoBtn(u,"Go to "+H.name)}<button class="btn btn-n" data-act="slsalater">Back to STAR LMS</button></div>
+  ${left.length?`<div class="note"><b>Still to finish in STAR LMS</b><ul style="margin:6px 0 0 18px">${left.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`:""}
+  <p class="muted" style="margin:0;font-size:13px">The link stays on your STAR LMS Home page.</p></section></div>`}
+const hoShow=u=>UI.lsec!=="profile"&&!UI.slsaLater&&!UI.open&&hoDue(u)&&!UBY[u].slsaSeen&&!UBY[u].slsa;
+const hoCard=u=>{const H=hoOf(u);return H&&hoDue(u)?`<section class="card row hocard" style="gap:12px"><div style="flex:1;min-width:220px"><div class="eyebrow">Your next step</div><b>Continue in ${esc(H.the)}</b><div class="muted" style="font-size:13px">For ${esc(H.role)}s, ${esc(H.when)}.</div></div>${hoBtn(u,"Continue in "+H.name)}</section>`:""};
+function hoMark(what){const u=UI.uid;srvDo("slsa",{what},r=>{UBY[u].slsa=r.slsa||UBY[u].slsa;UBY[u].slsaSeen=r.slsaSeen||UBY[u].slsaSeen||Date.now();render()},()=>{})}
+document.addEventListener("click",e=>{const a=e.target.closest("a[data-handoff]");if(!a||UI.role!=="teacher")return;UI.slsaLater=true;if(!UBY[UI.uid].slsa)hoMark("open");else render()});
+/* end of AppHandoff */
