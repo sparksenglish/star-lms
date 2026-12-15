@@ -228,11 +228,12 @@ function mgBuilder(){
     ${tn("details","Details and rules","info")}
     ${I.type==="module"?`<div class="mgth">Slides <span class="muted num">${S.length}</span></div>${S.map(s=>{const wn=warnOf(s);return `<div class="wcdi" data-drag="slides">${wcGrip("slide "+s.no)}`+tn("slide:"+s.id,`<span class="num muted">${s.no}</span> ${esc(s.title||s.heading||"Slide "+s.no)}`,s.video?"play":s.imgId?"img":"page",(s.isNew?`<i class="mgchip" style="flex:none">New</i>`:"")+(wn?`<i class="mgwarn" title="${wn}">${ic("warn",14)}</i>`:""))+"</div>"}).join("")}
       <button class="btn btn-g mgadd" data-act="mgslideadd" data-v="">${ic("plus",16)} Add slide</button>
+      ${tn("deck","From Google Slides","refresh")}
       <div class="mgth">Knowledge</div>${tn("checks","Practice checks","q",`<span class="muted num sp">${checks.length}</span>`)}`:""}
     ${/test|check/.test(I.type)?`<div class="mgth">Knowledge</div>${tn("quiz","Questions","q",`<span class="muted num sp">${w.quiz.qs.length}</span>`)}`:""}
     ${I.type==="reflection"?tn("refl","Questions","q"):""}${I.type==="task"?tn("task","Instructions","task"):""}</nav>`;
   const more=`<details class="mgmore"><summary class="btn btn-g" aria-label="More actions">${ic("dots",18)}</summary><div class="mgmenu">
-    ${I.type==="module"&&I.deck?`<button data-act="mgdeck">Update slide images from Google Slides</button><button data-act="mgsearchone" data-v="${esc(id)}">Update search words from the deck</button>`:""}
+    ${I.type==="module"?`<button data-act="mgnode" data-v="deck">Build or update from Google Slides</button>`:""}${I.type==="module"&&I.deck?`<button data-act="mgsearchone" data-v="${esc(id)}">Update search words from the deck</button>`:""}
     ${I.type==="module"?`<button data-act="mgaudio" data-v="${aOff?"on":"off"}">${aOff?"Turn audio on (play recordings)":"Turn audio off (reading only)"}</button>`:""}
     ${I.draft?`<button class="t-bad" data-act="mgsure" data-v="deldraft">Delete this draft</button>`:`<button class="t-bad" data-act="mgsure" data-v="unpub">Hide (back to draft)</button>`}</div></details>`;
   const chk=MG.res["check:"+id];
@@ -243,7 +244,7 @@ function mgBuilder(){
     ${UI.mgSure==="deldraft"?`<div class="rv wrong row">Delete the draft ${esc(I.code)} ${esc(I.title)} with its slides? Its audio files stay in Drive. <button class="btn btn-danger" data-act="mgdeldraft">Delete draft</button><button class="link" data-act="mgsureoff">Cancel</button></div>`:""}
     ${chk?`<div class="mgnote">${chk.text?`<pre class="mgpre">${esc(chk.text)}</pre>`:""}${chk.plan?`<button class="btn btn-g" data-act="mgfix" data-v="relink">Link ${chk.plan} slide${chk.plan>1?"s":""} to their audio</button>`:chk.renames?`<button class="btn btn-g" data-act="mgfix" data-v="rename">Rename ${chk.renames} audio file${chk.renames>1?"s":""}</button>`:""}<button class="link" data-act="mgchkclose">Close</button></div>`:""}
     ${MG.res.deck?`<div class="mgnote"><pre class="mgpre">${esc(MG.res.deck)}</pre><button class="link" data-act="mgresclose" data-v="deck">Close</button></div>`:""}`;
-  const panel=node.startsWith("slide:")?mgSlidePanel(I,S.find(s=>"slide:"+s.id===node)||S[0],checks,S):node==="checks"?mgChecksPanel(I,checks,S):node==="quiz"?mgQuizPanel(I):node==="refl"?mgReflPanel(I):node==="task"?mgTaskPanel(I):mgDetailsPanel(I,{rows:[w.row]});
+  const panel=node==="deck"&&I.type==="module"?mgDeckPanel(I):node.startsWith("slide:")?mgSlidePanel(I,S.find(s=>"slide:"+s.id===node)||S[0],checks,S):node==="checks"?mgChecksPanel(I,checks,S):node==="quiz"?mgQuizPanel(I):node==="refl"?mgReflPanel(I):node==="task"?mgTaskPanel(I):mgDetailsPanel(I,{rows:[w.row]});
   return bar+wcRestoreBox(w)+`<div class="mgb${UI.treeHide?" notree":""}">${tree}<div class="mgbp">${panel}</div></div>`+wcBarHtml(w);
 }
 function mgDetailsPanel(I,IT){
@@ -262,8 +263,94 @@ function mgDetailsPanel(I,IT){
     ${I.type==="module"?rf("SlidesURL","Google Slides deck","url","Slide images and search words are taken from this deck.",`placeholder="https://docs.google.com/presentation/..."`):""}</div>`):mgWait();
   return mgHead("Details and rules","Press Save (at the bottom) to keep your changes.")+basics+rulesC;
 }
+/* ---------- From Google Slides (15 Dec 2026): paste a deck link, every deck slide becomes a slide here ----------
+ * edDeckRead reads the deck; edStageDeckImages takes the pictures a few at a time; dkApply puts it all in the module as unsaved changes. */
+const dkBlank=(w,s)=>!s.imgId&&!s.video&&!s.audioId&&!String(s.narr||"").trim()&&!String(s.heading||"").trim()&&!String(s.bullets||"").trim()&&!(s.links||[]).length&&!w.checks.some(q=>q._sid===s.id);
+function dkPlan(w,D){
+  const all=D.read.slides,pages=all.filter(p=>!p.skip),alive=new Set(pages.map(p=>p.id)),byNo={},pg={};all.forEach(p=>{byNo[p.no]=p.id;pg[p.id]=p});
+  const build=w.slides.every(s=>dkBlank(w,s)),anyTied=w.slides.some(s=>s.deck&&s.deck!=="none");
+  /* the deck slide an app slide shows: its DeckSlideID; in modules from before DeckSlideID, the number in its picture's name (else its own number) */
+  const tie=s=>s.deck==="none"||s.video?"":s.deck?s.deck:(!anyTied&&s.imgId?(byNo[s.imgNo||s.no]||""):"");
+  const lead=[],groups={},order=[],seen=new Set();let cur=null;
+  if(!build)w.slides.forEach(s=>{let t=tie(s);if(t&&seen.has(t))t="";if(t){seen.add(t);cur=groups[t]={s,f:[]};order.push(t)}else(cur?cur.f:lead).push(s)});
+  /* slides not from the deck (text, video, uploaded pictures) stay after the deck slide they followed */
+  const removed=[];let prev=null;
+  order.forEach(t=>{const g=groups[t];if(alive.has(t)){prev=g;return}removed.push(g.s);(prev?prev.f:lead).push(...g.f);g.f=[];delete groups[t]});
+  const out=lead.map(s=>({s}));
+  pages.forEach(p=>{const g=groups[p.id];if(g)out.push({s:g.s,t:p.id},...g.f.map(s=>({s})));else out.push({p})});
+  const keep=new Set(out.filter(e=>e.s).map(e=>e.s.id)),moveTo={};
+  removed.forEach(s=>{const i=w.slides.indexOf(s);let to=null;for(let k=i-1;k>=0&&!to;k--)if(keep.has(w.slides[k].id))to=w.slides[k].id;for(let k=i+1;k<w.slides.length&&!to;k++)if(keep.has(w.slides[k].id))to=w.slides[k].id;moveTo[s.id]=to});
+  const kept=order.filter(t=>groups[t]),now=pages.map(p=>p.id).filter(id=>groups[id]);let moved=0;kept.forEach((t,i)=>{if(now[i]!==t)moved++});
+  let fill=0,repl=0;out.forEach(e=>{const p=e.p||pg[e.t];if(!p||!p.notes)return;if(e.p||!String(e.s.narr||"").trim())fill++;else if(D.replace&&String(e.s.narr).trim()!==p.notes.trim())repl++});
+  const pics=pages.map(p=>{const g=groups[p.id];return {id:p.id,no:p.no,same:g&&g.s.imgId?g.s.imgId:""}});
+  return {build,out,pg,news:out.filter(e=>e.p).map(e=>e.p),removed,moved,plain:out.filter(e=>e.s&&!e.t).length,fill,repl,pics,moveTo,
+    chk:removed.reduce((n,s)=>n+w.checks.filter(q=>q._sid===s.id).length,0),aud:removed.filter(s=>s.audioId).length,
+    hidden:all.length-pages.length,notes:pages.filter(p=>p.notes).length,pages:pages.length,blank:build?w.slides.length:0}}
+function dkApply(w,D,P,got){
+  const links=p=>p.links.map(x=>({label:x.label,u:x.u}));
+  const pic=(s,g)=>{if(g&&g.fid&&!s.video){s._img={fid:g.fid,file:g.file,deck:g.id};s.imgId=g.fid;s.img=true;delete s._deck}};
+  const words=(s,p)=>{const t=String(p.text||"").slice(0,20000);if((t?wcHash(t):"")!==String(s.words||""))s._text=t};
+  const slides=P.out.map(e=>{
+    if(e.p){const p=e.p,s={id:"new-"+(++w.k),isNew:true,no:0,title:p.title||"Slide "+p.no,narr:p.notes||"",kicker:"",heading:"",bullets:"",footer:"",lay:{},links:links(p),img:false,imgId:"",audio:false,audioId:"",video:"",sec:20,amode:"",deck:p.id,words:""};
+      if(p.links.length)s._areas=p.links;pic(s,got[p.id]);if(!s.imgId)s.heading=s.title;words(s,p);return s}
+    const s=e.s;if(!e.t)return s;
+    const p=P.pg[e.t];pic(s,got[e.t]);
+    if(!s._img&&s.deck!==p.id&&s.imgId)s._deck=p.id;
+    s.deck=p.id;
+    if(p.notes&&(!String(s.narr||"").trim()||D.replace))s.narr=p.notes;
+    if((!String(s.title||"").trim()||s.title==="New slide")&&p.title)s.title=p.title;
+    if(!(s.links||[]).length&&p.links.length){s.links=links(p);s._areas=p.links}
+    words(s,p);return s});
+  w.checks.forEach(q=>{if(q._sid in P.moveTo)q._sid=P.moveTo[q._sid]||slides[0].id});
+  w.slides=slides;
+  if(String(w.row.SlidesURL||"")!==D.link)w.row.SlidesURL=D.link;
+  wcRenum(w)}
+async function dkGo(){
+  const w=WC[UI.mod],D=UI.dk;if(!w||!D||!D.read||D.busy)return;
+  const P=dkPlan(w,D);if(!P.pages){D.err="Every slide in this deck is hidden (skipped). Show at least one in Google Slides.";render();return}
+  D.busy="pics";D.err="";D.stop=false;D.prog={n:0,of:P.pics.length};render();
+  const got={};let from=0;
+  try{while(from!=null&&!D.stop){
+      const r=await mgCall({do:"ed",fn:"edStageDeckImages",args:[{item:w.id,deck:D.link,pages:P.pics,from}]},{quiet:true});
+      (r.done||[]).forEach(x=>{got[x.id]=x;if(x.fid){w.staged.push(x.fid);if(x.b64)MEDIA.url["drv:"+x.fid]=wcB64Url(x.b64,"image/jpeg");delete x.b64}});
+      from=r.next==null?null:+r.next;D.prog.n=Object.keys(got).length;wcStore(w);if(UI.mod===w.id&&UI.mnode==="deck")render()}}
+  catch(e){D.busy=false;D.err=((e&&e.message)||"The pictures couldn't be taken.")+" Nothing in the module was changed.";render();return}
+  D.busy=false;
+  if(D.stop){D.err="Stopped. Nothing in the module was changed.";render();return}
+  dkApply(w,D,P,got);
+  const ch=P.news.length+P.removed.length+P.moved+P.fill+P.repl;
+  D.done=P.build?`${P.news.length} slide${P.news.length>1?"s":""} made from the deck.`:ch||Object.values(got).some(x=>x.fid)?"The module now follows the deck.":"The module already matched the deck: nothing to change.";
+  D.read=null;toast(wcN(w)?"Done. Check the slides, then press Save.":"Nothing to change.");wcEdit(w,{draw:true})}
+function mgDeckPanel(I){
+  const w=WC[I.id];if(!UI.dk||UI.dk.item!==I.id)UI.dk={item:I.id,link:String(w.row.SlidesURL||""),replace:false};
+  const D=UI.dk,P=D.read&&!D.busy?dkPlan(w,D):null,busy=!!D.busy;
+  const L=(a,f,max=8)=>`<ul class="dkl">${a.slice(0,max).map(x=>`<li>${f(x)}</li>`).join("")}${a.length>max?`<li class="muted">and ${a.length-max} more</li>`:""}</ul>`;
+  const name=s=>`Slide ${s.no}${s.title?` “${esc(String(s.title).slice(0,60))}”`:""}`;
+  const dname=p=>`Deck slide ${p.no}${p.title?` “${esc(p.title.slice(0,60))}”`:""}`;
+  const form=mgCard("Your deck","Paste the link of the Google Slides deck. STAR LMS must be able to open it (share it with the L&D account).",`
+    <div class="row" style="gap:8px;align-items:flex-end"><label class="mglab" style="flex:1;min-width:240px">Google Slides link<input class="inp" id="dk-link" data-mgc="dklink" type="url" placeholder="https://docs.google.com/presentation/d/..." value="${esc(D.link||"")}" ${busy?"disabled":""}></label>
+      <button class="btn btn-g" data-act="dkcheck" ${busy?"disabled":""}>${ic("search",16)} Check the deck</button></div>
+    <label class="opt" style="padding:8px 10px;margin-top:8px"><input type="checkbox" id="dk-rep" data-mgc="dkrep" ${D.replace?"checked":""} ${busy?"disabled":""}><span>Replace the narration with the speaker notes <small class="muted">(when not ticked, the notes only fill slides that have no narration yet)</small></span></label>`);
+  let body="";
+  if(D.busy==="read")body=mgCard("","",`<p class="row" style="gap:8px"><span class="mgspin" aria-hidden="true"></span>Reading the deck…</p>`);
+  else if(D.busy==="pics"){const pc=D.prog.of?Math.round(D.prog.n/D.prog.of*100):0;
+    body=mgCard("","",`<p class="row" style="gap:8px" role="status" aria-live="polite"><span class="mgspin" aria-hidden="true"></span>Taking the pictures: <b>${D.prog.n} of ${D.prog.of}</b> slides</p><div class="dkbar"><i style="width:${pc}%"></i></div><p class="muted">About 2 seconds a slide. Keep this page open.</p>${D.stop?`<p class="muted">Stopping…</p>`:`<button class="btn btn-g" data-act="dkstop">Stop</button>`}`)}
+  else if(P){
+    const head=`<p><b>${esc(D.read.name||"Deck")}</b> · ${P.pages} slide${P.pages>1?"s":""}${P.hidden?` (${P.hidden} hidden in the deck ${P.hidden>1?"are":"is"} left out)`:""} · ${P.notes} with speaker notes</p>`;
+    const lines=P.build?`<p>${P.blank?"This module has only an empty slide, so it is replaced: ":""}<b>${P.news.length} new slide${P.news.length>1?"s":""}</b>, one for each deck slide, with the picture, the title, the speaker notes as narration, the links and the search words.</p>`
+      :`${P.news.length?`<p><b>${P.news.length} new slide${P.news.length>1?"s":""}</b> from the deck</p>${L(P.news,dname)}`:""}
+       ${P.removed.length?`<p><b>${P.removed.length} slide${P.removed.length>1?"s are":" is"} removed</b> (no longer in the deck)</p>${L(P.removed,name)}${P.aud?`<p class="muted">Their recordings stay in Drive, renamed “Removed - …”.</p>`:""}${P.chk?`<p class="muted">${P.chk} practice check${P.chk>1?"s":""} on ${P.removed.length>1?"them move":"it moves"} to the slide before.</p>`:""}`:""}
+       ${P.moved?`<p><b>${P.moved} slide${P.moved>1?"s":""} moved</b> to follow the deck's order. Recordings and practice checks move with their slide.</p>`:""}
+       ${P.plain?`<p class="muted">${P.plain} slide${P.plain>1?"s":""} not from the deck (text, video or uploaded pictures) ${P.plain>1?"stay":"stays"} where ${P.plain>1?"they are":"it is"}.</p>`:""}
+       <p>Every picture is taken again from the deck; pictures that didn't change stay as they are.</p>`;
+    const narr=P.fill||P.repl?`<p>Narration: ${P.fill?`${P.fill} slide${P.fill>1?"s":""} without narration get${P.fill>1?"":"s"} the speaker notes`:""}${P.fill&&P.repl?"; ":""}${P.repl?`${P.repl} narration${P.repl>1?"s are":" is"} replaced by the notes`:""}.</p>`:"";
+    body=mgCard(P.build?"Ready to build":"What changes","",head+lines+narr+`<div class="row" style="gap:8px;margin-top:8px"><button class="btn btn-y" data-act="dkgo">${P.build?`Build ${P.news.length} slide${P.news.length>1?"s":""}`:"Update from the deck"}</button><button class="link" data-act="dkclear">Cancel</button></div>
+      <p class="muted" style="margin-top:8px">Nothing changes for teachers yet: the slides are added here as unsaved changes. Check them, then press Save${I.draft?" (and Publish when it's ready)":""}.</p>`)}
+  return mgHead("From Google Slides","Each deck slide becomes a slide here: picture, title, speaker notes as narration, links and search words.")+form+
+    (D.err?`<div class="rv wrong" role="alert">${ic("warn",15)} ${esc(D.err)}</div>`:"")+
+    (D.done&&!P&&!busy?`<div class="mgnote" role="status"><span>${ic("check",15)} ${esc(D.done)} ${wcN(w)?"Check the slides in the list, then press <b>Save</b> at the bottom.":""}</span></div>`:"")+body}
 function mgSlidePanel(I,s,checks,SL){
-  if(!s)return mgHead("Slides","")+`<div class="mgempty">No slides yet. <button class="link" data-act="mgslideadd" data-v="">Add the first slide</button></div>`;
+  if(!s)return mgHead("Slides","")+`<div class="mgempty">No slides yet. <button class="link" data-act="mgslideadd" data-v="">Add the first slide</button> or <button class="link" data-act="mgnode" data-v="deck">make them from Google Slides</button></div>`;
   const L=WC[I.id].slides, i=L.indexOf(s), nq=WC[I.id].checks.filter(q=>q._sid===s.id).length, vid=s.video, text=!s.imgId&&!vid, lay=s.lay||{};
   const prev=vid?`<video class="mgslideimg" id="mgvprev" src="${VURL(vid)}" controls preload="metadata" playsinline style="background:#000;width:100%"></video>`:s.imgId?`<img class="mgslideimg" ${mimg("drv:"+s.imgId)} alt="Slide ${s.no}">`:`<div class="mgslidetxt">${s.kicker?`<small>${esc(s.kicker)}</small>`:""}<b>${esc(s.heading||"Heading")}</b><ul>${String(s.bullets||"").split("\n").filter(Boolean).slice(0,6).map(b=>`<li>${esc(b)}</li>`).join("")}</ul></div>`;
   const ta=(k,label,v,rows,help="")=>`<label class="mglab">${label}<textarea class="inp" id="ms-${k}" data-mgc="slide" rows="${rows}">${esc(v||"")}</textarea>${help?`<small class="muted">${help}</small>`:""}</label>`;
@@ -518,6 +605,7 @@ function mgPreviewOpen(id,back){const it=BY[id];if(!it){toast("This item isn't i
 
 /* ---------- changes (fields save when you leave them) ---------- */
 const MGC={
+  dklink:el=>{if(UI.dk)UI.dk.link=el.value}, dkrep:el=>{if(UI.dk){UI.dk.replace=el.checked;render()}},
   tshell:el=>ACT.ttab({v:el.value}),
   sx:el=>ACT.mgsx({v:el.value}), ck:el=>ACT.mgck({v:el.value}),
   prog:el=>{UI.cprog=el.value;UI.mrow=null;UI.mpage=null;UI.mpitem=null;UI.newMod=null;render()},
@@ -660,7 +748,7 @@ function wcBatch(w){
       if(!p||layCh||WC_TXT.some(k=>String(s[k]||"")!==String(p[k]||""))){o.t={};WC_TXT.forEach(k=>{o.t[k]=String(s[k]||"")});if(layCh&&!s.imgId&&!s.video)o.t.lay=lay}
       if(p?wcLinks(s.links)!==wcLinks(p.links):(s.links||[]).length)o.links=(s.links||[]).map(x=>({label:x.label,u:x.u}));
       if(String(s.amode||"")!==String(p?p.amode||"":""))o.amode=s.amode||"";
-      if(s._img)o.img=s._img;if(s._aud)o.audio=s._aud;if(s._vid)o.video=s._vid;
+      if(s._img)o.img=s._img;if(s._aud)o.audio=s._aud;if(s._vid)o.video=s._vid;if(s._deck)o.deck=s._deck;if(s._text!==undefined)o.text=s._text;if(o.links&&s._areas)o.areas=s._areas;
       if(p&&Object.keys(o).length>1)sl++;return o});
     const keep=new Set(w.slides.map(s=>s.id)),gone=B.slides.filter(s=>!keep.has(s.id)).length;sl+=gone;
     const kept=w.slides.filter(s=>bs[s.id]).map(s=>s.id).join(),was=B.slides.filter(s=>keep.has(s.id)).map(s=>s.id).join();if(kept!==was)sl++;
@@ -763,4 +851,13 @@ for(const k of ["mgcheck","mgfix","mgdeck","mgpublish","mgunpub"]){const f=ACT[k
 /* typing counts at once (the field's change event still runs when you leave it) */
 document.addEventListener("input",e=>{const el=e.target.closest("[data-mgc]");if(!el||!UI.mod||viewOnly())return;const k=el.dataset.mgc;
   if(!/^(basics|rule|slide|chk|quiz|quizpass|refl|task)$/.test(k)||el.tagName==="SELECT"||el.type==="checkbox"||el.type==="file")return;MGC[k]?.(el,e)});
+Object.assign(ACT,{
+  dkcheck:()=>{const w=WC[UI.mod],D=UI.dk;if(!w||!D||D.busy)return;const link=mgVal("dk-link").trim();D.link=link;D.read=null;D.done="";D.err="";
+    if(!link){D.err="Paste the link of the Google Slides deck first.";render();return}
+    D.busy="read";render();
+    mgCall({do:"ed",fn:"edDeckRead",args:[{deck:link}]},{quiet:true}).then(r=>{D.busy=false;D.read=r;render()},e=>{D.busy=false;D.err=(e&&e.message)||"The deck couldn't be read. Try again.";render()})},
+  dkgo:()=>{dkGo()},
+  dkstop:()=>{if(UI.dk&&UI.dk.busy==="pics"){UI.dk.stop=true;render()}},
+  dkclear:()=>{if(UI.dk){UI.dk.read=null;UI.dk.err="";UI.dk.done=""}render()}
+});
 /* end of AppManage */
