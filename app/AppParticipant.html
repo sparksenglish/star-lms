@@ -56,6 +56,13 @@ const COURSE_INFO={
  onb:{tag:"Everyone \u00b7 Start here",who:"L&D Team",blurb:"Get to know Seven Retail and Sparks English, your teacher persona, conduct and safeguarding, and the Sparks Way of Teaching.",ini:"AO",cls:"cb-onb"},
  psr:{tag:"Presale Teacher",who:"L&D Team",blurb:"Run presale Trial Classes, Parents Academy and the Oral Placement Test, then get cleared in a simulation with your trainer.",ini:"PR",cls:"cb-psr"}};
 if(CPMODE)COURSE_INFO.psr.blurb="Learn presale, observe it live, co-teach and practise at your OJT center, then pass Demo day with the L&D team.";
+/* Any other course in the registry (Manage \u203a Courses): its card text from the Programs row, its colour from Colour (default Sparks green). */
+const WHO_TAG=p=>{const w=String(p.who||"");if(w==="all")return "Everyone";if(w.startsWith("pos:"))return String(p.WhoTakesIt||"").replace(/^positions?\s*:?\s*/i,"").split(/[,;]\s*/).join(" \u00b7 ")||"Selected positions";return w==="hand"?"Added by your trainer":"Selected teachers"};
+(function(){let css="";Object.entries(CREG).forEach(([c,p])=>{if(COURSE_INFO[c])return;
+  const ini=String(p.short||p.Name||c).split(/\s+/).map(w=>w[0]).join("").slice(0,2).toUpperCase(),col=/^#[0-9a-f]{6}$/i.test(p.colour||"")?p.colour:"#2E7D55";
+  COURSE_INFO[c]={tag:WHO_TAG(p)+(p.after?" \u00b7 after "+CSHORT(p.after):""),who:"L&D Team",blurb:String(p.Description||""),ini,cls:"cb-"+c};
+  css+=`.cb-${c}:not(.lhcourse){background:radial-gradient(circle at 92% 18%,rgba(245,197,24,.9) 0 34px,transparent 35px),radial-gradient(circle at 78% 120%,rgba(255,255,255,.10) 0 70px,transparent 71px),linear-gradient(135deg,${col},${col}cc)}.cbanner.cb-${c}{background:radial-gradient(circle at 92% 14%,rgba(245,197,24,.55),transparent 42%),repeating-linear-gradient(90deg,rgba(255,255,255,.10) 0 3px,transparent 3px 8px),${col}}.lhcourse.cb-${c} .lhband{background:${col}}`});
+  if(css){const st=document.createElement("style");st.id="course-colours";st.textContent=css;document.head.appendChild(st)}})();
 function homeView(){
   const u=UI.uid, user=UBY[u];
   const card=c=>{const I=COURSE_INFO[c], ci=lmsItems(c,u), d=ci.filter(i=>isDone(u,i)).length, pct=coursePct(u,c), lock=!cOpen(u,c), n=nextItem(u,c);

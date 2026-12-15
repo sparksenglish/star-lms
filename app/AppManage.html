@@ -8,11 +8,11 @@
    (the server answers at once and writes to the Sheet in the background); work done by
    Apps Script (slides, images, audio, publishing) shows "Saving..." until it is done. Every change is in the AuditLog. */
 const MG={saving:0,saved:0,err:"",settings:null,health:null,setup:null,logs:{},logKind:"error",logQ:"",mods:null,courses:null,slides:{},info:{},rows:{},pages:null,dirty:false,busy:{},res:{}};
-const MG_P={onb:"ONB",psr:"PSR"}, MG_C={ONB:"onb",PSR:"psr"};
+const MG_P=Object.fromEntries(Object.entries(PMAP).map(([id,c])=>[c,id])), MG_C=PMAP;   /* every course in the registry (AppCore CREG) */
 const MG_TYPE={module:"Module",pre_test:"Pre-test",post_test:"Post-test",check:"Check",task:"Task",reflection:"Reflection"};
 const isMaster=()=>{const m=meT();return !!(m&&m.master)};
 /* a small set of line icons (24px grid, stroke) */
-const MG_IC={home:"M4 11l8-7 8 7v9h-5v-6H9v6H4z",user:"M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20c1.5-3.5 4.5-5 8-5s6.5 1.5 8 5",people:"M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c1-3 3.5-4.5 6.5-4.5s5.5 1.5 6.5 4.5M16 4.3a3.5 3.5 0 0 1 0 6.4M18 15.6c1.7.6 2.9 2 3.5 4.4",
+const MG_IC={grid:"M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",home:"M4 11l8-7 8 7v9h-5v-6H9v6H4z",user:"M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20c1.5-3.5 4.5-5 8-5s6.5 1.5 8 5",people:"M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c1-3 3.5-4.5 6.5-4.5s5.5 1.5 6.5 4.5M16 4.3a3.5 3.5 0 0 1 0 6.4M18 15.6c1.7.6 2.9 2 3.5 4.4",
  sliders:"M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M16 4v4M10 10v4M18 16v4",pulse:"M3 12h4l2.5-6 5 12 2.5-6h4",list:"M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01",
  play:"M7 5l12 7-12 7z",book:"M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5",cal:"M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",task:"M5 4h14v16H5zM9 9l2 2 4-4M9 15h6",
  page:"M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5",box:"M4 7l8-4 8 4v10l-8 4-8-4zM4 7l8 4 8-4M12 11v10",chat:"M4 5h16v11H9l-5 4z",clip:"M8 4h8v3H8zM6 6H5v15h14V6h-1M9 12h6M9 16h4",
@@ -183,9 +183,9 @@ function coursesHub(){
   if(UI.mod)return mgBuilder();
   const c=UI.cprog||"onb", k=UI.ck||"modules";
   const menu=[{html:`<div class="mgcourse"><label class="eyebrow" for="mgprog">Course</label><select class="inp" id="mgprog" data-mgc="prog">${Object.keys(MG_P).filter(x=>COURSE[x]).map(x=>`<option value="${x}" ${x===c?"selected":""}>${esc(COURSE[x])}</option>`).join("")}</select></div>`},
-    {act:"mgck",v:"modules",l:"Modules",ic:"book"},{act:"mgck",v:"sessions",l:"Sessions",ic:"cal"},{act:"mgck",v:"tasks",l:"Onboarding tasks",ic:"task"},{act:"mgck",v:"pages",l:"Course pages",ic:"page"},
+    {act:"mgck",v:"courses",l:"Courses",ic:"grid"},{act:"mgck",v:"modules",l:"Modules",ic:"book"},{act:"mgck",v:"sessions",l:"Sessions",ic:"cal"},{act:"mgck",v:"tasks",l:"Onboarding tasks",ic:"task"},{act:"mgck",v:"pages",l:"Course pages",ic:"page"},
     {act:"mgck",v:"toolkits",l:"Toolkits",ic:"box"},{act:"mgck",v:"disc",l:"Discussions",ic:"chat"},{act:"mgck",v:"chk",l:"New Hire Checklist",ic:"clip"},{act:"mgck",v:"search",l:"Search words",ic:"search"}];
-  const body=k==="sessions"?mgRowsView("Sessions",c):k==="tasks"?mgRowsView("OnboardingTasks",c):k==="chk"?mgRowsView("ChecklistItems",c):k==="pages"?mgPages(c):k==="toolkits"?mgGroup("Toolkits","Toolkit"):k==="disc"?mgGroup("DiscussionContent","ItemID"):k==="search"?mgSearchWords(c):mgModules(c);
+  const body=k==="courses"?mgRowsView("Programs",c):k==="sessions"?mgRowsView("Sessions",c):k==="tasks"?mgRowsView("OnboardingTasks",c):k==="chk"?mgRowsView("ChecklistItems",c):k==="pages"?mgPages(c):k==="toolkits"?mgGroup("Toolkits","Toolkit"):k==="disc"?mgGroup("DiscussionContent","ItemID"):k==="search"?mgSearchWords(c):mgModules(c);
   return sw+mgShell(menu,k,body,{top:`<div class="mgselect"><label class="eyebrow" for="mgprog2">Course</label><select class="inp" id="mgprog2" data-mgc="prog">${Object.keys(MG_P).filter(x=>COURSE[x]).map(x=>`<option value="${x}" ${x===c?"selected":""}>${esc(COURSE[x])}</option>`).join("")}</select></div><div class="mgselect"><label class="eyebrow" for="mgck">Section</label><select class="inp" id="mgck" data-mgc="ck">${menu.filter(m=>m.v).map(m=>`<option value="${m.v}" ${m.v===k?"selected":""}>${esc(m.l)}</option>`).join("")}</select></div>`});
 }
 /* ---------- Modules list ---------- */
@@ -319,6 +319,11 @@ function mgTaskPanel(I){return mgHead("Task instructions","Press Save (at the bo
 
 /* ---------- Sessions, onboarding tasks, checklist items: one row at a time ---------- */
 const MG_ROWS={
+  Programs:{title:"Courses",all:1,noNum:1,noDel:1,of:()=>true,sort:"Order",label:r=>r.Name,newId:()=>"",
+    sub:"A new course works like Academic Onboarding (modules, quizzes, tasks, reflections, progress, trainer pages, reports). Add it here, then its Sessions, then its Modules. Reload STAR LMS to see a change.",
+    col:["Status",r=>{const v=String(r.Status||"").trim(),id=String(r.ProgramID||"").trim().toUpperCase();return /archiv|retire/i.test(v)||id==="STM"?"Archived":/trainer|test|preview/i.test(v)?"Trainers only":"Active"}],   /* STM: retired 14 Dec 2026 */
+    help:"<b>Who takes it</b>: Everyone \u00b7 Positions: Senior Teacher, Teacher Leader \u00b7 Column: (a Users column set to Yes) \u00b7 Added by a trainer (tick it in the teacher\u2019s Edit details). <b>Opens after</b>: another course\u2019s code (e.g. ONB), or empty to open on the batch Monday. <b>Trainers only</b>: trainers and SE-TEST accounts see it, to try it first. <b>Archived</b>: hidden everywhere, records kept.",
+    fields:[["Name","Name"],["ShortName","Short name"],["Status","Status","select",["Active","Trainers only","Archived"]],["WhoTakesIt","Who takes it"],["OpensAfter","Opens after (course code)"],["Order","Order","number"],["Colour","Colour (e.g. #2E7D55)"],["CodePrefix","Item code prefix"],["Description","Description (course card)","area"]]},
   Sessions:{title:"Sessions",sub:"The parts of the course, in order. A session's modules are added in Modules.",of:(r,P)=>r.ProgramID===P,sort:"Order",label:r=>r.Title,
     fields:[["Title","Title"],["Order","Order","number"],["DurationMin","Minutes","number"],["Goal","Goal","area"],["Steps","Steps (one per line)","area"],["Reflection","Reflection","text"],["ReflectFrom","Reflection counts from","text"]],newId:P=>P+"-S",fixed:{ProgramID:1}},
   OnboardingTasks:{title:"Onboarding tasks",sub:"Tasks participants submit as a link, shown after a module.",of:(r,P)=>r.ProgramID===P,sort:"No",label:r=>r.Title,
@@ -333,12 +338,13 @@ function mgRowsView(tab,c){
   const idc=R.head[0], L=R.rows.filter(r=>T.of(r,P)).sort((a,b)=>(+a[T.sort]||0)-(+b[T.sort]||0)), open=UI.mrow;
   const has=k=>R.head.includes(k);
   const form=r=>{const isNew=!r;r=r||{};return `<div class="mgdrawer stack"><div class="row"><h3>${isNew?"New":esc(T.label(r)||r[idc])}</h3><span class="num muted">${esc(r[idc]||"")}</span><button class="link sp" data-act="mgrowclose">Close</button></div>
-    ${isNew?`<label class="mglab">ID (${esc(idc)})<input class="inp" id="mrow-id" value="${esc(T.newId(P)+(L.length+1))}"></label>`:""}
-    <div class="fgrid">${T.fields.filter(([k])=>has(k)&&T.fields.find(f=>f[0]===k)[2]!=="area").map(([k,l,t])=>`<label>${esc(l)}<input class="inp" data-mgc="${isNew?"":"row"}" data-k="${k}" data-tab="${tab}" data-id="${esc(r[idc]||"")}" type="${t==="number"?"number":t==="url"?"url":"text"}" value="${esc(r[k]??"")}"></label>`).join("")}</div>
+    ${isNew?`<label class="mglab">${tab==="Programs"?"Course code (2\u201310 capital letters or numbers, e.g. TLM)":"ID ("+esc(idc)+")"}<input class="inp" id="mrow-id" value="${esc(T.newId(P)+(T.noNum?"":L.length+1))}"></label>`:""}
+    ${T.help?`<p class="muted" style="margin:0;font-size:13px">${T.help}</p>`:""}
+    <div class="fgrid">${T.fields.filter(([k])=>has(k)&&T.fields.find(f=>f[0]===k)[2]!=="area").map(([k,l,t,opts])=>t==="select"?`<label>${esc(l)}<select class="inp" data-mgc="${isNew?"":"row"}" data-k="${k}" data-tab="${tab}" data-id="${esc(r[idc]||"")}">${(String(r[k]??"")&&!opts.includes(String(r[k]))?[String(r[k])]:[]).concat(opts).map(o=>`<option ${String(r[k]??"")===o||(!r[k]&&o===opts[0])?"selected":""}>${esc(o)}</option>`).join("")}</select></label>`:`<label>${esc(l)}<input class="inp" data-mgc="${isNew?"":"row"}" data-k="${k}" data-tab="${tab}" data-id="${esc(r[idc]||"")}" type="${t==="number"?"number":t==="url"?"url":"text"}" value="${esc(r[k]??"")}"></label>`).join("")}</div>
     ${T.fields.filter(([k,,t])=>has(k)&&t==="area").map(([k,l])=>`<label class="mglab">${esc(l)}<textarea class="inp" rows="3" ${k==="Links"?"data-links=\"1\" ":""}data-mgc="${isNew?"":"row"}" data-k="${k}" data-tab="${tab}" data-id="${esc(r[idc]||"")}">${esc(r[k]??"")}</textarea></label>`).join("")}
-    ${isNew?`<div class="row"><button class="btn btn-y" data-act="mgrowadd" data-v="${tab}">Add</button><button class="link" data-act="mgrowclose">Cancel</button></div>`:`<div class="row">${mgConfirm("row:"+r[idc],"Delete","mgrowdel",`data-v="${esc(r[idc])}" data-tab="${tab}"`,"link")}</div>`}</div>`};
-  const rows=L.map(r=>`<tr class="click" data-act="mgrowopen" data-v="${esc(r[idc])}" tabindex="0" aria-current="${open===String(r[idc])}"><td class="num" style="padding-left:16px">${esc(r[idc])}</td><td><b class="mgt">${esc(T.label(r)||"")}</b></td><td class="muted num">${esc(r[T.sort]??"")}</td></tr>`).join("");
-  return mgHead(T.title,T.sub,`<button class="btn btn-y" data-act="mgrowopen" data-v="__new">${ic("plus",16)} New</button>`)+`<div class="mgsplit${open?" open":""}">`+mgCard("","",L.length?`<div class="tbl"><table class="mgtable"><thead><tr><th style="padding-left:16px">ID</th><th>${tab==="ChecklistItems"?"Task":"Title"}</th><th>${esc(T.sort)}</th></tr></thead><tbody>${rows}</tbody></table></div>`:`<div class="mgempty">Nothing here yet.</div>`)+
+    ${isNew?`<div class="row"><button class="btn btn-y" data-act="mgrowadd" data-v="${tab}">Add</button><button class="link" data-act="mgrowclose">Cancel</button></div>`:T.noDel?"":`<div class="row">${mgConfirm("row:"+r[idc],"Delete","mgrowdel",`data-v="${esc(r[idc])}" data-tab="${tab}"`,"link")}</div>`}</div>`};
+  const rows=L.map(r=>`<tr class="click" data-act="mgrowopen" data-v="${esc(r[idc])}" tabindex="0" aria-current="${open===String(r[idc])}"><td class="num" style="padding-left:16px">${esc(r[idc])}</td><td><b class="mgt">${esc(T.label(r)||"")}</b></td><td class="muted num">${esc(T.col?T.col[1](r):r[T.sort]??"")}</td></tr>`).join("");
+  return mgHead(T.title,T.sub,`<button class="btn btn-y" data-act="mgrowopen" data-v="__new">${ic("plus",16)} New</button>`)+`<div class="mgsplit${open?" open":""}">`+mgCard("","",L.length?`<div class="tbl"><table class="mgtable"><thead><tr><th style="padding-left:16px">ID</th><th>${tab==="ChecklistItems"?"Task":"Title"}</th><th>${esc(T.col?T.col[0]:T.sort)}</th></tr></thead><tbody>${rows}</tbody></table></div>`:`<div class="mgempty">Nothing here yet.</div>`)+
     (open?form(open==="__new"?null:L.find(r=>String(r[idc])===open)):"")+`</div>`;
 }
 /* ---------- Toolkits and discussions: a whole group of rows saved together ---------- */
@@ -479,7 +485,7 @@ Object.assign(ACT,{
   mgrowopen:d=>{UI.mrow=d.v;UI.mgSure=null;render()}, mgrowclose:()=>{UI.mrow=null;render()},
   mgrowadd:d=>{const tab=d.v,set={},P=MG_P[UI.cprog||"onb"];document.querySelectorAll(".mgdrawer [data-k]").forEach(el=>{if(el.value!=="")set[el.dataset.k]=el.type==="number"?+el.value:el.value});
     set[MG.rows[tab].head[0]]=mgVal("mrow-id").trim();if(MG_ROWS[tab].fixed&&MG_ROWS[tab].fixed.ProgramID)set.ProgramID=P;
-    mgDo({do:"rowSave",tab,create:true,set},r=>{delete MG.rows[tab];UI.mrow=r.id;MG.dirty=true;toast("Added.")})},
+    mgDo({do:"rowSave",tab,create:true,set},r=>{delete MG.rows[tab];UI.mrow=r.id;MG.dirty=true;toast(tab==="Programs"?"Course added. Reload STAR LMS, then add its sessions and modules.":"Added.")})},
   mgrowdel:d=>{UI.mgSure=null;mgDo({do:"rowDelete",tab:d.tab,id:d.v},()=>{delete MG.rows[d.tab];UI.mrow=null;MG.dirty=true;toast("Deleted.")})},
   /* groups */
   mggroup:d=>{const tab=UI.ck==="toolkits"?"Toolkits":"DiscussionContent",col=tab==="Toolkits"?"Toolkit":"ItemID",R=MG.rows[tab];UI.mgroup={tab,col,key:d.v,rows:R.rows.filter(r=>String(r[col])===d.v).map(r=>({...r})),dirty:false};render()},

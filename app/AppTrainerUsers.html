@@ -35,19 +35,19 @@ function reviewView(me,mine,c){
     <div class="filters" role="tablist">${[["todo","To review"],["rev","Revision requested"],["ok","Approved"]].map(([k,l])=>`<button aria-pressed="${f===k}" data-act="rvf" data-v="${k}">${l}<span>${n(k)}</span></button>`).join("")}</div>
     ${rows.length?rows.map(row).join(""):`<p class="muted" style="margin:0">${f==="todo"?"Nothing waiting. New submissions appear here.":"None yet."}</p>`}</section>`;
 }
-function mergeUser(x){x.batch=batchStart(x.enroll||Date.now());x.prevEmails=x.prevEmails||[];const o=UBY[x.id];if(o){Object.assign(o,x);return o}
+function mergeUser(x){x.batch=batchStart(x.enroll||Date.now());x.prevEmails=x.prevEmails||[];const o=UBY[x.id];if(o){if(!("more" in x))delete o.more;Object.assign(o,x);return o}   /* "more" is sent only when there is one */
   USERS.push(x);UBY[x.id]=x;for(const k of ["progress","attempts","trainer","absent","joined","tasks","reflections"])(DB[k]??={})[x.id]??={};
   (DB.questions??={})[x.id]??=[];(DB.sim??={})[x.id]??=[];(DB.log??={})[x.id]??=[];return x}
 function mergeTrainer(t){const o=TRAINERS.find(x=>x.id===t.id);if(o){Object.assign(o,t);return o}TRAINERS.push(t);return t}
 function syncCard(){const r=UI.syncRes,L=(a,f)=>a.length?`<ul class="synclist">${a.slice(0,40).map(f).join("")}${a.length>40?`<li class="muted">and ${a.length-40} more</li>`:""}</ul>`:"";
   return `<section class="card stack" id="synccard"><div class="row"><h2>Synced from the tracker</h2><span class="muted num" style="font-size:12.5px">${esc(fmt(r.at))}</span><button class="link sp" data-act="syncclose">Close</button></div>
-   <div class="kpis"><div class="kpi"><span class="eyebrow">Added</span><b class="num">${r.added.length}</b></div><div class="kpi"><span class="eyebrow">Updated</span><b class="num">${r.updated.length}</b></div><div class="kpi"><span class="eyebrow">No change</span><b class="num">${r.unchanged}</b></div><div class="kpi"><span class="eyebrow">Skipped</span><b class="num">${r.skipped.length}</b></div></div>${r.removed?`<p class="muted" style="margin:0;font-size:13px">${r.removed} ${r.removed>1?"people were":"person was"} deleted in the app earlier and not added back (see the RemovedUsers tab).</p>`:""}
+   <div class="kpis"><div class="kpi"><span class="eyebrow">Added</span><b class="num">${r.added.length}</b></div><div class="kpi"><span class="eyebrow">Already in STAR</span><b class="num">${r.unchanged+r.updated.length}</b></div><div class="kpi"><span class="eyebrow">Skipped</span><b class="num">${r.skipped.length}</b></div></div>${r.removed?`<p class="muted" style="margin:0;font-size:13px">${r.removed} ${r.removed>1?"people were":"person was"} deleted in the app earlier and not added back (see the RemovedUsers tab).</p>`:""}
    ${r.added.length?`<b style="font-size:14px">Added</b>`+L(r.added,x=>`<li>${esc(x.name)} <span class="muted">\u00b7 row ${x.row}</span></li>`):""}
-   ${r.updated.length?`<b style="font-size:14px">Updated</b>`+L(r.updated,x=>`<li>${esc(x.name)} <span class="muted">\u00b7 ${esc(x.what)}</span></li>`):""}
+   <p class="muted" style="margin:0;font-size:12.5px">The sync only adds new people. For anyone already in STAR LMS, change their details here in the app (Edit details); the tracker never changes them.</p>
    ${r.skipped.length?`<div class="note" style="background:var(--bad-bg);color:var(--bad)"><b>Skipped: fix these in the tracker, then sync again.</b>${L(r.skipped,x=>`<li>Row ${x.row} \u00b7 ${esc(x.name)}: ${esc(x.why)}</li>`)}</div>`:""}
    <p class="muted" style="margin:0;font-size:12.5px">Rows with an Onboarding Date from ${esc(fmtDay(r.from))} are synced. New people are assigned to ${esc(trName(r.trainer||""))||"the default trainer"}; reassign them with Edit details.</p></section>`}
 function trainersPanel(me){
-  const SH={onb:"Onboarding",psr:"Presale"},cb=(id,c,on,dis,extra,sh)=>`<label class="opt tc"><input type="checkbox" ${id?`id="${id}"`:""} ${on?"checked":""} ${dis?"disabled":""} ${extra||""}><span>${sh?SH[c]:COURSE[c]}</span></label>`;
+  const SH=Object.fromEntries(Object.keys(COURSE).map(c=>[c,CSHORT(c)])),cb=(id,c,on,dis,extra,sh)=>`<label class="opt tc"><input type="checkbox" ${id?`id="${id}"`:""} ${on?"checked":""} ${dis?"disabled":""} ${extra||""}><span>${sh?SH[c]:COURSE[c]}</span></label>`;
   const form=!UI.tform?"":`<section class="card stack" id="tform"><div class="row"><h2>Add a trainer</h2><button class="link sp" data-act="tformclose">Close</button></div>
    <p class="muted" style="margin:0">They sign in with this email and ${esc(PWHOW)}, then create their own password.</p>
    <div class="fgrid"><label>Name<input class="inp" id="nt-name" placeholder="Full name" value="${esc(UI.tform.n||"")}" autocomplete="off"></label><label>Email<input class="inp" id="nt-email" type="email" placeholder="name@seven-retail.com" value="${esc(UI.tform.e||"")}" autocomplete="off"></label><label>Role<select class="inp" id="nt-role"><option value="0">Trainer</option><option value="1" ${UI.tform.m===true?"selected":""}>Master trainer</option><option value="2" ${UI.tform.m==="v"?"selected":""}>Viewer (preview only)</option></select></label></div>
@@ -67,7 +67,8 @@ function trainersPanel(me){
 }
 function userForm(me){
   const f=UI.uform, x=f.id?UBY[f.id]:null, pad=n=>String(n).padStart(2,"0"), ymd=t=>{const d=new Date(t);return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())};
-  const d0=f.v||{name:x?.name||"",email:x?.email||"",pos:x?.type||"new",center:x?.center||"",date:x?ymd(x.enroll):ymd(Date.now()),emp:x?.emp||"Full time",presale:x?.presale?"Yes":"No",trainer:x?.trainer||me.id,chk:x?(x.chkOnly?"1":"0"):"1",inv:"1"};
+  const d0=f.v||{name:x?.name||"",email:x?.email||"",pos:x?.type||"new",center:x?.center||"",date:x?ymd(x.enroll):ymd(Date.now()),emp:x?.emp||"Full time",presale:x?.presale?"Yes":"No",trainer:x?.trainer||me.id,chk:x?(x.chkOnly?"1":"0"):"1",inv:"1",more:x?.more||[]};
+  const HAND=Object.keys(CREG).filter(c=>CREG[c].who==="hand");   /* courses "Added by a trainer" (Manage \u203a Courses) */
   const centers=[...new Set(USERS.map(u=>u.center).filter(Boolean))].sort();
   return `<section class="card stack" id="uform"><div class="row"><h2>${x?"Update "+esc(x.name):"Add a user"}</h2><button class="link sp" data-act="uformclose">Close</button></div>
    <p class="muted" style="margin:0">${x?"Changes apply straight away and progress is kept. Changing the join date can move them to another batch.":`Same rules as the batch CSV: the batch comes from the join date, and courses come from Position and Presale Teacher. They sign in with this email and ${esc(PWHOW)}.`}</p>
@@ -82,6 +83,7 @@ function userForm(me){
     <label>Academic Onboarding<select class="inp" id="uf-chk"><option value="0" ${d0.chk!=="1"?"selected":""}>Doing Academic Onboarding</option><option value="1" ${d0.chk==="1"?"selected":""}>Checklist only (not a new hire this batch)</option></select></label>
     ${me.master?`<label>Onboarding trainer<select class="inp" id="uf-trainer">${onbTrainers().map(t=>`<option value="${t.id}" ${t.id===d0.trainer?"selected":""}>${esc(t.name)}</option>`).join("")}</select></label>`:""}
    </div>
+   ${HAND.length?`<fieldset class="stack" style="border:0;padding:0;margin:0;gap:6px"><legend class="eyebrow" style="margin-bottom:4px">Also add to</legend><div class="row" style="gap:14px">${HAND.map(c=>`<label class="opt"><input type="checkbox" class="uf-more" value="${c}" ${(d0.more||[]).includes(c)?"checked":""}> <span>${esc(COURSE[c])}</span></label>`).join("")}</div></fieldset>`:""}
    <p class="muted" style="margin:0;font-size:12.5px"><b style="font-weight:600">Checklist only</b>: for someone who isn't a new hire in this batch (for example a Teaching Assistant who becomes a Teacher). Academic Onboarding counts as passed for them (the modules stay open to look at), but they still get the New Hire Checklist and the center follow-up emails. Their Position must not be Teaching Assistant, and their join date must be on or after the checklist start date. Presale Readiness is not changed.</p>
    ${invBox(f,x,d0)}
    ${x?`<label class="opt" style="padding:8px 10px"><input type="checkbox" id="uf-reset"><span>${DEFAULT_PW?`Reset their password to the default (${DEFAULT_PW})`:"Reset their password (they sign in with an emailed code next time and create a new one)"}</span></label>`:""}

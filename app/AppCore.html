@@ -2,13 +2,18 @@
 
 /* ---------- Course content from the backend Sheet (built by the server from the yellow tabs) ---------- */
 const C0=B.content;
-const PMAP={ONB:"onb",PSR:"psr"};   /* courses the server sends; Senior Teacher Mastery (STM) retired 14 Dec 2026 (Senior Teachers go to ST Hub, AppHandoff) */
+/* The course registry (15 Dec 2026): the server sends one Programs row per course, in order, with its reading of the rules
+   (src/content.js courseRow: key, short, status, who, after, prefix, colour). Archived courses (e.g. STM, retired 14 Dec) are never sent. */
+const CREG=Object.fromEntries((C0.programs||[]).filter(p=>p.ProgramID).map(p=>[p.key||String(p.ProgramID).toLowerCase(),p]));
+const PMAP=Object.fromEntries(Object.entries(CREG).map(([k,p])=>[p.ProgramID,k]));
+if(!PMAP.ONB){PMAP.ONB="onb";CREG.onb={ProgramID:"ONB",key:"onb",Name:"Academic Onboarding",short:"Onboarding",who:"all",after:"",status:"active"}}
 const sp=(s,re)=>String(s==null?"":s).split(re||/\n/).map(x=>x.trim()).filter(Boolean);
 const num=(v,d)=>v===undefined||v===""||v===null||isNaN(+v)?d:+v;
 const pj=(s,d)=>{if(!s)return d;try{return JSON.parse(s)}catch(e){return d}};
 const COURSE={};
-const PROG_ORDER=C0.programs.map(p=>p.ProgramID);
-C0.programs.forEach(p=>{if(PMAP[p.ProgramID])COURSE[PMAP[p.ProgramID]]=p.Name});
+const PROG_ORDER=Object.values(CREG).map(p=>p.ProgramID);
+Object.entries(CREG).forEach(([k,p])=>{COURSE[k]=p.Name||p.ProgramID});
+const CSHORT=c=>(CREG[c]&&CREG[c].short)||COURSE[c]||c;   /* "Onboarding", "Presale", or the course\u2019s ShortName */
 const SESSIONS=C0.sessions.filter(s=>PMAP[s.ProgramID]).sort((a,b)=>PROG_ORDER.indexOf(a.ProgramID)-PROG_ORDER.indexOf(b.ProgramID)||num(a.Order,0)-num(b.Order,0))
   .map((s,i)=>({n:i+1,c:PMAP[s.ProgramID],title:String(s.Title||""),goal:String(s.Goal||""),dur:num(s.DurationMin,0),sid:s.SessionID,steps:String(s.Steps||"").split(/\n+/).map(x=>x.trim()).filter(Boolean)}));
 /* 11 Nov: the Presale course uses checkpoints once its sessions are PSR-C1 ... (Sheet menu "Presale: switch to checkpoints") */
@@ -194,8 +199,14 @@ const taskOpen=(u,t)=>u==="PV"||isDone(u,BY[t.after]);
 const isPresale=u=>!!UBY[u]?.presale;
 /* 11 Nov: a trainer who is not a master trainer sees only the courses on their account (Trainers.ResponsibleCourses).
    Participants, center accounts and master trainers see every course. The server sends nothing else (scopeRecords_ in Trainers.gs). */
-const tcSee=c=>{if(UI.role!=="trainer"||UI.center)return true;const m=typeof meT==="function"?meT():null;if(!m||m.master||m.isCenter)return true;return !m.courses||!m.courses.length||m.courses.includes(c)};
-const myCourses=u=>u==="PV"?Object.keys(COURSE):UBY[u]&&UBY[u].weeklyOnly?[]:["onb",...(isPresale(u)?["psr"]:[])].filter(tcSee);
+const tcSee=c=>{if(UI.center)return c==="onb";   /* center accounts: Academic Onboarding only (the server sends nothing else) */
+  if(UI.role!=="trainer")return true;const m=typeof meT==="function"?meT():null;if(!m||m.master||m.isCenter)return true;return !m.courses||!m.courses.length||m.courses.includes(c)};
+/* Which courses a participant takes: each course's rule (the server's coursesFor, src/util.js): everyone, positions, a Users column
+   (PresaleTeacher = Yes for Presale) or added by a trainer (me.more). "Trainers only" courses: SE-TEST accounts only. */
+const takes=(u,c)=>{const x=UBY[u],p=CREG[c];if(!x||!p)return false;if(p.status==="trainers"&&String(x.center||"").trim().toUpperCase()!=="SE-TEST")return false;
+  const w=String(p.who||"");if(w==="all")return true;if(w.startsWith("pos:"))return w.slice(4).split("|").includes(String(x.path||"").trim().toLowerCase());
+  if(w==="col:PresaleTeacher")return !!x.presale;return (x.more||[]).includes(c)};
+const myCourses=u=>u==="PV"?Object.keys(COURSE):UBY[u]&&UBY[u].weeklyOnly?[]:Object.keys(CREG).filter(c=>takes(u,c)).filter(tcSee);
 const TYPE_LAB={new:"Teacher",st:"Senior Teacher",tl:"Teacher Leader",intl:"International Teacher",ta:"Teaching Assistant",ps:"Public Speaking Teacher"};
 const accessTxt=u=>{const x=UBY[u];return TYPE_LAB[x.type]+(x.emp?" \u00b7 "+x.emp:"")+(x.presale?" \u00b7 Presale":"")};
 const ownItems=u=>myCourses(u).flatMap(c=>cItems(c));
@@ -411,7 +422,9 @@ const openAt=(u,it)=>u==="PV"||cOf(it)!=="onb"?0:UBY[u].batch+(it.s>=3?DAY:0);
 const timeLock=(u,it)=>Date.now()<openAt(u,it);
 const dayTxt=t=>new Date(t).toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"short"});
 const onbStarted=u=>u==="PV"||aoP(u)||Date.now()>=UBY[u].batch;
-const cOpen=(u,c)=>c==="psr"?psrOpen(u):onbStarted(u);
+/* A course opens when the course in its OpensAfter is complete (Presale: after Academic Onboarding), or on the batch Monday. */
+const cDone=(u,c)=>c==="onb"?onbDone(u):!nextItem(u,c);
+const cOpen=(u,c)=>{if(c==="onb")return onbStarted(u);if(c==="psr")return psrOpen(u);const p=CREG[c];if(u==="PV")return true;if(!p||!takes(u,c))return false;return p.after?cDone(u,p.after):onbStarted(u)};
 const best=(u,id)=>{const a=ATT(u,id);return a.length?Math.max(...a.map(x=>x.pct)):null};
 const latest=(u,id)=>{const a=ATT(u,id);return a.length?a[a.length-1]:null};
 const lastAct=u=>{const l=DB.log[u];return l&&l.length?Math.max(...l.map(x=>x.t)):null};
