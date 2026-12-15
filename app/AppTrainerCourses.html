@@ -14,6 +14,9 @@ const enrolled=(mine,c)=>{const me=meT();return mine.filter(u=>myCourses(u.id).i
    View/edit in STAR, print to PDF, or download as Word (.docx) to open and edit in Google Docs. ---------- */
 const REP_PAIRS={onb:[["NH 01 Sparks Ecosystem","ONB-1.4","ONB-1.6"],["NH 02 Persona & Culture Awareness","ONB-2.1","ONB-2.3"],["NH 03 Sparks Conduct & Safeguarding","ONB-3.1","ONB-3.3"],["NH 04 Sparks Way of Teaching","ONB-4.1","ONB-4.3"]],psr:[["Presale Readiness","PSR-1.1","PSR-5.1"]]};
 const REP_TITLE={onb:["Onboarding Training Report","Onboarding Program"],psr:["Presale Readiness Training Report","Presale Readiness Program"]};
+/* Any other course: one row per session (its pre-test and its post-test or check), titles from the course name. */
+const repPairs=c=>REP_PAIRS[c]||cSess(c).map(S=>{const its=ITEMS.filter(i=>i.s===S.n),pre=its.find(i=>i.type==="pre_test"),post=its.find(i=>i.type==="post_test")||its.find(i=>i.retake&&i.type!=="pre_test");return [S.title,pre?pre.id:"",post?post.id:""]}).filter(p=>p[1]||p[2]);
+const repTitle=c=>REP_TITLE[c]||[COURSE[c]+" Training Report",COURSE[c]+" Program"];
 const pts=r=>r?{s:r.score*10,m:r.max*10,p:r.score/r.max*100}:null;
 const preRec=(u,id)=>{const a=ATT(u,id);return a.length?a[0]:null};
 const bestRec=(u,id)=>{const a=ATT(u,id);return a.length?a.reduce((x,y)=>y.pct>x.pct?y:x):null};
@@ -22,10 +25,10 @@ const longDay=t=>new Date(t).toLocaleDateString("en-GB",{day:"numeric",month:"lo
 const repNote=(k,def)=>(DB.repNotes||{})[k]??def;
 function repData(me,mine,c,b){
   const list=enrolled(mine,c).filter(u=>String(u.batch)===String(b)).sort((x,y)=>x.name.localeCompare(y.name)), n=list.length, pc=x=>n?Math.round(x/n*100):0, key=c+":"+b;
-  const wk=isoWeek(+b), [title,prog]=REP_TITLE[c];
+  const wk=isoWeek(+b), [title,prog]=repTitle(c);
   const sessions=cSess(c).map(S=>{const d=c==="onb"?dayTxt(+b+(S.n>=3?DAY:0)):"";return repNote(`rep:${key}:sess${S.n}`,`Session ${sNo(S.n)} \u2014 ${S.title}${d?" \u2022 "+d:""}`)});
   const meets=cItems(c).filter(i=>(i.rule==="trainer_marked"||i.rule==="self_confirmed")&&i.type!=="sim");
-  const pres=REP_PAIRS[c].map(p=>p[1]), posts=REP_PAIRS[c].map(p=>p[2]);
+  const pres=repPairs(c).map(p=>p[1]), posts=repPairs(c).map(p=>p[2]);
   const preDone=list.filter(u=>pres.every(id=>ATT(u.id,id).length)).length, postDone=list.filter(u=>posts.every(id=>ATT(u.id,id).some(x=>x.passed))).length;
   const done=list.filter(u=>c==="onb"?onbDone(u.id):!nextItem(u.id,c)).length, tk=list.filter(u=>tasksDone(u.id)).length;
   const tiles=c==="onb"?[[`${done}/${n}`,`Completed onboarding (${pc(done)}%)`],[`${preDone}/${n}`,`All pre-tests done (${pc(preDone)}%)`],[`${postDone}/${n}`,`All post-tests passed (${pc(postDone)}%)`],[`${tk}/${n}`,`All onboarding tasks submitted (${pc(tk)}%)`]]
@@ -33,7 +36,7 @@ function repData(me,mine,c,b){
     :[[`${done}/${n}`,`Completed (${pc(done)}%)`],[`${list.filter(u=>doneCount(u.id,c)>0).length}/${n}`,"Started"]];
   const meetRows=meets.map(it=>{const att=list.filter(u=>isDone(u.id,it)).length, act=list.filter(u=>TR(u.id,it.id)?.part==="Active").length, ab=list.filter(u=>(DB.absent[u.id]||{})[it.id]).length;
     return [it.code+" "+it.title,`${att}/${n} (${pc(att)}%)`,it.rule==="self_confirmed"&&!act?"\u2014":`${act}/${n} (${pc(act)}%)`,String(ab)]});
-  const modules=REP_PAIRS[c].map(([name,pre,post],i)=>{
+  const modules=repPairs(c).map(([name,pre,post],i)=>{
     const rows=list.map(u=>({u,a:pts(preRec(u.id,pre)),b:pts(bestRec(u.id,post))}));
     const A=rows.filter(r=>r.a),B=rows.filter(r=>r.b),P=rows.filter(r=>r.a&&r.b), f0=A[0]?A[0].a:B[0]?B[0].b:null, max=f0?f0.m:questions(pre).length*10;
     const avg=(xs,f)=>xs.length?xs.reduce((s,x)=>s+f(x),0)/xs.length:null, st=(xs,f)=>xs.length?{avg:avg(xs,f),hi:Math.max(...xs.map(f)),lo:Math.min(...xs.map(f))}:null;
