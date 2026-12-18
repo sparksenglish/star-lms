@@ -51,8 +51,9 @@ function repData(me,mine,c,b){
       rows:rows.map((r,k)=>[String(k+1),r.u.name,r.u.path+(r.u.emp?" \u2014 "+r.u.emp:""),r.u.center,r.a?String(r.a.s):"\u2014",r.b?String(r.b.s):"\u2014",r.a&&r.b?(r.b.s-r.a.s>=0?"+":"")+(r.b.s-r.a.s):"\u2014"])}});
   const checks=cItems(c).filter(i=>i.type==="check").map(it=>{const sc=list.map(u=>best(u.id,it.id)).filter(x=>x!=null);return [it.title,`${sc.length}/${n}`,sc.length?f1(sc.reduce((a,b)=>a+b,0)/sc.length)+"%":"\u2014",sc.length?Math.max(...sc)+"%":"\u2014",sc.length?Math.min(...sc)+"%":"\u2014"]});
   const tasks=c==="onb"?list.map((u,i)=>[String(i+1),u.name,...TASKS.map(t=>{const x=taskSub(u.id,t.id);return x?`\u2713 ${fmtDay(x.at)}${x.at>taskDue(u.id)?" (late)":""}`:Date.now()>taskDue(u.id)?"Overdue":"Not yet"})]):[];
+  const notes=repNote(`rep:${key}:notes`,REP_NOTES_HINT);
   return {c,b,key,n,me,title,prog,wk,date:longDay(+b),sessions,tiles,meetRows,modules,checks,tasks,due:n?fmtDay(taskDue(list[0].id)):"\u2014",
-    header:`Sparks English \u00b7 ${title.replace(" Training Report","").replace(" Report","")} Report \u00b7 Batch ${wk}`,notesKey:`rep:${key}:notes`,notes:repNote(`rep:${key}:notes`,"Add observations, follow-ups and recommendations for this batch.")};
+    header:`Sparks English \u00b7 ${title.replace(" Training Report","").replace(" Report","")} Report \u00b7 Batch ${wk}`,notesKey:`rep:${key}:notes`,notes,hasNotes:!!notes.trim()&&notes.trim()!==REP_NOTES_HINT};
 }
 const rtab=(head,rows,cls)=>`<div class="tbl"><table class="rtbl ${cls||""}"><thead><tr>${head.map(h=>`<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
 function reportView(me,mine,c,b){
@@ -72,8 +73,10 @@ function reportView(me,mine,c,b){
    <div><div class="rsub">Individual Assessment Results</div>${rtab(["No.","Participant","Position","Center",`Pre-test (/${m.max})`,`Post-test (/${m.max})`,"Improvement"],m.rows)}</div></section>`).join("")}
   ${R.checks.length?`<section class="card stack rep"><h2>Quizzes</h2>${rtab(["Check","Done","Average (best)","Highest","Lowest"],R.checks)}</section>`:""}
   ${c==="onb"?`<section class="card stack rep"><h2>Onboarding Tasks</h2>${rtab(["No.","Participant",...TASKS.map(t=>t.title)],R.tasks)}<p class="muted" style="margin:0;font-size:12.5px">Due ${esc(R.due)} (Sunday of the batch week).</p></section>`:""}
-  <section class="card stack rep"><h2>Trainer Notes and Recommendations</h2><div class="repnote" contenteditable="true" data-repnote="${R.notesKey}" title="Click to edit">${esc(R.notes)}</div></section>`;
+  <section class="card stack rep${R.hasNotes?"":" noprint"}"><h2>Trainer Notes and Recommendations</h2><div class="repnote" contenteditable="true" data-repnote="${R.notesKey}" title="Click to edit">${esc(R.notes)}</div><p class="muted repnh" style="margin:0;font-size:12.5px" ${R.hasNotes?"hidden":""}>While this box has no notes, this part is left out of the PDF, Word file, Google Doc and email.</p></section>`;
 }
+/* The notes box's starting text: a report whose notes are still this (or empty) leaves the section out (owner, 18 Dec 2026). */
+const REP_NOTES_HINT="Add observations, follow-ups and recommendations for this batch.";
 /* ---------- Email the report (18 Dec 2026): one PDF of the whole batch to every center with a teacher in it (placement or OJT) ----------
  * Who gets it per center comes from the server (centers.js recipientsFor): TL (none: ST), CM (none: AM), the center email; BCC = Settings ReportBcc. */
 const remCenters=R=>{const me=meT(),mine=mineFor(me),seen=new Map();enrolled(mine,R.c).filter(u=>String(u.batch)===String(R.b)).forEach(u=>[u.center,u.ojt].forEach((x,i)=>{x=String(x||"").trim();if(!x||/^se-?test$/i.test(x))return;const k=x.toLowerCase().replace(/\s+/g," "),o=seen.get(k)||{name:x,n:0,ojt:0};i?o.ojt++:o.n++;seen.set(k,o)}));return [...seen.values()].sort((a,b)=>a.name.localeCompare(b.name))};
@@ -134,12 +137,13 @@ async function buildDocx(D,R){
   }
   if(R.checks.length) kids.push(H("Quizzes"),T(["Check","Done","Average (best)","Highest","Lowest"],R.checks,[0]));
   if(R.c==="onb"){kids.push(H("Onboarding Tasks"),T(["No.","Participant",...TASKS.map(t=>t.title)],R.tasks),P(`Due ${R.due} (Sunday of the batch week).`,{sz:18,color:"5A6E62",before:80}));}
-  kids.push(H("Trainer Notes and Recommendations"),P(R.notes));
+  if(R.hasNotes)kids.push(H("Trainer Notes and Recommendations"),P(R.notes));
   const doc=new Document({creator:"STAR LMS",title:`${R.title} \u00b7 Batch ${R.wk}`,styles:{default:{document:{run:{font:"Poppins",size:20}}}},
     sections:[{headers:{default:new Header({children:[new Paragraph({alignment:AlignmentType.RIGHT,children:[new TextRun({text:R.header,italics:true,size:16})]})]})},children:kids}]});
   return D.Packer.toBlob(doc);
 }
-document.addEventListener("input",e=>{const k=e.target&&e.target.dataset&&e.target.dataset.repnote;if(k){(DB.repNotes??={})[k]=e.target.innerText;REPQ.add(k)}});
+document.addEventListener("input",e=>{const k=e.target&&e.target.dataset&&e.target.dataset.repnote;if(k){(DB.repNotes??={})[k]=e.target.innerText;REPQ.add(k);
+  if(/:notes$/.test(k)){const t=e.target.innerText.trim(),on=!!t&&t!==REP_NOTES_HINT,sec=e.target.closest("section");if(sec){sec.classList.toggle("noprint",!on);const h=sec.querySelector(".repnh");if(h)h.hidden=on}}}});
 function cStatus(u,c){
   if(!cOpen(u,c)) return ["",c==="onb"?"Batch starts "+fmtDay(UBY[u].batch):"Opens after onboarding","locked"];
   const n=nextItem(u,c);
