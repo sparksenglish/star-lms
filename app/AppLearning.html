@@ -213,6 +213,7 @@ function moduleView(u,it){
   let nav;
   if(last&&!done) nav=`<button class="btn btn-y sp ${cleared?"ready":""}" data-act="finish" ${cleared?"":"disabled"}>Complete module \u2713</button>`;
   else nav=`<button class="btn btn-y sp ${cleared&&frontierJust(it,i)?"ready":""}" id="nextslide" data-act="next" ${cleared&&!last?"":"disabled"}>Next slide \u2192</button>`;
+  if(!cleared&&!done&&!pv&&testAcc())nav=`<button class="btn btn-g" data-act="tskip" title="Only test accounts (SE-TEST) see this">Skip slide (test account)</button>`+nav;
   const q=pending, fb=UI.ccqFb&&UI.ccqFb.key===it.id+":"+i?UI.ccqFb:null;
   const gm=DB.gmail[u];
   const gk=it.id+":"+i, need=q&&q.type==="confirm"?[].concat(q.needOpen??0):[], got=(UI.gateOpen||{})[gk]||[], opened=need.every(x=>got.includes(x));
@@ -304,7 +305,9 @@ function stopAudio(){if(!AEL.paused||ENG.sim){const c=ctx();if(c)SRV.progress(c.
 const playing=()=>!AEL.paused||!!ENG.sim;
 const previewing=()=>UI.role==="trainer"&&(UI.tTab==="content"||(UI.tTab==="courses"&&UI.ctab==="content"));
 function ctx(){const it=BY[UI.open];if(!it||it.type!=="module"||!(UI.role==="teacher"||previewing()))return null;const p=P(UI.uid,it.id),L=partsOf(it);p.heard??=0;p.part??=0;const i=Math.min(p.part,L.length-1);
-  const review=i<p.heard||!!p.done;return {it,p,L,i,part:L[i],review,free:review||(i===p.heard&&!!p.ended)}}
+  const review=i<p.heard||!!p.done;return {it,p,L,i,part:L[i],review,free:review||(i===p.heard&&!!p.ended)||testAcc()}}
+/* Test accounts (placement or OJT SE-TEST) may skip slides and drag the audio forward, to check a course quickly (owner, 18 Dec 2026). */
+function testAcc(){const u=UBY[UI.uid];return UI.role==="teacher"&&!!u&&[u.center,u.ojt].some(x=>/^se-?\s*test$/i.test(String(x||"").trim()))}
 const pdur=c=>(c.part.src&&isFinite(AEL.duration)&&AEL.duration>0)?AEL.duration:c.part.est;
 function loadPart(auto){const c=ctx();if(!c)return;stopAudio();clearTimeout(UI.vTo);if(c.part.vid&&(UI.vfail||{})[c.part.vid]){delete c.part.src;c.part.view=1}
   if(c.part.vid&&c.part.src){MEDIA.url[c.part.src]=VURL(c.part.vid);UI.vTo=setTimeout(()=>{const k=ctx();if(k&&k.part===c.part&&!(AEL.readyState>=1))vFail(k,"slow")},20000)}const start=c.free?0:c.p.furthest;c.p.pos=start;UI.seekMsg="";

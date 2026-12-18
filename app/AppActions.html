@@ -45,6 +45,7 @@ const ACT={
     if(c.free||t<=c.p.furthest+0.5){if(c.part.src)AEL.currentTime=t;c.p.pos=t;UI.seekMsg=""}else UI.seekMsg="You can't skip ahead. Keep listening, or go back to replay a part.";paintPlayer()},
   part:d=>{const c=ctx();if(!c)return;UI.askOpen=false;UI.askDraft="";const j=+d.v;if(j>c.p.heard&&!c.p.done)return;stopAudio();c.p.part=j;SRV.progress(c.it.id);UI.ccqFb=null;UI.justCleared=null;render();loadPart(j===c.p.heard&&!c.p.done&&!c.p.ended&&j>c.i)},
   prev:()=>{const c=ctx();if(c&&c.i>0)ACT.part({v:c.i-1})},
+  tskip:()=>{const c=ctx();if(!c||!testAcc()||c.p.done||c.i!==c.p.heard)return;stopAudio();UI.ccqFb=null;clearSlide(c);render()},
   next:()=>{const c=ctx();if(c&&c.i<c.L.length-1&&(c.i<c.p.heard||c.p.done))ACT.part({v:c.i+1})},
   finish:()=>{const c=ctx();if(c&&c.p.heard>=c.L.length)finishModule()},
   ccqcheck:()=>{const c=ctx();if(!c)return;const q=ccqFor(c.it,c.i),sel=document.querySelector('input[name="ccq"]:checked');
