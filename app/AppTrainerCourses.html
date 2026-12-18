@@ -23,8 +23,10 @@ const bestRec=(u,id)=>{const a=ATT(u,id);return a.length?a.reduce((x,y)=>y.pct>x
 const f1=x=>(Math.round(x*10)/10).toFixed(1);
 const longDay=t=>new Date(t).toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric"});
 const repNote=(k,def)=>(DB.repNotes||{})[k]??def;
+/* Test accounts (placement or OJT SE-TEST) never appear in a batch report: page, PDF, Word, Google Doc, email (owner, 18 Dec 2026). */
+const repTestAcc=u=>[u.center,u.ojt].some(x=>/^se-?\s*test$/i.test(String(x||"").trim()));
 function repData(me,mine,c,b){
-  const list=enrolled(mine,c).filter(u=>String(u.batch)===String(b)).sort((x,y)=>x.name.localeCompare(y.name)), n=list.length, pc=x=>n?Math.round(x/n*100):0, key=c+":"+b;
+  const list=enrolled(mine,c).filter(u=>String(u.batch)===String(b)&&!repTestAcc(u)).sort((x,y)=>x.name.localeCompare(y.name)), n=list.length, pc=x=>n?Math.round(x/n*100):0, key=c+":"+b;
   const wk=isoWeek(+b), [title,prog]=repTitle(c);
   const sessions=cSess(c).map(S=>{const d=c==="onb"?dayTxt(+b+(S.n>=3?DAY:0)):"";return repNote(`rep:${key}:sess${S.n}`,`Session ${sNo(S.n)} \u2014 ${S.title}${d?" \u2022 "+d:""}`)});
   const meets=cItems(c).filter(i=>(i.rule==="trainer_marked"||i.rule==="self_confirmed")&&i.type!=="sim");
@@ -79,7 +81,7 @@ function reportView(me,mine,c,b){
 const REP_NOTES_HINT="Add observations, follow-ups and recommendations for this batch.";
 /* ---------- Email the report (18 Dec 2026): one PDF of the whole batch to every center with a teacher in it (placement or OJT) ----------
  * Who gets it per center comes from the server (centers.js recipientsFor): TL (none: ST), CM (none: AM), the center email; BCC = Settings ReportBcc. */
-const remCenters=R=>{const me=meT(),mine=mineFor(me),seen=new Map();enrolled(mine,R.c).filter(u=>String(u.batch)===String(R.b)).forEach(u=>[u.center,u.ojt].forEach((x,i)=>{x=String(x||"").trim();if(!x||/^se-?test$/i.test(x))return;const k=x.toLowerCase().replace(/\s+/g," "),o=seen.get(k)||{name:x,n:0,ojt:0};i?o.ojt++:o.n++;seen.set(k,o)}));return [...seen.values()].sort((a,b)=>a.name.localeCompare(b.name))};
+const remCenters=R=>{const me=meT(),mine=mineFor(me),seen=new Map();enrolled(mine,R.c).filter(u=>String(u.batch)===String(R.b)&&!repTestAcc(u)).forEach(u=>[u.center,u.ojt].forEach((x,i)=>{x=String(x||"").trim();if(!x||/^se-?test$/i.test(x))return;const k=x.toLowerCase().replace(/\s+/g," "),o=seen.get(k)||{name:x,n:0,ojt:0};i?o.ojt++:o.n++;seen.set(k,o)}));return [...seen.values()].sort((a,b)=>a.name.localeCompare(b.name))};
 /* The owner's email text (18 Dec 2026). "* " lines become bullets and [text](link) a link in the email. */
 const remMsg=R=>R.c!=="onb"?`Hi Teacher Leaders and Center Managers,\n\nI hope you're doing well.\n\nPlease find attached the Batch ${R.wk} ${R.title} for your reference and follow-up.\n\nFeel free to reach out if you have any questions or would like to discuss any observations.\n\nThank you for your support and follow-up!`:`Hi Teacher Leaders and Center Managers,
 
