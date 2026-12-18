@@ -80,7 +80,28 @@ const REP_NOTES_HINT="Add observations, follow-ups and recommendations for this 
 /* ---------- Email the report (18 Dec 2026): one PDF of the whole batch to every center with a teacher in it (placement or OJT) ----------
  * Who gets it per center comes from the server (centers.js recipientsFor): TL (none: ST), CM (none: AM), the center email; BCC = Settings ReportBcc. */
 const remCenters=R=>{const me=meT(),mine=mineFor(me),seen=new Map();enrolled(mine,R.c).filter(u=>String(u.batch)===String(R.b)).forEach(u=>[u.center,u.ojt].forEach((x,i)=>{x=String(x||"").trim();if(!x||/^se-?test$/i.test(x))return;const k=x.toLowerCase().replace(/\s+/g," "),o=seen.get(k)||{name:x,n:0,ojt:0};i?o.ojt++:o.n++;seen.set(k,o)}));return [...seen.values()].sort((a,b)=>a.name.localeCompare(b.name))};
-const remMsg=R=>`Dear Center Team,\n\nPlease find attached the ${R.title} for Batch ${R.wk} (${R.prog}), which started on ${R.date}.\n\nThank you.`;
+/* The owner's email text (18 Dec 2026). "* " lines become bullets and [text](link) a link in the email. */
+const remMsg=R=>R.c!=="onb"?`Hi Teacher Leaders and Center Managers,\n\nI hope you're doing well.\n\nPlease find attached the Batch ${R.wk} ${R.title} for your reference and follow-up.\n\nFeel free to reach out if you have any questions or would like to discuss any observations.\n\nThank you for your support and follow-up!`:`Hi Teacher Leaders and Center Managers,
+
+I hope you're doing well.
+
+Please find attached the Batch ${R.wk} New Hire Onboarding Training Report for this week's sessions, for your reference and follow-up.
+
+The training report includes:
+* Pre-test and post-test results
+* A summary of each training session
+* Participation highlights (where applicable)
+* Key observations and learning points
+
+It provides an overview of participant progress and can support your follow-up mentoring and coaching discussions.
+
+The New Hire Checklist is now in [STAR LMS](https://s.id/OnboardingLMS). New teachers will submit each item there, and centers will review and approve them using the center email account.
+
+Please ensure the checklist is completed for each new teacher within their first two weeks from Day 1 so they are ready for classroom delivery and parent-facing activities.
+
+Feel free to reach out if you have any questions or would like to discuss any observations.
+
+Thank you for your support and follow-up!`;
 function remKeep(){const S=UI.rem;if(!S)return;const g=id=>document.getElementById(id);if(g("rem-subj"))S.subject=g("rem-subj").value;if(g("rem-msg"))S.msg=g("rem-msg").value;if(g("rem-extra"))S.extra=g("rem-extra").value;
   document.querySelectorAll("input.rem-to").forEach(x=>{x.checked?S.off.delete(x.value):S.off.add(x.value)})}
 function remTo(S){const out=[];(S.data?S.data.centers:[]).forEach(c=>c.to.forEach(t=>{if(!S.off.has(t.email)&&!out.includes(t.email))out.push(t.email)}));
@@ -100,7 +121,7 @@ function remPanel(R){
     <label class="mglab">Also send to <span class="muted">(optional, separate with commas)</span><input class="inp" id="rem-extra" value="${esc(S.extra||"")}" placeholder="name@seven-retail.com" ${w?"disabled":""}></label>
     <p style="margin:0"><b>BCC:</b> ${D.bcc.length?esc(D.bcc.join(", ")):"none"} <span class="muted">(change it in Manage \u203a App settings \u203a Batch report email)</span></p>
     <label class="mglab">Subject<input class="inp" id="rem-subj" value="${esc(S.subject)}" maxlength="200" ${w?"disabled":""}></label>
-    <label class="mglab">Message<textarea class="inp" id="rem-msg" rows="6" maxlength="4000" ${w?"disabled":""}>${esc(S.msg)}</textarea></label>
+    <label class="mglab">Message <span class="muted">(lines starting with * become bullets; [text](link) becomes a link)</span><textarea class="inp" id="rem-msg" rows="16" maxlength="4000" ${w?"disabled":""}>${esc(S.msg)}</textarea></label>
     ${S.err?`<p class="err" role="alert">${esc(S.err)}</p>`:""}${S.res?`<p class="mgnote" role="status"><span>${esc(S.res)}</span></p>`:""}
     <div class="row sp"><button class="btn btn-g" data-act="remsend" data-v="test" ${w?"disabled":""}>${S.busy==="test"?"Sending the test\u2026":`Send a test to me (${esc(D.me||"your email")})`}</button>
       <button class="btn btn-y" data-act="remsend" data-v="send" ${w||!to.length?"disabled":""}>${S.busy==="send"?"Sending\u2026":`Send to ${to.length} address${to.length===1?"":"es"}`}</button></div>
