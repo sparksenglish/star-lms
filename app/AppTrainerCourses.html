@@ -31,7 +31,9 @@ function repData(me,mine,c,b){
   const pres=repPairs(c).map(p=>p[1]), posts=repPairs(c).map(p=>p[2]);
   const preDone=list.filter(u=>pres.every(id=>ATT(u.id,id).length)).length, postDone=list.filter(u=>posts.every(id=>ATT(u.id,id).some(x=>x.passed))).length;
   const done=list.filter(u=>c==="onb"?onbDone(u.id):!nextItem(u.id,c)).length, tk=list.filter(u=>tasksDone(u.id)).length;
-  const tiles=c==="onb"?[[`${done}/${n}`,`Completed onboarding (${pc(done)}%)`],[`${preDone}/${n}`,`All pre-tests done (${pc(preDone)}%)`],[`${postDone}/${n}`,`All post-tests passed (${pc(postDone)}%)`],[`${tk}/${n}`,`All onboarding tasks submitted (${pc(tk)}%)`]]
+  /* Academic Onboarding: the report goes out mid-week, before the Sunday task deadline, so the first tile counts the 4 online sessions attended (owner, 18 Dec 2026). */
+  const online=list.filter(u=>meets.length&&meets.every(it=>isDone(u.id,it))).length;
+  const tiles=c==="onb"?[[`${online}/${n}`,`Completed Online Onboarding Training (${pc(online)}%)`],[`${preDone}/${n}`,`All pre-tests done (${pc(preDone)}%)`],[`${postDone}/${n}`,`All post-tests passed (${pc(postDone)}%)`],[`${tk}/${n}`,`All onboarding tasks submitted (${pc(tk)}%)`]]
     :c==="psr"?[[`${done}/${n}`,`Cleared for presale (${pc(done)}%)`],[`${preDone}/${n}`,`Pre-test done (${pc(preDone)}%)`],[`${postDone}/${n}`,`Post-test passed (${pc(postDone)}%)`]]
     :[[`${done}/${n}`,`Completed (${pc(done)}%)`],[`${list.filter(u=>doneCount(u.id,c)>0).length}/${n}`,"Started"]];
   const meetRows=meets.map(it=>{const att=list.filter(u=>isDone(u.id,it)).length, act=list.filter(u=>TR(u.id,it.id)?.part==="Active").length, ab=list.filter(u=>(DB.absent[u.id]||{})[it.id]).length;
@@ -49,8 +51,7 @@ function repData(me,mine,c,b){
       rows:rows.map((r,k)=>[String(k+1),r.u.name,r.u.path+(r.u.emp?" \u2014 "+r.u.emp:""),r.u.center,r.a?String(r.a.s):"\u2014",r.b?String(r.b.s):"\u2014",r.a&&r.b?(r.b.s-r.a.s>=0?"+":"")+(r.b.s-r.a.s):"\u2014"])}});
   const checks=cItems(c).filter(i=>i.type==="check").map(it=>{const sc=list.map(u=>best(u.id,it.id)).filter(x=>x!=null);return [it.title,`${sc.length}/${n}`,sc.length?f1(sc.reduce((a,b)=>a+b,0)/sc.length)+"%":"\u2014",sc.length?Math.max(...sc)+"%":"\u2014",sc.length?Math.min(...sc)+"%":"\u2014"]});
   const tasks=c==="onb"?list.map((u,i)=>[String(i+1),u.name,...TASKS.map(t=>{const x=taskSub(u.id,t.id);return x?`\u2713 ${fmtDay(x.at)}${x.at>taskDue(u.id)?" (late)":""}`:Date.now()>taskDue(u.id)?"Overdue":"Not yet"})]):[];
-  const ready=c==="onb"?list.map(u=>{const r=DB.readiness[u.id];return [u.name,r?r.decision:"Not decided",r&&r.reason?r.reason:"\u2014"]}):[];
-  return {c,b,key,n,me,title,prog,wk,date:longDay(+b),sessions,tiles,meetRows,modules,checks,tasks,ready,due:n?fmtDay(taskDue(list[0].id)):"\u2014",
+  return {c,b,key,n,me,title,prog,wk,date:longDay(+b),sessions,tiles,meetRows,modules,checks,tasks,due:n?fmtDay(taskDue(list[0].id)):"\u2014",
     header:`Sparks English \u00b7 ${title.replace(" Training Report","").replace(" Report","")} Report \u00b7 Batch ${wk}`,notesKey:`rep:${key}:notes`,notes:repNote(`rep:${key}:notes`,"Add observations, follow-ups and recommendations for this batch.")};
 }
 const rtab=(head,rows,cls)=>`<div class="tbl"><table class="rtbl ${cls||""}"><thead><tr>${head.map(h=>`<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
@@ -59,7 +60,7 @@ function reportView(me,mine,c,b){
   return `<nav class="crumb noprint"><button class="backpill" data-act="trepclose"><span aria-hidden="true">\u2190</span> Back to ${esc(batchLab(b))}</button></nav>
   <div class="rephead">${esc(R.header)}</div>
   <section class="card stack noprint"><div class="row" style="align-items:flex-start"><div><div class="eyebrow">Batch report</div><h2 style="margin-top:4px">${esc(COURSE[c])} \u00b7 ${esc(batchLab(b))}</h2><p class="muted" style="margin:4px 0 0;font-size:13px">Numbers fill in from the batch's records. Click the session lines, any summary paragraph or the notes box to edit them. <b>Create Google Doc</b> saves the report straight into the Batch Reports folder in the onboarding Drive, ready to edit.</p></div>
-   <div class="row sp"><button class="btn btn-y" data-act="repgdoc" data-c="${c}" data-b="${b}" ${UI.repBusy?"disabled":""}>${UI.repBusy?"Creating Google Doc\u2026":(DB.repDocs||{})[R.key]?"Create a new Google Doc":"Create Google Doc"}</button><button class="btn btn-g" data-act="repdocx" data-c="${c}" data-b="${b}">Download Word (.docx)</button><button class="btn btn-g" data-act="print">Print / Save as PDF</button></div></div>${repDocStatus(R.key)}</section>
+   <div class="row sp"><button class="btn btn-y" data-act="remopen" data-c="${c}" data-b="${b}" ${UI.rem&&UI.rem.key===R.key?"disabled":""}>Email the report</button><button class="btn btn-g" data-act="repgdoc" data-c="${c}" data-b="${b}" ${UI.repBusy?"disabled":""}>${UI.repBusy?"Creating Google Doc\u2026":(DB.repDocs||{})[R.key]?"Create a new Google Doc":"Create Google Doc"}</button><button class="btn btn-g" data-act="repdocx" data-c="${c}" data-b="${b}">Download Word (.docx)</button><button class="btn btn-g" data-act="print">Print / Save as PDF</button></div></div>${repDocStatus(R.key)}${remPanel(R)}</section>
   <section class="card rep repcover"><div class="rc-brand">SPARKS ENGLISH</div><div class="rc-sub">Learning &amp; Development Division</div><div class="rc-title">${esc(R.title)}</div><div class="rc-sub">Batch ${R.wk} ${esc(R.prog)}</div><div class="rc-sub">${esc(R.date)}</div>
    <div class="rc-h">Sessions Covered</div>${R.sessions.map((x,i)=>`<div class="rc-sess" contenteditable="true" data-repnote="rep:${R.key}:sess${cSess(c)[i].n}" title="Click to edit (add the time)">${esc(x)}</div>`).join("")}
    <div class="rc-foot">Prepared by ${esc(me.prepBy||me.name)} \u00b7 ${R.n} participant${R.n===1?"":"s"}</div></section>
@@ -70,10 +71,37 @@ function reportView(me,mine,c,b){
    <div class="repnote" contenteditable="true" data-repnote="${m.nk}" title="Click to edit">${esc(m.text)}</div>
    <div><div class="rsub">Individual Assessment Results</div>${rtab(["No.","Participant","Position","Center",`Pre-test (/${m.max})`,`Post-test (/${m.max})`,"Improvement"],m.rows)}</div></section>`).join("")}
   ${R.checks.length?`<section class="card stack rep"><h2>Quizzes</h2>${rtab(["Check","Done","Average (best)","Highest","Lowest"],R.checks)}</section>`:""}
-  ${c==="onb"?`<section class="card stack rep"><h2>Onboarding Tasks</h2>${rtab(["No.","Participant",...TASKS.map(t=>t.title)],R.tasks)}<p class="muted" style="margin:0;font-size:12.5px">Due ${esc(R.due)} (Sunday of the batch week).</p></section>
-  <section class="card stack rep"><h2>Readiness Decisions</h2>${rtab(["Participant","Decision","Reason / next steps"],R.ready)}</section>`:""}
+  ${c==="onb"?`<section class="card stack rep"><h2>Onboarding Tasks</h2>${rtab(["No.","Participant",...TASKS.map(t=>t.title)],R.tasks)}<p class="muted" style="margin:0;font-size:12.5px">Due ${esc(R.due)} (Sunday of the batch week).</p></section>`:""}
   <section class="card stack rep"><h2>Trainer Notes and Recommendations</h2><div class="repnote" contenteditable="true" data-repnote="${R.notesKey}" title="Click to edit">${esc(R.notes)}</div></section>`;
 }
+/* ---------- Email the report (18 Dec 2026): one PDF of the whole batch to every center with a teacher in it (placement or OJT) ----------
+ * Who gets it per center comes from the server (centers.js recipientsFor): TL (none: ST), CM (none: AM), the center email; BCC = Settings ReportBcc. */
+const remCenters=R=>{const me=meT(),mine=mineFor(me),seen=new Map();enrolled(mine,R.c).filter(u=>String(u.batch)===String(R.b)).forEach(u=>[u.center,u.ojt].forEach((x,i)=>{x=String(x||"").trim();if(!x||/^se-?test$/i.test(x))return;const k=x.toLowerCase().replace(/\s+/g," "),o=seen.get(k)||{name:x,n:0,ojt:0};i?o.ojt++:o.n++;seen.set(k,o)}));return [...seen.values()].sort((a,b)=>a.name.localeCompare(b.name))};
+const remMsg=R=>`Dear Center Team,\n\nPlease find attached the ${R.title} for Batch ${R.wk} (${R.prog}), which started on ${R.date}.\n\nThank you.`;
+function remKeep(){const S=UI.rem;if(!S)return;const g=id=>document.getElementById(id);if(g("rem-subj"))S.subject=g("rem-subj").value;if(g("rem-msg"))S.msg=g("rem-msg").value;if(g("rem-extra"))S.extra=g("rem-extra").value;
+  document.querySelectorAll("input.rem-to").forEach(x=>{x.checked?S.off.delete(x.value):S.off.add(x.value)})}
+function remTo(S){const out=[];(S.data?S.data.centers:[]).forEach(c=>c.to.forEach(t=>{if(!S.off.has(t.email)&&!out.includes(t.email))out.push(t.email)}));
+  String(S.extra||"").split(/[,;\s]+/).map(x=>x.trim().toLowerCase()).filter(Boolean).forEach(e=>{if(!out.includes(e))out.push(e)});return out}
+function remPanel(R){
+  const S=UI.rem;if(!S||S.key!==R.key)return "";const D=S.data,w=!!S.busy;
+  if(!D)return `<div class="rem card stack" style="margin-top:12px">${S.err?`<p class="err" role="alert">${esc(S.err)}</p><div class="row sp"><button class="btn btn-g" data-act="remopen" data-c="${R.c}" data-b="${R.b}">Try again</button><button class="link" data-act="remclose">Close</button></div>`:`<p class="row" style="gap:8px"><span class="mgspin" aria-hidden="true"></span>Finding who gets it\u2026</p>`}</div>`;
+  const C=remCenters(R),byK=new Map(C.map(c=>[c.name.toLowerCase().replace(/\s+/g," "),c])),to=remTo(S);
+  const centers=D.centers.map(c=>{const k=byK.get(c.center.toLowerCase().replace(/\s+/g," "))||{n:0,ojt:0};
+    return `<div class="rem-c"><div><b>${esc(c.center)}</b> <span class="muted">${k.n?`${k.n} teacher${k.n>1?"s":""}`:""}${k.n&&k.ojt?" \u00b7 ":""}${k.ojt?`${k.ojt} on OJT`:""}</span></div>
+      ${c.to.map(t=>`<label class="opt"><input type="checkbox" class="rem-to" value="${esc(t.email)}" ${S.off.has(t.email)?"":"checked"} ${w?"disabled":""}><span>${esc(t.email)} <small class="muted">${esc(t.role)}</small></span></label>`).join("")}
+      ${c.warn?`<p class="muted" style="margin:4px 0 0">\u26a0 ${esc(c.warn)}</p>`:""}</div>`}).join("");
+  const sent=D.sent?`<p class="mgnote" role="status"><span>Already emailed ${esc(fmt(D.sent.at))} by ${esc(D.sent.by)}.</span></p>`:"";
+  return `<div class="rem card stack" style="margin-top:12px"><div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">Email the report as a PDF</h3><button class="link" data-act="remclose" ${w?"disabled":""}>Close</button></div>
+    <p class="muted" style="margin:0">One email with the whole batch report, to every center with a teacher in this batch (placement or OJT). Untick anyone who shouldn't get it.</p>${sent}
+    ${D.centers.length?`<div class="rem-cs">${centers}</div>`:`<p>No centers found for this batch's teachers.</p>`}
+    <label class="mglab">Also send to <span class="muted">(optional, separate with commas)</span><input class="inp" id="rem-extra" value="${esc(S.extra||"")}" placeholder="name@seven-retail.com" ${w?"disabled":""}></label>
+    <p style="margin:0"><b>BCC:</b> ${D.bcc.length?esc(D.bcc.join(", ")):"none"} <span class="muted">(change it in Manage \u203a App settings \u203a Batch report email)</span></p>
+    <label class="mglab">Subject<input class="inp" id="rem-subj" value="${esc(S.subject)}" maxlength="200" ${w?"disabled":""}></label>
+    <label class="mglab">Message<textarea class="inp" id="rem-msg" rows="6" maxlength="4000" ${w?"disabled":""}>${esc(S.msg)}</textarea></label>
+    ${S.err?`<p class="err" role="alert">${esc(S.err)}</p>`:""}${S.res?`<p class="mgnote" role="status"><span>${esc(S.res)}</span></p>`:""}
+    <div class="row sp"><button class="btn btn-g" data-act="remsend" data-v="test" ${w?"disabled":""}>${S.busy==="test"?"Sending the test\u2026":`Send a test to me (${esc(D.me||"your email")})`}</button>
+      <button class="btn btn-y" data-act="remsend" data-v="send" ${w||!to.length?"disabled":""}>${S.busy==="send"?"Sending\u2026":`Send to ${to.length} address${to.length===1?"":"es"}`}</button></div>
+    <p class="muted" style="margin:0;font-size:12.5px">Sending also saves the report as a new Google Doc in Batch Reports. It takes about a minute.</p></div>`}
 /* Word export, built in the browser with the docx library (loaded only when needed). */
 const REP_FOLDER=(B.state&&B.state.settings&&B.state.settings.reportFolder)||"",REP_FOLDER_URL="https://drive.google.com/drive/folders/"+REP_FOLDER;
 function repDocStatus(key){const d=(DB.repDocs||{})[key],e=(UI.repErr||{})[key];
@@ -105,8 +133,7 @@ async function buildDocx(D,R){
     kids.push(P(m.text,{before:120,after:160}),SH("Individual Assessment Results"),T(["No.","Participant","Position","Center",`Pre-test (/${m.max})`,`Post-test (/${m.max})`,"Improvement"],m.rows,[1],[6,24,20,17,11,11,11]));
   }
   if(R.checks.length) kids.push(H("Quizzes"),T(["Check","Done","Average (best)","Highest","Lowest"],R.checks,[0]));
-  if(R.c==="onb"){kids.push(H("Onboarding Tasks"),T(["No.","Participant",...TASKS.map(t=>t.title)],R.tasks),P(`Due ${R.due} (Sunday of the batch week).`,{sz:18,color:"5A6E62",before:80}));
-    kids.push(H("Readiness Decisions"),T(["Participant","Decision","Reason / next steps"],R.ready,[0,2]));}
+  if(R.c==="onb"){kids.push(H("Onboarding Tasks"),T(["No.","Participant",...TASKS.map(t=>t.title)],R.tasks),P(`Due ${R.due} (Sunday of the batch week).`,{sz:18,color:"5A6E62",before:80}));}
   kids.push(H("Trainer Notes and Recommendations"),P(R.notes));
   const doc=new Document({creator:"STAR LMS",title:`${R.title} \u00b7 Batch ${R.wk}`,styles:{default:{document:{run:{font:"Poppins",size:20}}}},
     sections:[{headers:{default:new Header({children:[new Paragraph({alignment:AlignmentType.RIGHT,children:[new TextRun({text:R.header,italics:true,size:16})]})]})},children:kids}]});

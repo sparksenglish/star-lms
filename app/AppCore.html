@@ -174,7 +174,7 @@ const sessDur=n=>fmtDur(ITEMS.filter(i=>i.s===n).reduce((a,i)=>a+itSecs(i),0));
 const discBlock=id=>DISC[id]?`<div class="stack" style="gap:10px"><div class="eyebrow">Part 1 \u00b7 Safeguarding discussion (NH 03) \u00b7 think about your answers before the Meet</div>${DISC[id].map(g=>`<div class="case"><b>${esc(g.h)}</b><ol class="prompts" style="margin-top:6px">${g.items.map(q=>`<li>${esc(q)}</li>`).join("")}</ol></div>`).join("")}</div>`:"";
 function questions(id){
   if(QBANK[id]) return QBANK[id].map(q=>({topic:q.topic,text:q.text,opts:q.opts,sa:q.sa}));
-  return [1,2,3].map(n=>({topic:"Placeholder "+n,text:"Placeholder question "+n+". The real questions for "+BY[id].title+" will come from the question bank.",opts:["Option A (correct in placeholders)","Option B","Option C","Option D"],ans:0,exp:"Placeholder answer.",ph:true}));
+  return [1,2,3].map(n=>({topic:"Placeholder "+n,text:"Placeholder question "+n+". The real questions for "+((BY[id]||{}).title||"this test")+" will come from the question bank.",opts:["Option A (correct in placeholders)","Option B","Option C","Option D"],ans:0,exp:"Placeholder answer.",ph:true}));
 }
 
 const DAY=864e5, NOW=Date.now();

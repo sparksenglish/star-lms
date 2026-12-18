@@ -178,7 +178,7 @@ const ACT={
   tcourse:d=>{UI.tc=d.v;UI.cc=d.v;UI.tb=null;UI.att=null;UI.upload=false;UI.tTab="courses";UI.ctab="batches";UI.open=null;render();scrollTo(0,0)},
   tbatch:d=>{UI.tb=d.v;UI.trep=false;UI.att=null;UI.upload=false;render();scrollTo(0,0)},
   treport:()=>{UI.trep=true;UI.att=null;UI.upload=false;render();scrollTo(0,0)},
-  trepclose:()=>{UI.trep=false;render();scrollTo(0,0)},
+  trepclose:()=>{UI.trep=false;UI.rem=null;render();scrollTo(0,0)},
   repgdoc:async d=>{if(UI.repBusy)return;const me=meT(),mine=mineFor(me),R=repData(me,mine,d.c,d.b);
     (UI.repErr??={})[R.key]=null;UI.repBusy=true;render();
     try{await REPQ.flush();let D;try{D=await loadDocx()}catch(x){throw{t:"Couldn't load the Word builder.",m:"Check your connection and try again."}}
@@ -187,6 +187,23 @@ const ACT={
       (DB.repDocs??={})[R.key]={id:r.id,url:r.url,at:fmt(r.at),by:r.by};toast("Google Doc created in Batch Reports.")}
     catch(e){if(!(e&&e.error==="auth"))UI.repErr[R.key]=e&&e.t?e:{t:"The Google Doc wasn't created.",m:(e&&e.message)||"Try again in a moment.",folder:true}}
     finally{UI.repBusy=false;render()}},
+  remopen:d=>{const me=meT(),mine=mineFor(me),R=repData(me,mine,d.c,d.b);
+    UI.rem={key:R.key,c:d.c,b:d.b,data:null,off:new Set(),extra:"",subject:`${R.title} - Batch ${R.wk}`,msg:remMsg(R),busy:"",err:"",res:""};render();
+    SRV.call("repEmail",{do:"preview",c:d.c,b:d.b,centers:remCenters(R).map(x=>x.name)}).then(r=>{if(UI.rem&&UI.rem.key===R.key){UI.rem.data=r;render()}},e=>{if(UI.rem&&UI.rem.key===R.key){UI.rem.err=(e&&e.message)||"Couldn't load the contacts. Try again.";render()}})},
+  remclose:()=>{UI.rem=null;render()},
+  remsend:async d=>{remKeep();const S=UI.rem;if(!S||!S.data||S.busy)return;const test=d.v==="test",me=meT(),mine=mineFor(me),R=repData(me,mine,S.c,S.b),to=test?[]:remTo(S);
+    if(!test){if(!to.length){toast("Tick at least one address.");return}
+      if(S.data.sent&&!confirm("This report was already emailed on "+fmt(S.data.sent.at)+" by "+S.data.sent.by+". Send it again?"))return;
+      if(!confirm("Send the report to "+to.length+" address"+(to.length===1?"":"es")+(S.data.bcc.length?" (BCC: "+S.data.bcc.length+")":"")+" now?"))return}
+    S.busy=test?"test":"send";S.err="";S.res="";render();
+    try{await REPQ.flush();let D;try{D=await loadDocx()}catch(x){throw new Error("Couldn't load the Word builder. Check your connection and try again.")}
+      const blob=await buildDocx(D,R),title=`${R.title} - Batch ${R.wk} - ${COURSE[S.c]}`;
+      const r=await SRV.call("repEmail",{do:"send",test,c:S.c,b:S.b,title,name:batchLab(+S.b),b64:b64(await blob.arrayBuffer()),to,subject:S.subject,msg:S.msg});
+      (DB.repDocs??={})[R.key]={id:r.id,url:r.url,at:fmt(r.at),by:r.by};
+      if(test)S.res=`Test sent to ${r.to[0]}. Check your inbox (and the spam folder).`;else{S.data.sent=r.sent;S.res=`Sent to ${r.to.length} address${r.to.length===1?"":"es"}${r.bcc.length?` with ${r.bcc.length} in BCC`:""}.`}
+      toast(test?"Test email sent.":"Report emailed.")}
+    catch(e){if(!(e&&e.error==="auth"))S.err=(e&&e.message)||"The email wasn't sent. Try again."}
+    finally{S.busy="";render()}},
   repdocx:async d=>{const me=meT(),mine=mineFor(me),R=repData(me,mine,d.c,d.b);toast("Preparing the Word file\u2026");
     try{const D=await loadDocx(),blob=await buildDocx(D,R),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=`${R.title} - Batch ${R.wk} - ${COURSE[d.c]}.docx`;
       document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},5000);toast("Word file ready. If it didn't download, use Create Google Doc and download it from Google Docs.")}
