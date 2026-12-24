@@ -9,6 +9,7 @@ const lic=(n,s=18)=>`<svg class="mgic" width="${s}" height="${s}" viewBox="0 0 2
 /* ---------- Full redesign, stage 1 (24 Dec 2026; mockups: Design canvas "STAR LMS redesign", page Teacher) ----------
    Laptop: a glass side menu (Home, My Courses, Pathways, Tasks, Sessions, Weekly case, STAR Library, Profile) and one page.
    Phone: the same pages from bottom tabs (Home, Courses, Pathways, Tasks, Me). Only the layout changes: every rule, state and save is the existing one. */
+const stBrand=()=>{const im=document.querySelector("header .brand img, header .logo");return `<div class="stbrand">${im&&im.src?`<img src="${im.src}" alt="Sparks English">`:"<b>Sparks English</b>"}<span>STAR LMS</span></div>`};
 const LIB_URL=()=>String((C0.settings&&C0.settings.LibraryLink)||"https://starlibrary.pages.dev/");
 const lhSecs=u=>{const cs=myCourses(u),ck=chkAud(u)?chkSum(u):null,hasT=cs.includes("onb")&&TASKS.length>0;
   return [{v:"home",l:"Home",ic:"home"},{v:"courses",l:"My Courses",ic:"book"},...(ck?[{v:"chk",l:"Pathways",ic:"route",n:ck.overdue?"!":ck.ret||"",bad:ck.overdue}]:[]),
@@ -23,7 +24,7 @@ function learnerHub(){
   const s=UI.lsec||(UI.course?"c:"+UI.course:"home"), cur=s.startsWith("c:")?"courses":s;
   const item=m=>`<button type="button" class="mgi" data-act="lnav" data-v="${m.v}" aria-current="${cur===m.v?"page":"false"}">${lic(m.ic)}<span>${esc(m.l)}</span>${m.n?`<b class="mgn ${m.bad?"bad":""}">${m.n}</b>`:""}</button>`;
   const lib=`<a class="mgi" href="${esc(LIB_URL())}" target="_blank" rel="noopener">${lic("lib")}<span>STAR Library</span><small class="stx" aria-hidden="true">\u2197</small></a>`;
-  const nav=`<nav class="mgnav lhnav stnav" aria-label="Your STAR"><div class="mgh">Menu</div>${secs.map(item).join("")}${lib}<div class="stgrow"></div>${item({v:"profile",l:"Profile",ic:"user"})}</nav>`;
+  const nav=`<nav class="mgnav lhnav stnav" aria-label="Your STAR">${stBrand()}<div class="mgh">Menu</div>${secs.map(item).join("")}${lib}<div class="stgrow"></div>${item({v:"profile",l:"Profile",ic:"user"})}</nav>`;
   const body=s==="weekly"?pwTeacherView():s==="profile"?profileView(u):s==="chk"?pathwaysView(u):s==="courses"?coursesView(u):s==="tasks"?tasksView(u):s==="sessions"?sessionsView(u):s.startsWith("c:")?teacherView():learnerHome(u);
   const tabs=[{v:"home",l:"Home",ic:"home"},{v:"courses",l:"Courses",ic:"book"},...secs.filter(m=>m.v==="chk"||m.v==="tasks").map(m=>({...m,l:m.v==="chk"?"Pathways":"Tasks"})),{v:"profile",l:"Me",ic:"user"}];
   const bar=`<nav class="sttabs" aria-label="Your STAR">${tabs.map(m=>`<button type="button" data-act="lnav" data-v="${m.v}" aria-current="${cur===m.v?"page":"false"}">${lic(m.ic,20)}<span>${esc(m.l)}</span>${m.n?`<b class="mgn ${m.bad?"bad":""}">${m.n}</b>`:""}</button>`).join("")}</nav>`;

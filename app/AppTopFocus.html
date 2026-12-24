@@ -164,7 +164,7 @@ function trShell(body){
   const menu=[{v:"home",l:"Dashboard",ic:"home"},{v:"review",l:"Review",ic:"task",n:nrev||""},{v:"users",l:"Teachers",ic:"user"},{v:"courses",l:"Courses",ic:"book"},
     ...(D.me&&D.me.master?[{v:"centers",l:"Centers",ic:"people"}]:[]),...(pwTrainerOk()?[{v:"weekly",l:"Weekly cases",ic:"spark"}]:[])];
   const item=m=>`<button type="button" class="mgi" data-act="ttab" data-v="${m.v}" aria-current="${cur===m.v?"page":"false"}">${lic(m.ic)}<span>${esc(m.l)}</span>${m.n?`<b class="mgn">${m.n}</b>`:""}</button>`;
-  const nav=`<nav class="mgnav lhnav stnav" aria-label="Trainer menu"><div class="mgh">Menu</div>${menu.map(item).join("")}<div class="stgrow"></div>${item({v:"settings",l:"Settings",ic:"gear"})}</nav>`;
+  const nav=`<nav class="mgnav lhnav stnav" aria-label="Trainer menu">${stBrand()}<div class="mgh">Menu</div>${menu.map(item).join("")}<div class="stgrow"></div>${item({v:"settings",l:"Settings",ic:"gear"})}</nav>`;
   const tabs=[menu[0],menu[1],menu[2],menu[3],{v:"settings",l:"More",ic:"gear"}];
   const bar=`<nav class="sttabs" aria-label="Trainer menu">${tabs.map(m=>`<button type="button" data-act="ttab" data-v="${m.v}" aria-current="${cur===m.v?"page":"false"}">${lic(m.ic,20)}<span>${esc(m.l)}</span>${m.n?`<b class="mgn">${m.n}</b>`:""}</button>`).join("")}</nav>`;
   const more=menu.filter(m=>m.v==="centers"||m.v==="weekly");
