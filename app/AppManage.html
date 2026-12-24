@@ -422,7 +422,7 @@ const MG_ROWS={
   OnboardingTasks:{title:"Onboarding tasks",sub:"Tasks participants submit as a link, shown after a module.",of:(r,P)=>r.ProgramID===P,sort:"No",label:r=>r.Title,
     fields:[["Title","Title"],["No","Number","number"],["Focus","Focus"],["ShownAfterItem","Shown after item (ID)"],["SubmissionType","Submission type"],["Instructions","Instructions","area"],["ResourceURL","Resource link","url"]],newId:P=>P+"-T",fixed:{ProgramID:1}},
   ChecklistItems:{title:"New Hire Checklist",sub:"The tasks teachers and centers tick off in the first weeks. Set Status to Off to hide one that already has records.",of:()=>true,sort:"Order",label:r=>r.Task,
-    fields:[["Task","Task"],["Section","Section"],["Order","Order","number"],["Who","Who does it"],["Required","Required (Yes/No)"],["Approval","Approval"],["AutoFrom","Done automatically from"],["Status","Status"],["TeacherText","Text for teachers","area"],["CenterText","Text for centers","area"],["Links","Links (Label | https://..., one per line)","area"]],newId:()=>"CHK-"}
+    fields:[["Task","Task"],["Section","Section"],["Order","Order","number"],["Who","Who does it"],["Required","Required (Yes/No)"],["Approval","Approval"],["AutoFrom","Done automatically from"],["Status","Status"],["TeacherText","Text for teachers","area"],["CenterText","Text for centers","area"],["Links","Links (Label | https://..., one per line)","area"],["Rubric","Rubric: parts scored 1-4 when the center signs off, with weights in % (e.g. Teaching Preparation 30 | Classroom Management 40 | Persona 30). Empty = no scores.","area"]],newId:()=>"CHK-"}
 };
 function mgRowsView(tab,c){
   const T=MG_ROWS[tab], R=mgRows(tab), P=MG_P[c];
