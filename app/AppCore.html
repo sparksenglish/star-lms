@@ -24,7 +24,7 @@ const ITEMS=C0.items.filter(r=>SN[r.SessionID]).sort((a,b)=>SN[a.SessionID]-SN[b
 function mkItem(r){
   let code=String(r.Code==null?"":r.Code);if(/^\d+$/.test(code))code+=".0";
   const it={id:r.ItemID,s:SN[r.SessionID],code,title:String(r.Title||""),type:r.Type,dur:num(r.DurationMin,0),pre:sp(r.Prerequisites,/[,\s]+/),desc:String(r.Description||""),slides:r.SlidesURL||"",
-    rule:RULE_OF[r.CompletionRule]||r.CompletionRule,retake:r.RetakeRule||"",pass:num(r.PassPct,null),fmt:String(r.Format||""),from:num(r.BatchFrom,0),before:num(r.BatchBefore,0),rep:String(r.Replaces||"")};
+    rule:RULE_OF[r.CompletionRule]||r.CompletionRule,retake:r.RetakeRule||"",pass:num(r.PassPct,null),fmt:String(r.Format||""),from:num(r.BatchFrom,0),before:num(r.BatchBefore,0),rep:String(r.Replaces||""),sid:String(r.SessionID||"")};
   if(CPMODE&&r.Type==="reflection"&&PMAP[r.ProgramID]==="psr"&&it.title==="Session reflection")it.title="Checkpoint reflection";
   if(r.MeetURL)it.meet=String(r.MeetURL);
   return it}
@@ -370,10 +370,15 @@ let QSEQ=10;
 const qWhere=q=>{const it=BY[q.item];return `${it.code} ${short(it)} \u00b7 slide ${q.slide}`};
 function qList(list,trainer){return `<div class="stack" style="gap:8px">${list.slice().sort((a,b)=>a.item.localeCompare(b.item)||a.slide-b.slide).map(q=>`<div class="qrow"><div style="min-width:0"><div class="muted" style="font-size:12px">${trainer&&q.u?`<b style="color:var(--fg)">${esc(UBY[q.u].name)}</b> \u00b7 `:""}${esc(qWhere(q))} \u00b7 ${fmt(q.at)}</div><div>${esc(q.text)}</div></div>${q.status==="discussed"?`<span class="chip c-done">Discussed</span>`:trainer?`<button class="btn btn-g" data-act="qdone" data-u="${q.u}" data-v="${q.id}" style="padding:6px 12px">Mark discussed</button>`:`<span class="chip">Open</span>`}</div>`).join("")}</div>`}
 /* ---------- Rules ---------- */
+/* Presale overrides (24 Dec 2026, server psrplus.js): C1-C5 / D (Demo day) Mark done or Excuse count the checkpoint's steps as done; ALL clear = the whole course */
+const ovKey=sid=>{const m=/^PSR-C([1-5])$/.exec(String(sid||""));return m?"C"+m[1]:sid==="PSR-S5"?"D":""};
+const ovOf=u=>((DB.ovr||{})[u])||{};
+function ovDoneIt(u,it){if(!it||cOf(it)!=="psr")return false;const o=ovOf(u);if(o.ALL&&o.ALL.kind==="clear")return true;const k=ovKey(it.sid),x=k&&o[k];return !!x&&(x.kind==="done"||x.kind==="excuse")}
 function isDone(u,it){
   if(aoP(u)&&cOf(it)==="onb") return true;
   if(it.rule==="optional") return !!((DB.reflections[u]||{})[it.id]);
   if(it.rule==="submitted_task") return !!taskSub(u,it.id);
+  if(ovDoneIt(u,it)) return true;   /* 24 Dec 2026: an L&D override (Presale) */
   if(it.rule==="reflected") return !!((DB.reflections[u]||{})[it.id])||!!(((DB.rwaived||{})[u]||{})[it.id]);
   if(it.rule==="self_confirmed") return !!((DB.joined||{})[u]||{})[it.id]||!!TR(u,it.id);
   if(it.rule==="trainer_marked") return !!TR(u,it.id);
