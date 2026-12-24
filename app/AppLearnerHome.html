@@ -62,12 +62,24 @@ function lhWeekHtml(wk){
 function lhLive(u){const out=[];for(const c of myCourses(u)){if(!cOpen(u,c))continue;
   for(const it of lmsItems(c,u)){if(it.rule!=="self_confirmed")continue;const t=Math.max(openAt(u,it),0);out.push({it,c,t,done:isDone(u,it),lock:timeLock(u,it)||blockers(u,it).length>0})}}
   return out}
+/* A slide picture for an item: the slide the teacher is on (or the first one with a picture) */
+const itemThumbRef=(it,i)=>{if(!it)return "";const L=PARTS[it.id]||[];const p=(i!=null&&L[i]&&L[i].img&&String(L[i].img).startsWith("drv:"))?L[i]:L.find(x=>x.img&&String(x.img).startsWith("drv:"));return p?p.img:""};
+/* Learning activity: minutes of learning finished on each of the last 7 days (modules by their length, tests by their time, reflections 5, tasks 15) */
+function lhActivity(u){const day=t=>{const d=new Date(t);d.setHours(0,0,0,0);return +d},today=day(Date.now()),D=[...Array(7)].map((_,k)=>({t:today-(6-k)*DAY,m:0}));
+  const add=(t,m)=>{if(!t)return;const x=D.find(d=>d.t===day(t));if(x)x.m+=m};
+  Object.entries(DB.progress[u]||{}).forEach(([id,p])=>{const it=BY[id];if(p&&p.done&&it)add(p.done,Math.round(it.secs?it.secs/60:it.dur||5))});
+  Object.values(DB.attempts[u]||{}).forEach(L=>(L||[]).forEach(a=>add(a.at,a.dur?Math.max(1,Math.round(a.dur/60000)):5)));
+  Object.values(DB.reflections[u]||{}).forEach(r=>add(r&&r.at,5));Object.values((DB.tasks||{})[u]||{}).forEach(r=>add(r&&r.at,15));
+  return D}
+function lhActivityCard(u){const D=lhActivity(u),max=Math.max(30,...D.map(d=>d.m)),tot=D.reduce((a,d)=>a+d.m,0);
+  return `<section class="mgcard stcard"><div class="stch"><h2>Learning activity</h2><span class="mgchip">Last 7 days</span></div><p class="muted stsub">${tot?`${tot} minutes of learning this week`:"Nothing finished this week yet. Every module, test and task counts."}</p>
+   <div class="stchart" role="img" aria-label="Minutes of learning per day, last 7 days: ${D.map(d=>new Date(d.t).toLocaleDateString("en-GB",{weekday:"short"})+" "+d.m).join(", ")}">${D.map((d,k)=>`<div class="stcol2"><span class="stval">${d.m?d.m+"m":""}</span><i class="${k===6?"today":""}" style="height:${Math.max(4,Math.round(d.m/max*120))}px"></i><small>${esc(new Date(d.t).toLocaleDateString("en-GB",{weekday:"short"}))}</small></div>`).join("")}</div></section>`}
 const lhTaskSt=(u,t)=>{const r=taskSub(u,t.id),d=taskDue(u);
   if(r&&r.status==="Approved")return ["c-done","Reviewed"];if(r&&r.status==="Needs revision")return ["c-bad","Revise"];if(r)return ["c-wait","Sent"];
   if(!taskOpen(u,t))return ["","Not yet"];return Date.now()>d?["c-bad","Overdue"]:["c-progress","Due "+fmtDay(d)]};
 function lhTaskRows(u){return TASKS.map(t=>{const [cc,ll]=lhTaskSt(u,t),op=taskOpen(u,t),r=taskSub(u,t.id);
   const sub=r&&r.status==="Approved"?"Reviewed":r&&r.status==="Needs revision"?"Your trainer asked for changes":r?"Sent \u00b7 waiting for review":op?"Due "+fmtDay(taskDue(u))+", 23:59":"Opens after "+short(BY[t.after]);
-  return `<button type="button" class="sttask" ${op?`data-act="opentask" data-id="${esc(t.id)}"`:"disabled"}><span class="stt n${t.n}" aria-hidden="true">T${t.n}</span><span class="sttx"><b>${esc(t.title)}</b><small class="muted">${esc(sub)}</small></span><span class="chip ${cc}">${esc(ll)}</span></button>`}).join("")}
+  return `<button type="button" class="sttask" ${op?`data-act="opentask" data-id="${esc(t.id)}"`:"disabled"}><span class="stt n${t.n}" aria-hidden="true">${itemThumbRef(BY[t.after])?`<img ${mimg(itemThumbRef(BY[t.after]))} alt="">`:""}<b>T${t.n}</b></span><span class="sttx"><b>${esc(t.title)}</b><small class="muted">${esc(sub)}</small></span><span class="chip ${cc}">${esc(ll)}</span></button>`}).join("")}
 function learnerHome(u){
   if(UBY[u]&&UBY[u].weeklyOnly)return `<div class="mgtitle"><div><h1>Welcome, ${esc(UBY[u].name.split(" ")[0])}</h1><p class="muted">${esc(UBY[u].center)} \u00b7 Presale weekly case study</p></div></div>
    <div class="stack lhone">${pwHomeCard()||(UI.pw?`<p class="muted">The weekly case study is not open yet.</p>`:mgWait("Opening\u2026"))}</div>`;   /* added by a trainer for the weekly case only (11 Dec 2026) */
@@ -75,7 +87,8 @@ function learnerHome(u){
   /* continue card */
   let cont;
   if(nx){const {c,n}=nx, pct=coursePct(u,c), lock=timeLock(u,n);
-    cont=`<section class="sthero"><small>${lock?"COMING UP":"CONTINUE LEARNING"} \u00b7 ${esc(COURSE[c]).toUpperCase()}</small><h2>${esc(n.title)}</h2><p>${esc(sFull(n.s))} \u00b7 ${esc(KN(n)||"")} \u00b7 ${durTxt(n)}</p>
+    const tr=itemThumbRef(n,P(u,n.id).part)||courseThumbRef(c,u);
+    cont=`<section class="sthero">${tr?`<img class="sththumb" ${mimg(tr)} alt="">`:""}<small>${lock?"COMING UP":"CONTINUE LEARNING"} \u00b7 ${esc(COURSE[c]).toUpperCase()}</small><h2>${esc(n.title)}</h2><p>${esc(sFull(n.s))} \u00b7 ${esc(KN(n)||"")} \u00b7 ${durTxt(n)}</p>
       <div class="stbar"><span>Course progress</span><b class="num">${pct}%</b></div><div class="stprog"><i style="width:${pct}%"></i></div>
       ${lock?`<div class="row" style="gap:10px"><span class="mgchip">Opens ${esc(dayTxt(openAt(u,n)))}</span><button class="btn btn-y" data-act="lnav" data-v="c:${c}">See the course</button></div>`:`<button class="btn btn-y" data-act="lgo" data-c="${c}" data-id="${n.id}">${n.type==="module"&&P(u,n.id).started?"Continue":"Start"} \u2192</button>`}</section>`}
   else cont=`<section class="sthero"><small>ALL CAUGHT UP</small><h2>${cs.some(c=>!cOpen(u,c))?"Nothing to do right now":"You've finished your courses"}</h2><p>Every module stays open to read again.</p><button class="btn btn-y" data-act="lnav" data-v="courses">My Courses \u2192</button></section>`;
@@ -85,7 +98,8 @@ function learnerHome(u){
   if(hasT)tiles.push(["Tasks reviewed",TASKS.filter(t=>taskSub(u,t.id)?.status==="Approved").length,TASKS.length]);
   const lv=lhLive(u);if(lv.length)tiles.push(["Online sessions attended",lv.filter(x=>x.done).length,lv.length]);
   if(ck)tiles.push(["Pathway steps",ck.done,ck.req]);
-  const tilesH=tiles.length?`<div class="sttiles">${tiles.map(([l,a,b])=>`<div class="sttile"><small>${esc(l)}</small><b class="num">${a}<span> / ${b}</span></b></div>`).join("")}</div>`:"";
+  const TIC={"Sessions done":"book","Tasks reviewed":"task","Online sessions attended":"meet","Pathway steps":"route"};
+  const tilesH=tiles.length?`<div class="sttiles">${tiles.map(([l,a,b])=>`<div class="sttile"><div class="row" style="gap:10px;flex-wrap:nowrap"><span class="stic">${lic(TIC[l]||"book",18)}</span><small>${esc(l)}</small></div><b class="num">${a}<span> / ${b}</span></b></div>`).join("")}</div>`:"";
   /* your pathway: the next 3 checklist steps */
   let path="";
   if(ck){const nxt=CHK.filter(i=>i.req&&!CHKCLOSED.has(chkSt(u,i))).slice(0,3);
@@ -97,7 +111,7 @@ function learnerHome(u){
   const sess=nl?`<section class="stlive"><span class="stpill">${nl.lock?"Opens "+esc(dayTxt(nl.t)):"\u25cf Open now"}</span><b>${esc(nl.it.title)}</b><small>${esc(COURSE[nl.c])} \u00b7 ${esc(sFull(nl.it.s))}</small>${nl.it.meet&&!nl.lock?`<a class="btn stbtnw" href="${esc(nl.it.meet)}" target="_blank" rel="noopener">Join \u2192</a>`:`<button class="btn stbtnw" data-act="lnav" data-v="sessions">All sessions</button>`}</section>`:"";
   const side=sess||tasks?`<div class="stcol">${sess}${tasks}</div>`:"";
   return `<div class="mgtitle"><div><h1>Hello, ${esc(user.name.split(" ")[0])}</h1><p class="muted">${esc(user.center)} \u00b7 ${esc(user.path)}</p></div></div>
-   <div class="stack lhone">${pwHomeCard()}${hoCard(u)}${lhNews(u)}<div class="sttop">${cont}${tilesH}</div><div class="stgrid">${path||`<section class="mgcard stcard"><div class="stch"><h2>My courses</h2><button class="link" data-act="lnav" data-v="courses">All \u2192</button></div>${cs.map(c=>lhCourseRow(u,c)).join("")}</section>`}${side}</div></div>`;
+   <div class="stack lhone">${pwHomeCard()}${hoCard(u)}${lhNews(u)}<div class="sttop">${cont}${tilesH}</div><div class="stgrid"><div class="stcol">${lhActivityCard(u)}${path||`<section class="mgcard stcard"><div class="stch"><h2>My courses</h2><button class="link" data-act="lnav" data-v="courses">All \u2192</button></div>${cs.map(c=>lhCourseRow(u,c)).join("")}</section>`}</div>${side}</div></div>`;
 }
 function lhCourseRow(u,c){const lock=!cOpen(u,c),pct=coursePct(u,c),n=nextItem(u,c);
   return `<button type="button" class="ststep" data-act="lnav" data-v="c:${c}" ${lock?"disabled":""}><span class="stno">${lock?lic("lock",16):lic("book",16)}</span><span class="sttx"><b>${esc(COURSE[c])}</b><small class="muted">${lock?(c==="onb"?"Starts "+esc(dayTxt(UBY[u].batch)):"Opens after Academic Onboarding"):!n?"Completed":pct+"% done"}</small></span></button>`}
