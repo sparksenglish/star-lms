@@ -33,12 +33,17 @@ function chkSubForm(it,self,r){return `<div class="chkf">
   <div class="chkg chkw"><label class="eyebrow" for="chknote">Note (optional)</label><textarea class="inp" id="chknote" rows="2" maxlength="1000">${esc(r&&r.note||"")}</textarea></div>
   <div class="chkg chkw"><label class="eyebrow" for="chkurl">Attachment (optional)</label><input class="inp" id="chkurl" type="url" maxlength="500" value="${esc(r&&r.url||"")}" placeholder="Paste a Google Drive or Docs link (https://...)"><small class="muted" style="font-size:12.5px">Attach your documentation such as pictures, documents or a reflection form. Upload it to Google Drive, share it as "Anyone with the link", then paste the link here.</small></div>
   <div class="row chkw" style="gap:8px"><button class="btn btn-y" data-act="chksub" data-v="${esc(it.id)}">${self?"Mark as done":"Submit for approval"}</button><button class="btn btn-g" data-act="chkcancel">Cancel</button></div></div>`}
-/* Rubric (24 Dec 2026): items with ChecklistItems.Rubric are scored 1-4 per part when approved; overall = weighted average, band as the master rubric. */
-const chkOv=(rub,sc)=>rub.length&&sc&&rub.every((_,i)=>sc[i])?Math.round(rub.reduce((a,x,i)=>a+sc[i]*x.w,0)*100)/100:0;
-const chkBandOf=o=>o>3.4?"High Impact":o>=3?"Proficient":o>=1.9?"Developing":"Critical";
-function chkRubForm(it){const F=UI.chkF,rub=it.rub||[];if(!rub.length)return "";F.sc??=[];const ov=chkOv(rub,F.sc);
-  return `<div class="chkg chkw chkrub"><span class="eyebrow">Rubric · 1 Not yet · 2 Developing · 3 Good · 4 Excellent</span>${rub.map((x,i)=>`<div class="chkrr"><span><b>${esc(x.a)}</b> <small class="muted">${Math.round(x.w*100)}%</small></span><span class="chksc" role="group" aria-label="${esc(x.a)}">${[1,2,3,4].map(v=>`<button type="button" class="chkscb" data-act="chksc" data-i="${i}" data-v="${v}" aria-pressed="${F.sc[i]===v}">${v}</button>`).join("")}</span></div>`).join("")}
-   <div class="chkrr"><b>Overall</b><span class="num">${ov?`<b>${ov.toFixed(2)}</b> / 4 · ${esc(chkBandOf(ov))}`:`<span class="muted">Score every part to approve</span>`}</span></div></div>`}
+/* Rubric (24 Dec 2026): items with ChecklistItems.Rubric are scored when approved. Parts 1-4: overall = weighted average, master rubric bands.
+   "Yes/Partially/No:" rubrics (PTM): each part Yes / Partially / No, overall = weighted %, PTM bands (90 / 76 / 48). */
+const chkYpn=rub=>!!(rub[0]&&rub[0].k==="ypn");
+const chkOv=(rub,sc)=>{if(!rub.length||!sc||!rub.every((_,i)=>sc[i]!=null))return null;const o=rub.reduce((a,x,i)=>a+sc[i]*x.w,0);return chkYpn(rub)?Math.round(o*100):Math.round(o*100)/100};
+const chkBandOf=(rub,o)=>chkYpn(rub)?(o>=90?"High Impact":o>=76?"Proficient":o>=48?"Developing":"Critical"):o>3.4?"High Impact":o>=3?"Proficient":o>=1.9?"Developing":"Critical";
+const chkOvTxt=(rub,o)=>chkYpn(rub)?o+"%":Number(o).toFixed(2)+" / 4";
+const YPN=[[1,"Yes"],[0.5,"Partially"],[0,"No"]],ypnL=v=>(YPN.find(x=>x[0]===v)||[0,"\u2014"])[1];
+function chkRubForm(it){const F=UI.chkF,rub=it.rub||[];if(!rub.length)return "";F.sc??=[];const ov=chkOv(rub,F.sc),y=chkYpn(rub);
+  const opts=y?YPN:[1,2,3,4].map(v=>[v,String(v)]);
+  return `<div class="chkg chkw chkrub"><span class="eyebrow">Rubric \u00b7 ${y?"Yes \u00b7 Partially \u00b7 No":"1 Not yet \u00b7 2 Developing \u00b7 3 Good \u00b7 4 Excellent"}</span>${rub.map((x,i)=>`<div class="chkrr"><span><b>${esc(x.a)}</b> <small class="muted">${Math.round(x.w*100)}%</small></span><span class="chksc" role="group" aria-label="${esc(x.a)}">${opts.map(([v,l])=>`<button type="button" class="chkscb ${y?"w":""}" data-act="chksc" data-i="${i}" data-v="${v}" aria-pressed="${F.sc[i]===v}">${l}</button>`).join("")}</span></div>`).join("")}
+   <div class="chkrr"><b>Overall</b><span class="num">${ov!=null?`<b>${esc(chkOvTxt(rub,ov))}</b> \u00b7 ${esc(chkBandOf(rub,ov))}`:`<span class="muted">Score every part to approve</span>`}</span></div></div>`}
 function chkRevForm(it,m,st){const na=m==="na",F=UI.chkF||{};return `<div class="chkf">
   ${na?"":chkRubForm(it)+`<div class="chkg"><label class="eyebrow" for="chkappr">ST or TL who checked it</label><input class="inp" id="chkappr" maxlength="80" autocomplete="off" placeholder="Name (needed to approve)" value="${esc(F.appr||"")}"></div>`}
   <div class="chkg chkw"><label class="eyebrow" for="chkcmt">${na?"Why this item doesn't apply":"Comment (needed to return)"}</label><textarea class="inp" id="chkcmt" rows="2" maxlength="1000">${esc(F.cmt||"")}</textarea></div>
@@ -52,7 +57,7 @@ function chkRow(u,it,view,pst){
   if(r&&(st==="approved"||st==="na"))m.push((st==="approved"?"Approved":"Closed")+(r.appr?" \u00b7 checked by "+r.appr:"")+(r.by?" \u00b7 "+r.by:"")+(r.at?" \u00b7 "+fmtDay(r.at):""));
   const links=(it.links||[]).length?`<div class="chkl">${it.links.map(l=>`<a href="${esc(l.u)}" target="_blank" rel="noopener">${esc(l.l)} \u2197</a>`).join("")}</div>`:"";
   const ev=r&&st!=="todo"&&it.appr!=="auto"&&(r.note||r.url)?`<p class="chkm">${r.note?esc(r.note):""}${r.url?` <a href="${esc(r.url)}" target="_blank" rel="noopener">Attachment \u2197</a>`:""}</p>`:"";
-  const sc=r&&(r.sc||[]).length&&(it.rub||[]).length?`<p class="chkm chksco">Scores: ${(it.rub||[]).map((x,i)=>esc(x.a)+" <b>"+(r.sc[i]||"\u2014")+"</b>").join(" \u00b7 ")}${r.ov?` \u00b7 Overall <b>${Number(r.ov).toFixed(2)}</b>${r.band?" ("+esc(r.band)+")":""}`:""}</p>`:"";
+  const sc=r&&(r.sc||[]).length&&(it.rub||[]).length?`<p class="chkm chksco">Scores: ${(it.rub||[]).map((x,i)=>esc(x.a)+" <b>"+(r.sc[i]==null?"\u2014":chkYpn(it.rub)?ypnL(r.sc[i]):r.sc[i])+"</b>").join(" \u00b7 ")}${r.ov!=null&&r.band?` \u00b7 Overall <b>${esc(chkOvTxt(it.rub,r.ov))}</b> (${esc(r.band)})`:""}</p>`:"";
   const cm=r&&r.cmt&&st!=="todo"?`<p class="chkm chkcmt">${st==="ret"?"Returned: ":st==="na"?"Not applicable: ":st==="approved"?"Comment: ":""}${esc(r.cmt)}</p>`:"";
   let act="";
   if(view==="teacher"&&it.appr!=="auto"){const self=pst||it.appr==="optional";
