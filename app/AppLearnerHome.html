@@ -117,7 +117,17 @@ function sessionsView(u){const L=lhLive(u).sort((a,b)=>a.t-b.t);
   return `<div class="mgtitle"><div><h1>Sessions</h1><p class="muted">Your online sessions. Join from here when they open.</p></div></div>
   <section class="mgcard stcard">${L.length?L.map(x=>{const d=new Date(x.t||Date.now());return `<div class="ststep"><span class="lhdate"><b class="num">${d.getDate()}</b><small>${d.toLocaleDateString("en-GB",{weekday:"short"})}</small></span><span class="sttx"><b>${esc(x.it.title)}</b><small class="muted">${esc(COURSE[x.c])} \u00b7 ${esc(sFull(x.it.s))}</small></span>${x.done?`<span class="chip c-done">Attended</span>`:x.lock?`<span class="chip">Opens ${esc(dayTxt(x.t))}</span>`:x.it.meet?`<a class="btn btn-y" href="${esc(x.it.meet)}" target="_blank" rel="noopener">Join</a>`:`<button class="btn btn-g" data-act="lgo" data-c="${x.c}" data-id="${x.it.id}">Open</button>`}</div>`}).join(""):`<p class="muted" style="margin:0">No online sessions in your courses right now.</p>`}</section>`}
 /* Pathways: the New Hire Checklist under its new name (the checklist page itself is unchanged) */
-function pathwaysView(u){return `<div class="mgtitle"><div><h1>Pathways</h1><p class="muted">New Teacher Pathway \u00b7 your New Hire Checklist, step by step.</p></div></div>${chkView(u)}`}
+function pathwaysView(u){const v=UI.pwv==="course"?"course":"list";
+  const sw=`<div class="mgpills stsw" role="tablist" aria-label="View"><button class="mgpill" role="tab" aria-selected="${v==="list"}" data-act="pwv" data-v="list">Checklist view</button><button class="mgpill" role="tab" aria-selected="${v==="course"}" data-act="pwv" data-v="course">By course</button></div>`;
+  return `<div class="mgtitle"><div><h1>Pathways</h1><p class="muted">New Teacher Pathway \u00b7 your New Hire Checklist, step by step.</p></div><span class="sp">${sw}</span></div>${v==="course"?pathCourses(u):chkView(u)}`}
+/* By course: each checklist section as one course of the New Teacher Pathway (SLSA, the optional section, left out) */
+function pathCourses(u){const secs=[...new Set(CHK.filter(i=>i.appr!=="optional").map(i=>i.sec))];
+  const card=(sec,k)=>{const its=CHK.filter(i=>i.sec===sec&&i.appr!=="optional"),st=its.map(i=>chkSt(u,i)),dn=st.filter(x=>CHKCLOSED.has(x)).length,w=st.filter(x=>x==="wait").length,r=st.filter(x=>x==="ret").length,pct=its.length?Math.round(dn/its.length*100):0;
+    const name=k===0&&/onboarding/i.test(sec)?"Academic Onboarding":sec.replace(/^\d+\.\s*/,"");
+    const chip=dn===its.length?`<span class="chip c-done">Done</span>`:r?`<span class="chip c-bad">${r} returned</span>`:w?`<span class="chip c-wait">${w} waiting for center</span>`:dn?`<span class="chip c-progress">In progress</span>`:`<span class="chip">Not started</span>`;
+    return `<button type="button" class="stpc" data-act="pwv" data-v="list"><span class="stpn n${k%7}">${k+1}</span><span class="sttx"><b>${esc(name)}</b><small class="muted">${its.length} step${its.length===1?"":"s"} \u00b7 ${dn} done</small><span class="stprog lt"><i style="width:${pct}%"></i></span></span>${chip}</button>`};
+  return `<div class="stpcs">${secs.map(card).join("")}</div>`}
+Object.assign(ACT,{pwv:d=>{UI.pwv=d.v;render();scrollTo(0,0)}});
 /* "New" notice (9 Dec 2026): items published for later batches that this person can still look at (optional for them), for 60 days after their first batch.
    Dismissed per item on this device. */
 const NEWS_KEY="starlms.newseen";
