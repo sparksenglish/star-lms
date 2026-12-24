@@ -950,7 +950,7 @@ body:has(.homodal){overflow:hidden}
 .st .stnav .mgi[aria-current="page"] .mgic{color:var(--on-navy)}
 .st .stgrow{min-height:24px;flex:1}
 .stx{margin-left:auto;color:var(--muted);font-size:12px}
-.lh.st .mgtitle h1{font-size:30px;font-weight:800;letter-spacing:-.01em}
+.lh.st .mgtitle h1{font-size:30px!important;font-weight:800!important;letter-spacing:-.01em!important}
 .sttop{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:18px;align-items:stretch}
 .sthero{border-radius:20px;padding:24px;background:linear-gradient(135deg,var(--navy),var(--navy-2));color:var(--on-navy);display:grid;gap:10px;align-content:start;box-shadow:0 10px 30px rgba(29,90,60,.22)}
 .sthero small{font-size:12px;font-weight:600;letter-spacing:.02em;color:var(--on-navy-muted)}
@@ -995,6 +995,11 @@ body:has(.homodal){overflow:hidden}
 .stcourse.locked .stcimg{background:var(--line);color:var(--muted)}
 .stcb{flex:1;min-width:0;display:grid;gap:8px;align-content:start}
 .stcb h2{margin:0;font-size:18px;font-weight:700}.stcb p{margin:0;font-size:13px}
+.lh.st .mgpanel h1{font-weight:800!important;letter-spacing:-.01em!important}
+.st5{grid-template-columns:repeat(5,minmax(0,1fr))}
+.stav{width:36px;height:36px;flex:none;border-radius:50%;background:var(--navy);color:var(--on-navy);display:grid;place-items:center;font-size:12px;font-weight:700}
+.st2 .stgrid .tf-card{background:var(--glass,var(--surface));backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);border:1px solid var(--glass-line,var(--line));box-shadow:var(--glass-shadow,none);border-radius:20px}
+.st .tf h1{font-size:30px;font-weight:800}
 .sttabs{display:none}
 .stmore{display:none}
 a.ststep{text-decoration:none}
@@ -1002,6 +1007,7 @@ a.ststep{text-decoration:none}
  .st{grid-template-columns:1fr}
  .st .stnav{display:none}
  .sttop,.stgrid{grid-template-columns:1fr}
+ .st5{grid-template-columns:repeat(2,minmax(0,1fr))}
  .stcourses{grid-template-columns:1fr}
  .stcourse{flex-direction:column}.stcimg{width:100%;height:84px}
  .stmore{display:grid;gap:8px}
