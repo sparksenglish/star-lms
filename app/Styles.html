@@ -964,7 +964,10 @@ body:has(.homodal){overflow:hidden}
 .stprog.lt{background:var(--line)}.stprog.lt i{background:var(--navy)}
 .sttiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 .sttile{border-radius:18px;padding:16px 18px;background:var(--glass,var(--surface));backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);border:1px solid var(--glass-line,var(--line));box-shadow:var(--glass-shadow,none);display:grid;gap:2px;align-content:center}
-.sttile small{font-size:12px;color:var(--muted);font-weight:500}
+.sttile small{font-size:13px;color:var(--muted);font-weight:500}
+.sttile{display:flex!important;align-items:center;justify-content:space-between;gap:12px}
+.sttile>.row{min-width:0}
+.sttile b{font-size:32px!important;flex:none;text-align:right}
 .sttile b{font-size:30px;font-weight:800;line-height:1.15}
 .sttile b span{font-size:16px;color:var(--muted);font-weight:600}
 .stgrid{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:18px;align-items:start}
@@ -1043,6 +1046,9 @@ body:has(.homodal){overflow:hidden}
 a.ststep{text-decoration:none}
 @media (max-width:900px){
  .sththumb{width:120px}
+ .sttiles:not(.st5){grid-template-columns:1fr;gap:10px}
+ .sttiles:not(.st5) .sttile{padding:12px 16px}
+ .sttiles:not(.st5) .sttile b{font-size:26px!important}
  .st{grid-template-columns:1fr}
  .st .stnav{display:none}
  .sttop,.stgrid{grid-template-columns:1fr}
