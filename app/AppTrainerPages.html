@@ -67,7 +67,7 @@ const PS=()=>{const S=(B.state&&B.state.settings)||{};return {days:Number.isFini
 const tpKey=s=>String(s||"").trim().toLowerCase();
 function psCenter(name){const P=PS(),c=P.list.find(x=>tpKey(x.center)===tpKey(name));if(!c||!c.confirmed||!c.opens)return {name:name||"No placement",known:false};
   const ready=c.opens-P.days*DAY,left=Math.ceil((ready-Date.now())/DAY),open=Math.ceil((c.opens-Date.now())/DAY);return {name,known:true,opens:c.opens,ready,left,openIn:open}}
-const psCleared=u=>psrDone(u);
+const psCleared=u=>psrDone(u)||!!TR(u,"PSR-5.2");   /* 24 Dec 2026: a Pass / Weak Pass demo clears the teacher even with steps not done (L&D override) */
 const psStarted=u=>{if(aoP(u)&&UBY[u].aoPassed>1&&!(DB.log[u]||[]).some(x=>x.id&&BY[x.id]&&cOf(BY[x.id])==="psr"))return UBY[u].aoPassed;const t=(DB.log[u]||[]).filter(x=>x.id&&BY[x.id]&&cOf(BY[x.id])==="psr").map(x=>x.t);return t.length?Math.min(...t):null};
 const psRisk=(C,list)=>{if(!C.known)return null;const n=list.filter(u=>!psCleared(u.id)).length;if(!n)return null;if(C.left<=7)return "tf-red";if(C.left<=14)return "tf-amber";return null};
 const psStatus=(C,list)=>{const n=list.filter(u=>!psCleared(u.id)).length;if(!C.known)return ["No warning until the opening date is confirmed",""];
@@ -128,7 +128,7 @@ function psCenterPage(me,mine,name){
 
 /* ---------- Course page: Academic Onboarding by batch, Presale by center ---------- */
 /* Course sub-tabs: same as before; Presale's first tab is "Centers" (Presale is grouped by center, not by batch). */
-function courseTabs(c){const ct=UI.ctab||"batches",rc=revCount(mineFor(meT()),c),t=[["batches",c==="psr"?"Centers":"Batches"],["content","Course content"],...(c==="psr"?[["toolkit","Presale Toolkit"]]:[]),...(c==="onb"&&!meT()?.isCenter?[["chk","New Hire Checklist"]]:[]),...pagesOf(c).map(p=>["pg:"+p.id,p.name+(p.status==="trainers"?" \u00b7 trainers only":"")])];
+function courseTabs(c){const ct=UI.ctab||"batches",rc=revCount(mineFor(meT()),c),t=[["batches",c==="psr"?"Centers":"Batches"],["content","Course content"],...(c==="psr"?[["miles","Milestones"],["toolkit","Presale Toolkit"]]:[]),...(c==="onb"&&!meT()?.isCenter?[["chk","New Hire Checklist"]]:[]),...pagesOf(c).map(p=>["pg:"+p.id,p.name+(p.status==="trainers"?" \u00b7 trainers only":"")])];
   return `<div class="filters noprint" role="tablist" aria-label="${esc(COURSE[c])}">${t.map(([k,l])=>`<button role="tab" aria-pressed="${ct===k}" data-act="ctab" data-v="${k}">${l}</button>`).join("")}</div>`}
 function courseView(me,mine,c){
   const ct=UI.ctab||"batches";
@@ -137,6 +137,7 @@ function courseView(me,mine,c){
   const head=`<nav class="crumb"><button class="backpill" data-act="thome"><span aria-hidden="true">\u2190</span> Courses</button><span class="muted">/</span><b>${COURSE[c]}</b></nav><section class="tp-head"><div class="eyebrow">${COURSE_INFO[c].tag}</div><h1>${COURSE[c]}</h1></section>${courseTabs(c)}`;
   if(ct==="content"){UI.cc=c;return head+contentView(true)}
   if(ct==="chk")return head+chkTable(mine);
+  if(ct==="miles"&&c==="psr")return head+psMilestones(mine);
   if(String(ct).startsWith("pg:"))return head+(pagesOf(c).some(p=>"pg:"+p.id===ct)?pageView(ct.slice(3)):`<p class="muted">This tab was removed.</p>`);
   return head+`<div class="cols"><div class="stack">${toolkitView()}</div></div>`}
 function batchView(me,mine,c,b){if(c==="psr"&&b!=="all"&&!UI.trep){UI.tb=null;return UI.pcenter?psCenterPage(me,mine,UI.pcenter):psCourse(me,mine)}return tpBatch(me,mine,c,b)}

@@ -97,6 +97,11 @@ button.cp-n{cursor:pointer}button.cp-n:hover .cp-d{transform:scale(1.07)}button.
 .bk-cell .link{justify-self:start;padding:0}
 .bk-cov{border:0;margin:0;padding:0;display:grid;gap:6px}.bk-cov legend{font-weight:600;font-size:13.5px;padding:0;margin-bottom:4px}.bk-cov input{width:16px;height:16px;accent-color:var(--navy)}
 @media (max-width:900px){.bk-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.dm-asp{display:flex;gap:8px;flex-wrap:wrap}.dm-asp span{display:grid;gap:2px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;min-width:120px}.dm-asp small{font-size:11.5px;color:var(--muted)}
+.ov-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--line)}.ov-note{font-size:13px;margin-top:4px;white-space:pre-wrap}.ov-all{border-top:2px solid var(--line)}
+.ms-tbl td,.ms-tbl th{text-align:center}.ms-tbl td:first-child,.ms-tbl th:first-child{text-align:left}.ms{display:inline-flex;align-items:center;justify-content:center;min-width:44px;padding:3px 8px;border-radius:999px;font-size:12.5px;font-weight:600;position:relative}
+.ms-ok{background:var(--ok-bg);color:var(--ok)}.ms-late{background:var(--warn-bg);color:var(--warn)}.ms-ov{background:#efe6ff;color:#5b3a9e}.ms-miss{background:var(--bad-bg);color:var(--bad)}.ms-part{background:var(--surface-2)}.ms-no{color:var(--muted)}
+.ms-dot{position:absolute;top:-2px;right:-2px;width:8px;height:8px;border-radius:50%;background:#5b3a9e}
 .dm-res{border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;gap:8px;background:var(--surface)}
 .dm-res dl{margin:0;display:grid;gap:6px}.dm-res dt{font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}.dm-res dd{margin:0;white-space:pre-wrap;font-size:13.5px}
 .dm-form{border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:12px;background:var(--surface-2)}
@@ -461,18 +466,26 @@ const DEMO_LAB={lead:"Pass",support:"Weak Pass",notyet:"Not Yet Ready"};
 const demoOut=p=>p>=80?"lead":p>=70?"support":"notyet";
 const numT=n=>String(Math.round(+n*100)/100);
 const dmChip=o=>o==="lead"?"c-done":o==="support"?"c-warn":"c-bad";
+/* 24 Dec 2026: the demo is scored on the MPT/Trial Class master rubric: 3 parts, 1-4, weighted 20/35/45 (server psrplus.js) */
+const ASP=["Teaching Preparation","Classroom Management","Persona"],ASP_W=[0.2,0.35,0.45];
+const r2=n=>Math.round(n*100)/100;
+const demoCat=ov=>ov>3.4?"High Impact":ov>=3?"Proficient":ov>=1.9?"Developing":"Critical";
+const demoVer=(ov,rem)=>rem?(ov>=2.8?"support":"notyet"):ov>=3?"lead":ov>=2.8?"support":"notyet";
+/* a second observation: an earlier result was Not Yet Ready */
+const dmRem=(u,rid)=>{const H=(DB.sim||{})[u]||[],me=rid?H.find(h=>h.rid===rid):null,before=me?me.at:Infinity;return H.some(h=>h.rid!==rid&&h.o==="notyet"&&h.at<before)};
 function demoCard(u,h,staff){
   const d=h.d;
   if(!d)return `<div class="dm-res"><div class="row"><span class="chip ${dmChip(h.o)}">${esc(simLab(h.o)||DEMO_LAB[h.o]||h.o)}</span><span class="muted sp" style="font-size:12.5px">Presale simulation \u00b7 ${esc(h.by)} \u00b7 ${fmt(h.at)}</span></div>${h.notes?`<div style="font-size:13.5px">${esc(h.notes)}</div>`:""}</div>`;
   const dl=[["Strengths",d.strengths],["Areas for improvement",d.areas],["Feedback for the teacher",d.feedback]].filter(x=>x[1]).map(x=>`<dt>${x[0]}</dt><dd>${esc(x[1])}</dd>`).join("");
   const fu=h.o==="support"?(d.fu?`<div class="muted" style="font-size:12.5px">Follow-up done \u00b7 ${esc(d.fu.by)} \u00b7 ${fmt(d.fu.at)}</div>`:staff?`<div class="note" style="background:var(--warn-bg)">Weak Pass: coach ${esc(UBY[u].name.split(" ")[0])} on the areas for improvement.<div style="margin-top:6px"><button class="btn btn-g" style="padding:6px 12px" data-act="dmfu" data-v="${esc(h.rid)}">Mark follow-up done</button></div></div>`:`<div class="note">You are cleared for presale. The L&D team will follow up with you on the areas for improvement.</div>`):"";
-  return `<div class="dm-res"><div class="row" style="gap:10px"><span class="chip ${dmChip(h.o)}">${DEMO_LAB[h.o]||esc(h.o)}</span><b class="num">${numT(d.score)} / ${numT(d.max)} = ${numT(d.pct)}%</b><span class="muted sp" style="font-size:12.5px">${esc(d.type||"Demo")} \u00b7 ${esc(dayOf(d.date))}</span></div>
-   ${dl?`<dl>${dl}</dl>`:""}${d.rubric&&d.rubric.url?`<div><a class="btn btn-g" style="padding:6px 12px" href="${esc(d.rubric.url)}" target="_blank" rel="noopener">Open the filled rubric \u2197</a></div>`:""}
+  const asp=d.asp?`<div class="dm-asp">${ASP.map((a,i)=>`<span><small>${a} · ${Math.round(ASP_W[i]*100)}%</small><b class="num">${numT(d.asp[i])}</b></span>`).join("")}</div>`:"";
+  return `<div class="dm-res"><div class="row" style="gap:10px"><span class="chip ${dmChip(h.o)}">${DEMO_LAB[h.o]||esc(h.o)}</span>${d.asp?`<b class="num">${numT(d.score)} / 4</b><span class="chip">${esc(d.cat||"")}</span>${d.rem?`<span class="muted" style="font-size:12.5px">second observation</span>`:""}`:`<b class="num">${numT(d.score)} / ${numT(d.max)} = ${numT(d.pct)}%</b>`}<span class="muted sp" style="font-size:12.5px">${esc(d.type||"Demo")} \u00b7 ${esc(dayOf(d.date))}</span></div>
+   ${asp}${dl?`<dl>${dl}</dl>`:""}${d.rubric&&d.rubric.url?`<div><a class="btn btn-g" style="padding:6px 12px" href="${esc(d.rubric.url)}" target="_blank" rel="noopener">Open the filled rubric \u2197</a></div>`:""}
    ${h.o==="notyet"&&!staff?`<div class="note">Not Yet Ready. Read the feedback, practise the areas for improvement, then request a new demo.</div>`:""}${fu}
    <div class="muted" style="font-size:12px">Scored by ${esc(h.by)} \u00b7 ${fmt(h.at)}${d.edited?" \u00b7 edited by "+esc(d.edited.by)+" "+fmt(d.edited.at):""}</div>
    ${staff&&!UI.dmForm?`<div><button class="link" data-act="dmopen" data-v="${esc(h.rid)}">Edit</button></div>`:""}</div>`}
 function demoView(u,it){
-  if(u==="PV")return `<section class="card stack">${previewHead(it)}<div class="note">Teachers book a demo day on the step before this one. The L&D team approves it, then scores the demo on the teacher's page (Presale tab): Pass (80% and above) or Weak Pass (70% to under 80%) clears the teacher for presale; Not Yet Ready (below 70%) lets the teacher request a new demo.</div></section>`;
+  if(u==="PV")return `<section class="card stack">${previewHead(it)}<div class="note">Teachers book a demo day on the step before this one. The L&D team approves it, then scores the demo on the teacher's page (Presale tab) with the rubric: Teaching Preparation, Classroom Management and Persona (1 to 4, weighted 20/35/45). Pass (3.0 and above) or Weak Pass (2.8 to under 3.0) clears the teacher for presale; Not Yet Ready (under 2.8) lets the teacher request a new demo.</div></section>`;
   const tr=TR(u,it.id),H=((DB.sim||{})[u]||[]).slice().reverse(),b=blockers(u,it);
   const top=tr?`<div class="note" style="background:var(--ok-bg)"><b>${tr.o==="support"?"Weak Pass: cleared for presale":"Pass: cleared for presale"}</b> \u00b7 ${fmt(tr.at)}</div>`:"";
   return `<section class="card stack">${itemHead(u,it)}${top}${b.length?`<div class="note">\ud83d\udd12 Book your demo first (the step before this one).</div>`:""}</section>
@@ -481,11 +494,15 @@ function demoView(u,it){
    ${tr?`<div class="row">${nextBtn(u,it)}</div>`:""}`}
 function demoForm(u){
   const F=UI.dmForm,h=F.rid?((DB.sim||{})[u]||[]).find(x=>x.rid===F.rid):null,d=h&&h.d||{},bk=F.b?bkList(u,"demo").find(b=>b.id===F.b):null;
-  const date=d.date||(bk&&bk.date?isoDay(bk.date):isoDay(Date.now())),max=d.max!=null?d.max:4;
+  const date=d.date||(bk&&bk.date?isoDay(bk.date):isoDay(Date.now())),max=d.max!=null?d.max:4,old=!!h&&!d.asp,rem=dmRem(u,F.rid),it=BY["PSR-5.2"],miss=it?blockers(u,it):[];
   return `<div class="dm-form" id="dmform"><b>${h?"Edit the demo result":"Score the Demo Teaching"}</b>
    <div class="dm-g3"><div class="hi-f"><label for="dm-type">Type</label><select class="inp" id="dm-type"><option>Demo Teaching (trial class + Parents Academy)</option></select></div><div class="hi-f"><label for="dm-date">Date</label><input class="inp" type="date" id="dm-date" max="${isoDay(Date.now())}" value="${esc(date)}"></div></div>
-   <div class="dm-g3"><div class="hi-f"><label for="dm-score">Score</label><input class="inp num" id="dm-score" inputmode="decimal" placeholder="e.g. 3.2" value="${d.score!=null?esc(numT(d.score)):""}"></div><div class="hi-f"><label for="dm-max">Rubric maximum</label><input class="inp num" id="dm-max" inputmode="decimal" value="${esc(numT(max))}"></div><div class="hi-f"><span class="lab">Result</span><span id="dm-res">${dmResTxt(d.score,max)}</span></div></div>
-   <p class="muted" style="margin:0;font-size:12.5px">Pass: 80% and above (3.2 / 4 or more). Weak Pass: 70% to under 80% (ready, with a follow-up). Not Yet Ready: below 70% (the teacher requests a new demo).</p>
+   ${old?`<div class="dm-g3"><div class="hi-f"><label for="dm-score">Score</label><input class="inp num" id="dm-score" inputmode="decimal" value="${esc(numT(d.score))}"></div><div class="hi-f"><label for="dm-max">Rubric maximum</label><input class="inp num" id="dm-max" inputmode="decimal" value="${esc(numT(max))}"></div><div class="hi-f"><span class="lab">Result</span><span id="dm-res">${dmResOld(d.score,max)}</span></div></div>
+   <p class="muted" style="margin:0;font-size:12.5px">This result was saved before the 3-part rubric, so it keeps its old marks (Pass 80%, Weak Pass 70%).</p>`
+   :`<div class="dm-g3">${ASP.map((a,i)=>`<div class="hi-f"><label for="dm-a${i}">${a} <span class="muted" style="font-weight:400">(${Math.round(ASP_W[i]*100)}%)</span></label><input class="inp num" id="dm-a${i}" inputmode="decimal" placeholder="1 to 4" value="${d.asp?esc(numT(d.asp[i])):""}"></div>`).join("")}</div>
+   <div class="hi-f"><span class="lab">Result</span><span id="dm-res">${dmResTxt(d.asp||[],rem)}</span></div>
+   <p class="muted" style="margin:0;font-size:12.5px">Overall = Teaching Preparation 20% + Classroom Management 35% + Persona 45%. Pass: 3.0 and above. Weak Pass: 2.8 to under 3.0 (ready, with a follow-up). Not Yet Ready: under 2.8 (the teacher requests a new demo). ${rem?"<b>Second observation</b> (an earlier demo was Not Yet Ready): 2.8 and above is a Weak Pass.":""} Category: above 3.4 High Impact, 3.0 Proficient, 1.9 Developing, below Critical.</p>`}
+   ${miss.length&&!h?`<div class="hi-f"><label for="dm-why">Why are you scoring now? <span class="muted" style="font-weight:400">(L&D only)</span></label><div class="note" style="margin:0 0 6px;background:var(--warn-bg)">Not done yet: ${esc(miss.map(id=>BY[id]?BY[id].code+" "+short(BY[id]):id).join(", "))}. A Pass still clears the teacher; these steps stay not done.</div><textarea id="dm-why" rows="2" placeholder="e.g. Center opens next week; tasks done outside STAR"></textarea></div>`:""}
    <div class="hi-g2"><div class="hi-f"><label for="dm-file">Filled rubric <span class="muted" style="font-weight:400">(PDF, Word, Excel, JPG or PNG, up to 10 MB)</span></label><input class="inp" type="file" id="dm-file" accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png" style="max-width:none"></div><div class="hi-f"><label for="dm-link">or a link to it</label><input class="inp" id="dm-link" placeholder="https://" style="max-width:none"></div></div>
    ${d.rubric?`<label class="row" style="gap:8px;font-size:13px"><input type="checkbox" id="dm-keep" checked> Keep the current rubric (<a href="${esc(d.rubric.url)}" target="_blank" rel="noopener">${esc(d.rubric.name||"open")}</a>) if no new one is added</label>`:""}
    <div class="hi-f"><label for="dm-str">Strengths</label><textarea id="dm-str" rows="3">${esc(d.strengths||"")}</textarea></div>
@@ -493,14 +510,52 @@ function demoForm(u){
    <div class="hi-f"><label for="dm-fb">Feedback for the teacher</label><textarea id="dm-fb" rows="3">${esc(d.feedback||"")}</textarea></div>
    <p class="muted" style="margin:0;font-size:12.5px">The teacher sees the result, score, strengths, areas for improvement, feedback and the rubric.</p>
    <div class="row"><button class="btn btn-y" data-act="dmsave">Save score</button><button class="link" data-act="dmcancel">Cancel</button></div></div>`}
-function dmResTxt(sc,mx){sc=parseFloat(sc);mx=parseFloat(mx);if(!(mx>0)||isNaN(sc)||sc<0||sc>mx)return `<span class="muted">Enter the score</span>`;const p=Math.round(sc/mx*10000)/100,o=demoOut(p);return `<span class="chip ${dmChip(o)}">${DEMO_LAB[o]}</span> <span class="num">${numT(p)}%</span>`}
+function dmResOld(sc,mx){sc=parseFloat(sc);mx=parseFloat(mx);if(!(mx>0)||isNaN(sc)||sc<0||sc>mx)return `<span class="muted">Enter the score</span>`;const p=Math.round(sc/mx*10000)/100,o=demoOut(p);return `<span class="chip ${dmChip(o)}">${DEMO_LAB[o]}</span> <span class="num">${numT(p)}%</span>`}
+const aspOk=a=>a.length===3&&a.every(x=>String(x).trim()!==""&&!isNaN(+x)&&+x>=1&&+x<=4);
+function dmResTxt(a,rem){a=(a||[]).map(x=>String(x).replace(",","."));if(!aspOk(a))return `<span class="muted">Enter the three scores (1 to 4)</span>`;const ov=r2(a.reduce((s,x,i)=>s+r2(+x)*ASP_W[i],0)),o=demoVer(ov,rem);return `<b class="num">${numT(ov)} / 4</b> <span class="chip">${demoCat(ov)}</span> <span class="chip ${dmChip(o)}">${DEMO_LAB[o]}</span>`}
 /* the Presale tab of the teacher page (L&D) */
 function cpPresaleTab(u,one){
   if(!psrOpen(u))return `<section class="card stack"><h2>Demo day</h2><p class="muted" style="margin:0">Presale Readiness unlocks after Academic Onboarding.</p></section>`;
   const L=bkList(u).slice().reverse(),it=BY["PSR-5.2"],tr=TR(u,"PSR-5.2"),H=((DB.sim||{})[u]||[]).slice().reverse(),can=!!it&&!blockers(u,it).length,form=UI.dmForm&&UI.dmForm.u===u&&!one;
   return `<section class="card stack"><h2>Hands-on session and demo bookings</h2>${L.length?L.map(b=>bkStaffRow(u,b,one)).join(""):`<p class="muted" style="margin:0">No requests yet. ${esc(UBY[u].name.split(" ")[0])} books a hands-on session after Checkpoint 3 and a demo after Checkpoint 5, from the slots you open in Top Focus.</p>`}</section>
-   <section class="card stack"><div class="row"><h2>Demo results</h2>${can&&!tr&&!form&&!one?`<button class="btn btn-y sp" data-act="dmopen">Score the demo</button>`:""}</div>${form?demoForm(u):""}
-   ${H.length?H.map(h=>demoCard(u,h,!one)).join(""):`<p class="muted" style="margin:0">${can?"No demo scored yet.":"The demo can be scored once everything before Demo day is handed in."}</p>`}</section>`}
+   <section class="card stack"><div class="row"><h2>Demo results</h2>${it&&!tr&&!form&&!one&&ovLD()?`<button class="btn ${can?"btn-y":"btn-g"} sp" data-act="dmopen">Score the demo</button>`:""}</div>${form?demoForm(u):""}
+   ${H.length?H.map(h=>demoCard(u,h,!one)).join(""):`<p class="muted" style="margin:0">${can?"No demo scored yet.":"Not every step before Demo day is done yet. L&D can still score the demo (you'll be asked why)."}</p>`}</section>
+   ${one||!ovLD()?"":ovPanel(u)}`}
+const ovLD=()=>{const me=meT();return !!me&&!me.isCenter&&!viewOnly()&&(me.master||trC(me).includes("psr"))};
+const OV_REASONS=["Done outside STAR","Joined late","Sick or on leave","Center opened early","Transferred to another center","Other"],CLEAR_REASONS=["Transferred to another center","Center has opened","Other reason"];
+const OV_KIND={done:"Marked done outside STAR",excuse:"Excused",note:"Note",clear:"Cleared (override)",early:"Demo scored early",invited:"Handover invite sent",done2:"Handed over"};
+/* the Presale checkpoints and Demo day, in order: [{k, sid, title, items}] */
+function psCps(){return SESSIONS.filter(S=>S.c==="psr"&&ovKey(S.sid)).map(S=>({k:ovKey(S.sid),sid:S.sid,title:S.title||S.t||"",items:ITEMS.filter(i=>i.sid===S.sid)})).sort((a,b)=>(a.k==="D")-(b.k==="D")||a.k.localeCompare(b.k))}
+function cpState(u,cp){const its=cp.items.filter(i=>!isSkipIt(i,u)),o=ovOf(u)[cp.k];
+  const real=its.length&&its.every(i=>{if(i.rule==="submitted_task")return !!taskSub(u,i.id);const keep=DB.ovr;DB.ovr={};try{return isDone(u,i)}finally{DB.ovr=keep}});
+  const n=its.filter(i=>isDone(u,i)).length;
+  return {o,real,n,of:its.length,open:!its.length||!its.some(i=>blockers(u,i).length)||n>0}}
+function ovPanel(u){const O=ovOf(u),F=UI.ovForm&&UI.ovForm.u===u?UI.ovForm:null,name=esc(UBY[u].name.split(" ")[0]);
+  const row=cp=>{const S=cpState(u,cp),o=S.o,lab=cp.k==="D"?"Demo day":"Checkpoint "+cp.k.slice(1);
+    const st=o&&o.kind!=="note"?`<span class="chip c-warn">${esc(OV_KIND[o.kind])}</span>`:S.real?`<span class="chip c-done">Done</span>`:S.n?`<span class="chip">${S.n} of ${S.of} done</span>`:`<span class="chip">Not started</span>`;
+    return `<div class="ov-row"><div style="min-width:0;flex:1"><b>${lab}</b> <span class="muted">${esc(cp.title)}</span>${o?`<div class="ov-note">${o.kind==="note"?"<b>Note</b>":""} ${o.reason?esc(o.reason)+" \u00b7 ":""}${esc(o.note)} <span class="muted">\u00b7 ${esc(o.by)} \u00b7 ${fmt(o.at)}</span></div>`:""}</div>
+      <div class="row" style="gap:8px;flex-wrap:nowrap">${st}${o?`<button class="link" data-act="ovdel" data-v="${cp.k}">Remove</button>`:`<button class="link" data-act="ovopen" data-v="${cp.k}">Override</button>`}</div></div>${F&&F.k===cp.k?ovForm(F):""}`};
+  const A=O.ALL,E=O.DEMO,H=O.HAND;
+  return `<section class="card stack"><div class="row"><h2>Overrides and notes</h2><span class="muted sp" style="font-size:12.5px">L&D only. ${name} never sees these notes.</span></div>
+   <p class="muted" style="margin:0;font-size:13px">Use these when ${name} did a checkpoint outside STAR, has a good reason to skip it, or you want to note what happened. Mark done and Excuse open the next checkpoint.</p>
+   ${psCps().map(row).join("")}
+   ${E?`<div class="ov-row"><div style="flex:1"><b>Demo scored early</b><div class="ov-note">${esc(E.note)} <span class="muted">\u00b7 ${esc(E.by)} \u00b7 ${fmt(E.at)}</span></div></div></div>`:""}
+   <div class="ov-row ov-all"><div style="flex:1"><b>Clear for presale without the demo</b><div class="muted" style="font-size:12.5px">Only when ${name} transferred to another center, the center has opened, or another reason. The whole course counts as done; not added to the weekly case study.</div>${A?`<div class="ov-note">${esc(A.reason)} \u00b7 ${esc(A.note)} <span class="muted">\u00b7 ${esc(A.by)} \u00b7 ${fmt(A.at)}</span></div>`:""}</div>
+    ${A?`<span class="chip c-warn">Cleared (override)</span><button class="link" data-act="ovdel" data-v="ALL">Remove</button>`:`<button class="btn btn-g" data-act="ovopen" data-v="ALL">Clear\u2026</button>`}</div>${F&&F.k==="ALL"?ovForm(F):""}
+   ${hoBlock(u,H)}</section>`}
+function ovForm(F){const all=F.k==="ALL";
+  return `<div class="dm-form" id="ovform"><b>${all?"Clear for presale (override)":"Override "+(F.k==="D"?"Demo day":"Checkpoint "+F.k.slice(1))}</b>
+   ${all?"":`<div class="hi-f"><label for="ov-kind">What to do</label><select class="inp" id="ov-kind"><option value="done">Mark done (done outside STAR)</option><option value="excuse">Excuse (doesn't need to do it)</option><option value="note">Note only (changes nothing)</option></select></div>`}
+   <div class="hi-f"><label for="ov-reason">Reason</label><select class="inp" id="ov-reason"><option value="">Choose\u2026</option>${(all?CLEAR_REASONS:OV_REASONS).map(r=>`<option>${r}</option>`).join("")}</select></div>
+   <div class="hi-f"><label for="ov-note">What happened</label><textarea id="ov-note" rows="2" maxlength="1000"></textarea></div>
+   <div class="row"><button class="btn btn-y" data-act="ovsave">Save</button><button class="link" data-act="ovcancel">Cancel</button></div></div>`}
+/* handover to the weekly case study coach (Azim): calendar invite, then Hand over (WeeklyPractice = No) */
+function hoBlock(u,H){const ok=psCleared(u),x=H&&H.x||{},F=UI.hoForm===u;
+  const body=!ok?`<span class="muted" style="font-size:12.5px">After the demo is passed or the teacher is cleared.</span>`
+   :H&&H.kind==="done"?`<span class="chip c-done">Handed over</span><span class="muted" style="font-size:12.5px">${esc(H.by)} \u00b7 ${fmt(H.at)}</span><button class="link" data-act="houndo">Undo</button>`
+   :`${H?`<span class="chip">Invite sent \u00b7 ${esc(x.date||"")} ${esc(x.time||"")}</span>${x.meet?`<a href="${esc(x.meet)}" target="_blank" rel="noopener">Meet \u2197</a>`:""}`:""}<button class="btn btn-g" data-act="hoform">${H?"New invite":"Invite Azim"}</button><button class="btn btn-y" data-act="hodone">Hand over</button>`;
+  return `<div class="ov-row"><div style="flex:1"><b>Handover to Azim (weekly case study)</b><div class="muted" style="font-size:12.5px">A 30-minute calendar invite to Azim and the teacher, then Hand over switches off the weekly case study in STAR.</div></div><div class="row" style="gap:8px">${body}</div></div>
+   ${F&&ok?`<div class="dm-form"><div class="dm-g3"><div class="hi-f"><label for="ho-date">Date</label><input class="inp" type="date" id="ho-date" min="${isoDay(Date.now())}" value="${isoDay(Date.now()+DAY)}"></div><div class="hi-f"><label for="ho-time">Time</label><input class="inp" type="time" id="ho-time" value="10:00"></div></div><div class="row"><button class="btn btn-y" data-act="hoinv">Send invite</button><button class="link" data-act="hoform" data-v="-">Cancel</button></div></div>`:""}`}
 /* is there a demo to score? (a confirmed demo date that has come, or a demo marked as attended without a result) */
 function demoDue(u){const H=(DB.sim||{})[u]||[],lastAt=H.reduce((m,h)=>Math.max(m,h.at||0),0);return bkList(u,"demo").some(b=>(b.st==="Confirmed"&&bkStart(b)&&bkStart(b)<=Date.now())||(b.st==="Attended"&&b.at>lastAt))}
 /* Top Focus lists (AppTopFocus): bookings that need L&D, and Weak Pass follow-ups */
@@ -512,6 +567,25 @@ function cpBookList(list){const out=[],now=Date.now();
   return out.sort((a,b)=>a.t-b.t)}
 function cpFuList(list){return list.map(user=>{const H=(DB.sim||{})[user.id]||[],h=H[H.length-1];return h&&h.o==="support"&&h.d&&!h.d.fu?{u:user,h}:null}).filter(Boolean)}
 
+/* ---------- Milestones (24 Dec 2026): one row per Presale teacher, a cell per checkpoint, the demo result and the handover ---------- */
+function msCell(u,cp){const S=cpState(u,cp),o=S.o,due=cpDue(u,cp.sid);
+  const late=S.real&&due&&cp.items.some(i=>{const t=taskSub(u,i.id);return t&&t.at>due});
+  const [cls,txt,tip]=o&&o.kind!=="note"?["ms-ov",o.kind==="excuse"?"Excused":"Done*",OV_KIND[o.kind]+": "+(o.reason?o.reason+" \u00b7 ":"")+o.note]
+   :S.real?[late?"ms-late":"ms-ok",late?"Late":"\u2713",late?"Done after the due date":"Done"]
+   :due&&Date.now()>due?["ms-miss",S.n+"/"+S.of,"Overdue: "+S.n+" of "+S.of+" done"]
+   :S.n?["ms-part",S.n+"/"+S.of,S.n+" of "+S.of+" done"]:["ms-no","\u2014","Not started"];
+  const note=o&&o.kind==="note"?o.note:"";
+  return `<td class="ms-c"><span class="ms ${cls}" title="${esc(tip+(note?" \u00b7 Note: "+note:""))}">${txt}${note?'<i class="ms-dot" aria-label="has a note"></i>':""}</span></td>`}
+function psMilestones(mine){const list=enrolled(mine,"psr").slice().sort((a,b)=>String(a.center||"").localeCompare(String(b.center||""))||a.name.localeCompare(b.name)),C=psCps();
+  const rows=list.map(user=>{const u=user.id,H=((DB.sim||{})[u]||[]).slice().sort((a,b)=>b.at-a.at),h=H.find(x=>x.d)||H[0],d=h&&h.d,O=ovOf(u),ho=O.HAND;
+    const res=d?`${d.asp?`<b class="num">${numT(d.score)}</b> <span class="muted num">${d.asp.map(numT).join(" \u00b7 ")}</span><br><small>${esc(d.cat||"")}</small>`:`<b class="num">${numT(d.pct)}%</b>`}`:`<span class="muted">\u2014</span>`;
+    const ver=O.ALL&&O.ALL.kind==="clear"?`<span class="chip c-warn" title="${esc(O.ALL.reason+" \u00b7 "+O.ALL.note)}">Cleared*</span>`:h?`<span class="chip ${dmChip(h.o)}">${esc(DEMO_LAB[h.o]||simLab(h.o)||h.o)}</span>`:`<span class="muted">\u2014</span>`;
+    const hov=ho&&ho.kind==="done"?`<span class="chip c-done">Handed over</span>`:ho?`<span class="chip">Invite ${esc((ho.x||{}).date||"")}</span>`:psCleared(u)?`<span class="tf-amber">To hand over</span>`:`<span class="muted">\u2014</span>`;
+    return `<tr data-act="tpgo" data-v="${esc(u)}" data-tab="presale" tabindex="0"><td><b style="font-weight:600">${esc(user.name)}</b><small>${esc(user.center||"")}${user.ojt?" \u00b7 OJT "+esc(user.ojt):""}</small></td>
+     <td class="ms-c"><span class="ms ${onbDone(u)?"ms-ok":"ms-no"}">${onbDone(u)?"\u2713":"\u2014"}</span></td>${C.map(cp=>msCell(u,cp)).join("")}<td>${res}</td><td>${ver}</td><td>${hov}</td></tr>`}).join("");
+  return `<section class="card stack"><div class="row"><h2>Presale milestones</h2><span class="muted sp" style="font-size:12.5px">${tpPlural(list.length,"teacher")}</span></div>
+   <p class="muted" style="margin:0;font-size:13px">\u2713 done \u00b7 Late = handed in after the due date \u00b7 red = overdue \u00b7 Done* / Excused = L&D override \u00b7 a dot = an L&D note (hover to read). Tap a teacher to open their Presale tab and add an override.</p>
+   <div class="tp-tbl ms-tbl"><table><thead><tr><th>Teacher</th><th>Onboarding</th>${C.map(cp=>`<th title="${esc(cp.title)}">${cp.k==="D"?"Demo day":cp.k}</th>`).join("")}<th>Demo score<br><small>TP \u00b7 CM \u00b7 P</small></th><th>Verdict</th><th>Handover</th></tr></thead><tbody>${rows||`<tr><td colspan="${C.length+5}" class="muted">No Presale teachers yet.</td></tr>`}</tbody></table></div></section>`}
 /* ---------- typing in a form ---------- */
 function hiCur(){const it=UI.open&&BY[UI.open];return it&&hiKind(it)==="form"?it:null}
 function hiVis(S){const sel=hiPr(S);
@@ -526,7 +600,7 @@ function hiOnField(e){
   hiVis(S);hiKeep(it.id);const F=HI_FORMS[hiFormKey(it)],pd=hiPartsDone(F,S),pt=hiParts(F,S),bi=document.getElementById("hi-bar"),bt=document.getElementById("hi-bart");if(bi)bi.style.width=(pd/pt*100)+"%";if(bt)bt.textContent=pd+" of "+pt+" parts started";
   const sv=document.getElementById("hi-sv");if(sv)sv.textContent="Saved on this device.";
 }
-document.addEventListener("input",e=>{if(e.target.type!=="checkbox")hiOnField(e);if(e.target.id==="dm-score"||e.target.id==="dm-max"){const r=document.getElementById("dm-res");if(r)r.innerHTML=dmResTxt(document.getElementById("dm-score").value,document.getElementById("dm-max").value)}});
+document.addEventListener("input",e=>{if(e.target.type!=="checkbox")hiOnField(e);if(/^dm-a[0-2]$/.test(e.target.id)){const r=document.getElementById("dm-res"),F=UI.dmForm;if(r&&F)r.innerHTML=dmResTxt([0,1,2].map(i=>(document.getElementById("dm-a"+i)||{}).value||""),dmRem(F.u,F.rid))}if(e.target.id==="dm-score"||e.target.id==="dm-max"){const r=document.getElementById("dm-res");if(r)r.innerHTML=dmResOld(document.getElementById("dm-score").value,document.getElementById("dm-max").value)}});
 document.addEventListener("change",e=>{if(e.target.type==="checkbox")hiOnField(e)});
 const fileB64=f=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(",")[1]||"");r.onerror=()=>no(new Error("Couldn't read the file."));r.readAsDataURL(f)});
 const dmSet=(u,r)=>{DB.sim[u]=r.sim||[];(DB.trainer[u]??={});if(r.trainer)DB.trainer[u]["PSR-5.2"]=r.trainer;else delete DB.trainer[u]["PSR-5.2"];if(r.bookings)(DB.book??={})[u]=r.bookings};
@@ -590,17 +664,38 @@ Object.assign(ACT,{
   dmopen:d=>{UI.dmForm={u:UI.sel,rid:d.v||"",b:d.b||(bkList(UI.sel,"demo").filter(b=>b.st==="Confirmed").pop()||{}).id||""};render();setTimeout(()=>document.getElementById("dmform")?.scrollIntoView({block:"start",behavior:"smooth"}),30)},
   dmcancel:()=>{UI.dmForm=null;render()},
   dmsave:async()=>{const F=UI.dmForm;if(!F)return;const u=F.u,v=id=>((document.getElementById(id)||{}).value||"").trim();
-    const sc=v("dm-score").replace(",","."),mx=v("dm-max").replace(",",".")||"4",fb=v("dm-fb"),file=(document.getElementById("dm-file")||{}).files?.[0],link=v("dm-link");
-    if(!(parseFloat(mx)>0)){toast("The rubric maximum must be a number above 0.");return}
-    if(sc===""||isNaN(+sc)||+sc<0||+sc>+mx){toast("Enter a score from 0 to "+mx+".");return}
+    const old=!!document.getElementById("dm-score"),sc=v("dm-score").replace(",","."),mx=v("dm-max").replace(",",".")||"4",fb=v("dm-fb"),file=(document.getElementById("dm-file")||{}).files?.[0],link=v("dm-link");
+    const asp=[0,1,2].map(i=>v("dm-a"+i).replace(",",".")),whyEl=document.getElementById("dm-why"),why=whyEl?whyEl.value.trim():"";
+    if(old){if(!(parseFloat(mx)>0)){toast("The rubric maximum must be a number above 0.");return}
+      if(sc===""||isNaN(+sc)||+sc<0||+sc>+mx){toast("Enter a score from 0 to "+mx+".");return}}
+    else{const bad=asp.findIndex(x=>x===""||isNaN(+x)||+x<1||+x>4);if(bad>=0){toast(ASP[bad]+": enter a score from 1 to 4.");return}}
     if(!v("dm-date")){toast("Choose the demo date.");return}
+    if(whyEl&&!why){toast("Write why you are scoring the demo now.");whyEl.focus();return}
     if(!fb){toast("Write the feedback for the teacher.");return}
     if(link&&!/^https:\/\/\S+$/i.test(link)){toast("The rubric link must start with https://");return}
     let f=null;if(file){if(file.size>10*1024*1024){toast("The rubric file is over 10 MB.");return}try{f={name:file.name,type:file.type||"",b64:await fileB64(file)}}catch(e){toast(e.message);return}}
     const b=document.querySelector('[data-act="dmsave"]');if(b){b.disabled=true;b.textContent="Saving\u2026"}
-    srvDo("demoScore",{u,rid:F.rid,booking:F.b,date:v("dm-date"),score:sc,max:mx,file:f,link,keepRubric:!!(document.getElementById("dm-keep")||{}).checked,strengths:v("dm-str"),areas:v("dm-area"),feedback:fb},
-      r=>{dmSet(u,r);if(r.tasks){const T=((DB.tasks??={})[u]??={});Object.keys(r.tasks).forEach(k=>{if(r.tasks[k])T[k]=r.tasks[k];else delete T[k]})}UI.dmForm=null;const o=demoOut(Math.round(+sc/+mx*10000)/100);toast(o==="notyet"?"Saved: Not Yet Ready. The teacher can request a new demo.":"Saved: "+DEMO_LAB[o]+". "+UBY[u].name.split(" ")[0]+" is cleared for presale.");render()},
+    const data={u,rid:F.rid,booking:F.b,date:v("dm-date"),file:f,link,keepRubric:!!(document.getElementById("dm-keep")||{}).checked,strengths:v("dm-str"),areas:v("dm-area"),feedback:fb,...(old?{score:sc,max:mx}:{asp,why})};
+    srvDo("demoScore",data,
+      r=>{dmSet(u,r);if(r.ovr)(DB.ovr??={})[u]=r.ovr;if(r.tasks){const T=((DB.tasks??={})[u]??={});Object.keys(r.tasks).forEach(k=>{if(r.tasks[k])T[k]=r.tasks[k];else delete T[k]})}UI.dmForm=null;
+        const h=(r.sim||[]).slice().sort((a,b)=>b.at-a.at)[0],o=F.rid?((r.sim||[]).find(x=>x.rid===F.rid)||{}).o:h&&h.o;
+        toast(o==="notyet"?"Saved: Not Yet Ready. The teacher can request a new demo.":"Saved: "+(DEMO_LAB[o]||"result")+". "+UBY[u].name.split(" ")[0]+" is cleared for presale.");render()},
       e=>{if(b){b.disabled=false;b.textContent="Save score"}toast((e&&e.message)||"Couldn't save. Check your connection and try again.")})},
+  /* L&D overrides (24 Dec 2026): per checkpoint, full clear, handover */
+  ovopen:d=>{UI.ovForm={u:UI.sel,k:d.v};render();setTimeout(()=>document.getElementById("ovform")?.scrollIntoView({block:"center",behavior:"smooth"}),30)},
+  ovcancel:()=>{UI.ovForm=null;render()},
+  ovsave:()=>{const F=UI.ovForm;if(!F)return;const v=id=>((document.getElementById(id)||{}).value||"").trim(),all=F.k==="ALL";
+    const kind=all?"clear":v("ov-kind"),reason=v("ov-reason"),note=v("ov-note");
+    if(!all&&!kind){toast("Choose Mark done, Excuse or Note only.");return}
+    if((all||kind!=="note")&&!reason){toast("Choose a reason.");return}
+    if(!note){toast("Write a note on what happened.");return}
+    srvDo("psrOverride",{u:F.u,key:F.k,kind,reason,note},r=>{(DB.ovr??={})[F.u]=r.ovr||{};UI.ovForm=null;toast(all?"Cleared for presale (override).":kind==="note"?"Note saved.":"Saved. The checkpoint counts as done.");render()})},
+  ovdel:d=>{const u=UI.sel;if(!confirm("Remove this override? The checkpoint goes back to what the teacher has done in STAR."))return;srvDo("psrOverride",{u,key:d.v,act:"remove"},r=>{(DB.ovr??={})[u]=r.ovr||{};toast("Override removed.");render()})},
+  hoinv:()=>{const u=UI.sel,v=id=>((document.getElementById(id)||{}).value||"").trim();if(!v("ho-date")||!v("ho-time")){toast("Choose the date and time.");return}
+    srvDo("psrHandover",{u,act:"invite",date:v("ho-date"),time:v("ho-time")},r=>{(DB.ovr??={})[u]=r.ovr||{};UI.hoForm=null;toast(r.warn||"Invite sent to the coach and the teacher.");render()})},
+  hoform:d=>{UI.hoForm=d.v||UI.sel;render()},
+  hodone:()=>{const u=UI.sel;if(!confirm("Hand over "+UBY[u].name+"? Their weekly case study practice is switched off in STAR (WeeklyPractice = No)."))return;srvDo("psrHandover",{u,act:"done"},r=>{(DB.ovr??={})[u]=r.ovr||{};toast("Handed over.");render()})},
+  houndo:()=>{const u=UI.sel;if(!confirm("Undo the handover record? (The weekly case study setting is not changed back.)"))return;srvDo("psrHandover",{u,act:"undo"},r=>{(DB.ovr??={})[u]=r.ovr||{};toast("Handover record removed.");render()})},
   dmfu:d=>{const u=UI.sel;srvDo("demoFollowUp",{u,rid:d.v},r=>{dmSet(u,r);toast("Follow-up marked as done.");render()})}
 });
 /* end of AppCheckpoints */
