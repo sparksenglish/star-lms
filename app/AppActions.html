@@ -9,8 +9,9 @@ const ACT={
   chkundo:d=>{const u=UI.uid,id=d.v,r=chkRec(u,id);if(!confirm(r&&r.st==="Submitted"?"Withdraw this submission?":"Undo \u201cdone\u201d for this item?"))return;
     srvDo("chkUndo",{item:id},()=>{delete DB.chk[u][id];render()})},
   chkrev:d=>{const F=UI.chkF;if(!F)return;const g=id=>((document.getElementById(id)||{}).value||"").trim();
-    const data={u:F.u,item:d.v,action:d.a,approver:g("chkappr"),comment:g("chkcmt")};chkBusy(true,`[data-act="chkrev"][data-a="${d.a}"]`,"Saving\u2026");
+    const data={u:F.u,item:d.v,action:d.a,approver:g("chkappr"),comment:g("chkcmt")};if(d.a==="approve"&&(CHKBY[d.v]||{}).rub&&CHKBY[d.v].rub.length)data.scores=(F.sc||[]).slice(0,CHKBY[d.v].rub.length);chkBusy(true,`[data-act="chkrev"][data-a="${d.a}"]`,"Saving\u2026");
     srvDo("chkReview",data,r=>{chkBusy(false);((DB.chk??={})[F.u]??={})[d.v]=r;UI.chkF=null;toast(d.a==="approve"?"Approved.":d.a==="return"?"Returned to the teacher.":"Marked Not applicable.");render()},chkFail)},
+  chksc:d=>{const F=UI.chkF;if(!F)return;const g=id=>(document.getElementById(id)||{}).value;F.appr=g("chkappr")??F.appr;F.cmt=g("chkcmt")??F.cmt;(F.sc??=[])[+d.i]=+d.v;render()},
   chkfu:d=>{UI.chkFu=UI.chkFu===d.v?null:d.v;render()},
   chkfusend:d=>{const u=d.v,items=[...document.querySelectorAll('input[name="chkfi"]:checked')].map(x=>x.value),msg=((document.getElementById("chkfumsg")||{}).value||"").trim();
     chkBusy(true,'[data-act="chkfusend"]',"Sending\u2026");

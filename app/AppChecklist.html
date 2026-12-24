@@ -33,9 +33,15 @@ function chkSubForm(it,self,r){return `<div class="chkf">
   <div class="chkg chkw"><label class="eyebrow" for="chknote">Note (optional)</label><textarea class="inp" id="chknote" rows="2" maxlength="1000">${esc(r&&r.note||"")}</textarea></div>
   <div class="chkg chkw"><label class="eyebrow" for="chkurl">Attachment (optional)</label><input class="inp" id="chkurl" type="url" maxlength="500" value="${esc(r&&r.url||"")}" placeholder="Paste a Google Drive or Docs link (https://...)"><small class="muted" style="font-size:12.5px">Attach your documentation such as pictures, documents or a reflection form. Upload it to Google Drive, share it as "Anyone with the link", then paste the link here.</small></div>
   <div class="row chkw" style="gap:8px"><button class="btn btn-y" data-act="chksub" data-v="${esc(it.id)}">${self?"Mark as done":"Submit for approval"}</button><button class="btn btn-g" data-act="chkcancel">Cancel</button></div></div>`}
-function chkRevForm(it,m,st){const na=m==="na";return `<div class="chkf">
-  ${na?"":`<div class="chkg"><label class="eyebrow" for="chkappr">ST or TL who checked it</label><input class="inp" id="chkappr" maxlength="80" autocomplete="off" placeholder="Name (needed to approve)"></div>`}
-  <div class="chkg chkw"><label class="eyebrow" for="chkcmt">${na?"Why this item doesn't apply":"Comment (needed to return)"}</label><textarea class="inp" id="chkcmt" rows="2" maxlength="1000"></textarea></div>
+/* Rubric (24 Dec 2026): items with ChecklistItems.Rubric are scored 1-4 per part when approved; overall = weighted average, band as the master rubric. */
+const chkOv=(rub,sc)=>rub.length&&sc&&rub.every((_,i)=>sc[i])?Math.round(rub.reduce((a,x,i)=>a+sc[i]*x.w,0)*100)/100:0;
+const chkBandOf=o=>o>3.4?"High Impact":o>=3?"Proficient":o>=1.9?"Developing":"Critical";
+function chkRubForm(it){const F=UI.chkF,rub=it.rub||[];if(!rub.length)return "";F.sc??=[];const ov=chkOv(rub,F.sc);
+  return `<div class="chkg chkw chkrub"><span class="eyebrow">Rubric · 1 Not yet · 2 Developing · 3 Good · 4 Excellent</span>${rub.map((x,i)=>`<div class="chkrr"><span><b>${esc(x.a)}</b> <small class="muted">${Math.round(x.w*100)}%</small></span><span class="chksc" role="group" aria-label="${esc(x.a)}">${[1,2,3,4].map(v=>`<button type="button" class="chkscb" data-act="chksc" data-i="${i}" data-v="${v}" aria-pressed="${F.sc[i]===v}">${v}</button>`).join("")}</span></div>`).join("")}
+   <div class="chkrr"><b>Overall</b><span class="num">${ov?`<b>${ov.toFixed(2)}</b> / 4 · ${esc(chkBandOf(ov))}`:`<span class="muted">Score every part to approve</span>`}</span></div></div>`}
+function chkRevForm(it,m,st){const na=m==="na",F=UI.chkF||{};return `<div class="chkf">
+  ${na?"":chkRubForm(it)+`<div class="chkg"><label class="eyebrow" for="chkappr">ST or TL who checked it</label><input class="inp" id="chkappr" maxlength="80" autocomplete="off" placeholder="Name (needed to approve)" value="${esc(F.appr||"")}"></div>`}
+  <div class="chkg chkw"><label class="eyebrow" for="chkcmt">${na?"Why this item doesn't apply":"Comment (needed to return)"}</label><textarea class="inp" id="chkcmt" rows="2" maxlength="1000">${esc(F.cmt||"")}</textarea></div>
   <div class="row chkw" style="gap:8px">${na?`<button class="btn btn-n" data-act="chkrev" data-a="na" data-v="${esc(it.id)}">Mark Not applicable</button>`:`<button class="btn btn-y" data-act="chkrev" data-a="approve" data-v="${esc(it.id)}">Approve</button>${st==="wait"?`<button class="btn btn-n" data-act="chkrev" data-a="return" data-v="${esc(it.id)}">Return to teacher</button>`:""}${it.req?`<button class="link" data-act="chkopen" data-u="${esc(UI.chkF.u)}" data-v="${esc(it.id)}" data-m="na">Not applicable instead</button>`:""}`}<button class="btn btn-g" data-act="chkcancel">Cancel</button></div></div>`}
 function chkRow(u,it,view,pst){
   const st=chkSt(u,it),r=chkRec(u,it.id),[cc,ll]=CHKL[st],F=UI.chkF&&UI.chkF.u===u&&UI.chkF.id===it.id?UI.chkF:null,closed=CHKCLOSED.has(st);
@@ -46,6 +52,7 @@ function chkRow(u,it,view,pst){
   if(r&&(st==="approved"||st==="na"))m.push((st==="approved"?"Approved":"Closed")+(r.appr?" \u00b7 checked by "+r.appr:"")+(r.by?" \u00b7 "+r.by:"")+(r.at?" \u00b7 "+fmtDay(r.at):""));
   const links=(it.links||[]).length?`<div class="chkl">${it.links.map(l=>`<a href="${esc(l.u)}" target="_blank" rel="noopener">${esc(l.l)} \u2197</a>`).join("")}</div>`:"";
   const ev=r&&st!=="todo"&&it.appr!=="auto"&&(r.note||r.url)?`<p class="chkm">${r.note?esc(r.note):""}${r.url?` <a href="${esc(r.url)}" target="_blank" rel="noopener">Attachment \u2197</a>`:""}</p>`:"";
+  const sc=r&&(r.sc||[]).length&&(it.rub||[]).length?`<p class="chkm chksco">Scores: ${(it.rub||[]).map((x,i)=>esc(x.a)+" <b>"+(r.sc[i]||"\u2014")+"</b>").join(" \u00b7 ")}${r.ov?` \u00b7 Overall <b>${Number(r.ov).toFixed(2)}</b>${r.band?" ("+esc(r.band)+")":""}`:""}</p>`:"";
   const cm=r&&r.cmt&&st!=="todo"?`<p class="chkm chkcmt">${st==="ret"?"Returned: ":st==="na"?"Not applicable: ":st==="approved"?"Comment: ":""}${esc(r.cmt)}</p>`:"";
   let act="";
   if(view==="teacher"&&it.appr!=="auto"){const self=pst||it.appr==="optional";
@@ -59,7 +66,7 @@ function chkRow(u,it,view,pst){
   const picC=r&&st!=="todo"&&it.appr!=="auto"&&r.pic?esc(r.pic):`<span class="muted">${esc(it.who||"\u2014")}</span>`;
   return `<tr class="chkr ${F?"chkopen":""}"><td class="chkc0"><span class="chkmk ${closed?"ok":st==="wait"?"w":st==="ret"?"bad":""}" role="img" aria-label="${esc(lab)}">${closed?"\u2713":""}</span></td>
    <td class="chkct"><b class="chkt">${esc(it.task)}</b>${links?`<div class="chksm">Source Material:</div>${links}`:""}${m2.length?`<p class="chkm">${m2.map(esc).join(" \u00b7 ")}</p>`:""}</td>
-   <td class="chkcd">${txt?`<p class="chkd">${esc(txt)}</p>`:""}${ev}${cm}</td><td class="num chkcdt">${dateC}</td><td class="chkcp">${picC}</td>
+   <td class="chkcd">${txt?`<p class="chkd">${esc(txt)}</p>`:""}${ev}${sc}${cm}</td><td class="num chkcdt">${dateC}</td><td class="chkcp">${picC}</td>
    <td class="chkcs"><div class="chka"><span class="chip ${cc}">${esc(lab)}</span>${fu||act}</div></td></tr>${F?`<tr class="chkfr"><td colspan="6">${F.m==="sub"?chkSubForm(it,pst||it.appr==="optional",r):chkRevForm(it,F.m,st)}</td></tr>`:""}`}
 function chkList(u,view,cards){const pst=chkAud(u)==="pst",secs=[...new Set(CHK.map(i=>i.sec))];
   return secs.map(sec=>{const its=CHK.filter(i=>i.sec===sec),dn=its.filter(i=>CHKCLOSED.has(chkSt(u,i))).length,inner=`<h3 class="chkh">${esc(sec)} <small class="muted num">${dn}/${its.length}</small></h3><div class="tbl chktbl"><table><thead><tr><th class="chkc0" aria-label="Done">\u2714</th><th>Task</th><th>Description</th><th>Date conducted</th><th>PIC</th><th>Status</th></tr></thead><tbody>${its.map(it=>chkRow(u,it,view,pst)).join("")}</tbody></table></div>`;
