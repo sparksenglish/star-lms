@@ -114,8 +114,7 @@ function subView(link){if(!link)return "";const e=subEmbed(link);
   return `<div class="subview"><iframe src="${esc(e.u)}" title="Submission: ${esc(e.k)}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen class="${e.v?"vid":""}"></iframe>
    <p class="muted" style="margin:6px 0 0;font-size:12.5px">${esc(e.k)}, read-only. Blank, or Google says you need access? Sign in to Google in this browser with an account that can open the file, or use <b>Open in new tab</b>.</p></div>`}
 function tfItem(u,meta,right,cls){return `<button type="button" class="tf-it" data-act="sel" data-v="${esc(u.id)}"><b>${esc(u.name)}</b><span>${meta}</span>${right?`<em class="${cls||""}">${right}</em>`:""}</button>`}
-function tfRows(D){
-  const L=[
+function tfLists(D){return [
     {k:"rev",t:"Tasks to review",d:"Onboarding and course tasks waiting for your feedback. Oldest first.",n:D.rev.length,cls:D.rev.some(r=>r.x.at&&Date.now()-r.x.at>=3*DAY)?"tf-amber":"",body:()=>tfReview(D)},
     {k:"att",t:"Needs attention",d:"Behind, a task overdue, below 80%, absent or no activity for 3 days.",n:D.att.length,cls:D.att.length?"tf-red":"",
      body:()=>D.att.map(({u,why})=>tfItem(u,esc(tfBatch(u.batch))+(u.center?" \u00b7 "+esc(u.center):""),esc(why[0]||"Needs attention"),"tf-red")).join("")},
@@ -133,7 +132,8 @@ function tfRows(D){
      body:()=>D.ready.map(u=>tfItem(u,esc(tfBatch(u.batch))+(u.center?" \u00b7 "+esc(u.center):""),"Decide \u2192")).join("")},
     {k:"chk",t:"Checklist items waiting on a center",d:"Submitted more than 3 days ago. Open the teacher to send a follow-up.",n:D.chk.length,
      body:()=>D.chk.map(({u,s})=>tfItem(u,esc(u.center||"")+" \u00b7 "+s.waitOld+" item"+(s.waitOld>1?"s":"")+" waiting","Follow up \u2192")).join("")}
-  ].filter(r=>r.n);
+  ].filter(r=>r.n)}
+function tfRows(D){const L=tfLists(D);
   if(!L.length)return `<p class="tf-done">You're up to date. Nothing needs you right now.</p>`;
   const O=Object.assign({rev:true},UI.tfOpen||{});
   return L.map(r=>r.k==="rev"?`<div class="tf-row"><button type="button" class="tf-rowbtn" data-act="ttab" data-v="review"><span class="tf-plus" aria-hidden="true">\u2192</span><span class="tf-rowt"><b>${esc(r.t)}</b><span>${esc(r.d)} Open Review.</span></span><span class="tf-n ${r.cls||""}">${r.n}</span></button></div>`:`<div class="tf-row"><button type="button" class="tf-rowbtn" data-act="tfx" data-v="${r.k}" aria-expanded="${!!O[r.k]}"><span class="tf-plus" aria-hidden="true">${O[r.k]?"\u2212":"+"}</span><span class="tf-rowt"><b>${esc(r.t)}</b><span>${esc(r.d)}</span></span><span class="tf-n ${r.cls||""}">${r.n}</span></button>${O[r.k]?`<div class="tf-body">${r.body()}</div>`:""}</div>`).join("")}
@@ -160,7 +160,7 @@ function trainerHome(){
 /* Trainers navigate with the left menu (trShell), same component as participants. The old top tabs are gone. */
 function navMount(){const n=document.getElementById("tnav");if(n){n.hidden=true;n.innerHTML=""}}
 function trShell(body){
-  const D=tfData(),nrev=D.rev.length,cur=UI.sel?"users":(UI.tTab==="content"?"courses":UI.tTab||"home");
+  const D=tfData(),nrev=rvKinds(D).reduce((a,r)=>a+r.n,0),cur=UI.sel?"users":(UI.tTab==="content"?"courses":UI.tTab||"home");
   const menu=[{v:"home",l:"Dashboard",ic:"home"},{v:"review",l:"Review",ic:"task",n:nrev||""},{v:"users",l:"Teachers",ic:"user"},{v:"courses",l:"Courses",ic:"book"},
     ...(D.me&&D.me.master?[{v:"centers",l:"Centers",ic:"people"}]:[]),...(pwTrainerOk()?[{v:"weekly",l:"Weekly cases",ic:"spark"}]:[])];
   const item=m=>`<button type="button" class="mgi" data-act="ttab" data-v="${m.v}" aria-current="${cur===m.v?"page":"false"}">${lic(m.ic)}<span>${esc(m.l)}</span>${m.n?`<b class="mgn">${m.n}</b>`:""}</button>`;
@@ -171,12 +171,22 @@ function trShell(body){
   const moreH=cur==="settings"&&more.length?`<nav class="stmore" aria-label="More">${more.map(m=>`<button type="button" class="ststep" data-act="ttab" data-v="${m.v}"><span class="stno">${lic(m.ic,16)}</span><span class="sttx"><b>${esc(m.l)}</b></span></button>`).join("")}</nav>`:"";
   return `<div class="mg lh st">${nav}<div class="mgpanel">${moreH}${body}</div></div>${bar}`}
 /* Review: every submission waiting for you, one screen (tasks today; forms, checklist items and reflections join here). */
+/* Review (full redesign, stage 2, 24 Dec 2026): ONE place for everything waiting for you. Chips by kind: tasks (with their status filters),
+   questions, attendance, readiness decisions, records, bookings, checklist follow-ups. Each list is the same one Today's focus shows. */
+const rvKinds=D=>tfLists(D).filter(r=>r.k!=="att"&&r.k!=="fu");
 function trReviewView(){
   const D=tfData(),pills=D.cs.length>1?`<div class="filters" role="group" aria-label="Course"><button aria-pressed="${D.f==="all"}" data-act="tfc" data-v="all">All courses</button>${D.cs.map(c=>`<button aria-pressed="${D.f===c}" data-act="tfc" data-v="${c}">${esc(COURSE[c])}</button>`).join("")}</div>`:"";
-  const f=UI.rvf||"todo",st=`<div class="filters" role="group" aria-label="Status">${[["todo","To review"],["rev","Revision requested"],["ok","Approved"]].map(([k,l])=>`<button aria-pressed="${f===k}" data-act="rvf" data-v="${k}">${l}</button>`).join("")}</div>`;
-  const body=f==="todo"?(D.rev.length?`<section class="tf-card">${tfReview(D)}</section>`:`<section class="tf-card"><p class="tf-done">You're up to date. Nothing is waiting for review.</p></section>`):D.use.map(c=>reviewView(D.me,D.mine,c)).join("");
-  return `<div class="tf"><section class="tf-head"><div class="eyebrow">Trainer \u00b7 ${esc(D.me.name)}</div><h1>Review</h1><p class="muted" style="margin:6px 0 0">Everything waiting for your feedback, oldest first. Saving opens the next one.</p></section>${pills}${st}
+  const K=rvKinds(D),short={rev:"Tasks",wait:"To record",bk:"Bookings",attend:"Attendance",q:"Questions",ready:"Readiness",chk:"Checklist"};
+  const k=K.some(r=>r.k===UI.rvk)?UI.rvk:D.rev.length||!K.length?"rev":K[0].k;
+  const chips=`<div class="filters rvkinds" role="group" aria-label="What to review"><button aria-pressed="${k==="rev"}" data-act="rvk" data-v="rev">Tasks \u00b7 ${D.rev.length}</button>${K.filter(r=>r.k!=="rev").map(r=>`<button aria-pressed="${k===r.k}" data-act="rvk" data-v="${r.k}">${esc(short[r.k]||r.t)} \u00b7 ${r.n}</button>`).join("")}</div>`;
+  let body;
+  if(k==="rev"){const f=UI.rvf||"todo",st=`<div class="filters" role="group" aria-label="Status">${[["todo","To review"],["rev","Revision requested"],["ok","Approved"]].map(([x,l])=>`<button aria-pressed="${f===x}" data-act="rvf" data-v="${x}">${l}</button>`).join("")}</div>`;
+    body=st+(f==="todo"?(D.rev.length?`<section class="tf-card stcard">${tfReview(D)}</section>`:`<section class="tf-card stcard"><p class="tf-done">You're up to date. No tasks are waiting for review.</p></section>`):D.use.map(c=>reviewView(D.me,D.mine,c)).join(""))}
+  else{const r=K.find(x=>x.k===k);body=`<section class="tf-card stcard"><header><h2>${esc(r.t)}</h2><p>${esc(r.d)}</p></header><div class="tf-body">${r.body()}</div></section>`}
+  const total=K.reduce((a,r)=>a+r.n,0);
+  return `<div class="tf st2"><div class="mgtitle"><div><h1>Review</h1><p class="muted">${total?total+" waiting for you, in one place. Oldest first.":"You're up to date."}</p></div></div>${pills}${chips}
    ${body}</div>`}
+Object.assign(ACT,{rvk:d=>{UI.rvk=d.v;render()}});
 /* Centers (master trainers): New Hire Checklist reminder, one email per center. The email is built in Apps Script (CenterRemind.gs); Preview shows exactly what goes out.
    The list is loaded once; choosing batches and centers is done here without asking Google again. */
 function crKeep(){const c=UI.cr;if(!c)return;const g=id=>document.getElementById(id),o=[c.dl,c.msg,c.urgent];if(g("crld"))c.ld=g("crld").value;if(g("crdl"))c.dl=g("crdl").value;if(g("crmsg"))c.msg=g("crmsg").value;if(g("crurg"))c.urgent=g("crurg").checked;if(o[0]!==c.dl||o[1]!==c.msg||o[2]!==c.urgent)c.pvd=null}
