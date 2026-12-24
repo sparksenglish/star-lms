@@ -89,7 +89,7 @@ function learnerHome(u){
   let path="";
   if(ck){const nxt=CHK.filter(i=>i.req&&!CHKCLOSED.has(chkSt(u,i))).slice(0,3);
     path=`<section class="mgcard stcard"><div class="stch"><h2>Your pathway \u00b7 what's next</h2><button class="link" data-act="chkgo">See all ${ck.req} \u2192</button></div><p class="muted stsub">From your New Hire Checklist.${ck.overdue?` <b class="t-bad">Overdue</b>`:ck.due?" Due "+esc(dayTxt(ck.due))+".":""}</p>
-      ${nxt.length?nxt.map(i=>{const st=chkSt(u,i),[cc,ll]=CHKL[st];return `<button type="button" class="ststep" data-act="chkgo"><span class="stno num">${esc(String(i.order).padStart(2,"0"))}</span><span class="sttx"><b>${esc(i.task)}</b><small class="muted">${esc(i.sec)}</small></span><span class="chip ${cc}">${esc(st==="todo"&&i.appr==="auto"?"In STAR":ll)}</span></button>`}).join(""):`<p class="muted" style="margin:0">Every step is done. Well done!</p>`}</section>`}
+      ${nxt.length?nxt.map(i=>{const st=chkSt(u,i),[cc,ll]=CHKL[st];return `<button type="button" class="ststep" data-act="pwsec" data-v="${pathSecs().indexOf(i.sec)}"><span class="stno num">${esc(String(i.order).padStart(2,"0"))}</span><span class="sttx"><b>${esc(i.task)}</b><small class="muted">${esc(i.sec)}</small></span><span class="chip ${cc}">${esc(st==="todo"&&i.appr==="auto"?"In STAR":ll)}</span></button>`}).join(""):`<p class="muted" style="margin:0">Every step is done. Well done!</p>`}</section>`}
   const tasks=hasT?`<section class="mgcard stcard"><div class="stch"><h2>Task tracker</h2><button class="link" data-act="lnav" data-v="tasks">View all</button></div>${lhTaskRows(u)}</section>`:"";
   /* the next live session */
   const nl=lv.filter(x=>!x.done).sort((a,b)=>a.t-b.t)[0];
@@ -108,7 +108,11 @@ function coursesView(u){const cs=myCourses(u),user=UBY[u];
   const card=c=>{const lock=!cOpen(u,c),pct=coursePct(u,c),n=nextItem(u,c),I=COURSE_INFO[c]||{},S=cSess(c);
     return `<article class="stcourse ${lock?"locked":""}"><div class="stcimg ${I.cls||""}" aria-hidden="true"><span>${esc((I.ini||c).toUpperCase().slice(0,3))}</span>${courseThumb(c,u)}</div><div class="stcb"><div class="row" style="gap:6px;flex-wrap:wrap"><span class="chip">${esc(I.tag||"Course")}</span>${lock?`<span class="chip">Locked</span>`:!n?`<span class="chip c-done">Completed</span>`:pct?`<span class="chip c-progress">In progress</span>`:`<span class="chip">Not started</span>`}</div>
       <h2>${esc(COURSE[c])}</h2><p class="muted">${S.length} sessions \u00b7 ${lmsItems(c,u).length} steps</p>${lock?`<p class="muted">${c==="onb"?"Starts "+esc(dayTxt(user.batch)):"Opens when you finish Academic Onboarding"}</p>`:`<div class="stprog lt"><i style="width:${pct}%"></i></div><div class="row"><small class="muted num">${pct}%</small><button class="btn ${n?"btn-y":"btn-g"} sp" data-act="lnav" data-v="c:${c}">${!n?"Review":pct?"Continue":"Start"}</button></div>`}</div></article>`};
-  return `<div class="mgtitle"><div><h1>My Courses</h1><p class="muted">Your courses in STAR. Each one opens when its turn comes.</p></div></div><div class="stcourses">${cs.map(card).join("")}</div>`}
+  const ps=chkAud(u)&&chkSum(u)?pathSecs().map((sec,k)=>({sec,k})).filter(x=>!(x.k===0&&/onboarding/i.test(x.sec))):[];
+  const pcard=({sec,k})=>{const S=pathStat(u,sec);return `<article class="stcourse"><div class="stcimg stpimg n${k%7}" aria-hidden="true"><span>${k+1}</span></div><div class="stcb"><div class="row" style="gap:6px;flex-wrap:wrap"><span class="chip">New Teacher Pathway</span>${pathChip(S)}</div>
+      <h2>${esc(pathName(sec,k))}</h2><p class="muted">${S.n} step${S.n===1?"":"s"} \u00b7 done with your ST and signed by your center</p><div class="stprog lt"><i style="width:${S.pct}%"></i></div><div class="row"><small class="muted num">${S.pct}%</small><button class="btn ${S.dn<S.n?"btn-y":"btn-g"} sp" data-act="pwsec" data-v="${k}">${S.dn===S.n?"Review":S.dn||S.w?"Continue":"Start"}</button></div></div></article>`};
+  return `<div class="mgtitle"><div><h1>My Courses</h1><p class="muted">Your courses in STAR. Each one opens when its turn comes.</p></div></div><div class="stcourses">${cs.map(card).join("")}</div>
+   ${ps.length?`<div class="stch" style="margin-top:8px"><h2>New Teacher Pathway</h2><button class="link" data-act="lnav" data-v="chk">Open Pathways \u2192</button></div><div class="stcourses">${ps.map(pcard).join("")}</div>`:""}`}
 /* Tasks: every onboarding task in one list; each opens inside its course */
 function tasksView(u){return `<div class="mgtitle"><div><h1>Tasks</h1><p class="muted">Your onboarding tasks. Each one opens after its module and is due ${esc(fmtDay(taskDue(u)))}, 23:59. Your trainer reviews them here.</p></div></div>
   <section class="mgcard stcard">${lhTaskRows(u)}</section>`}
@@ -119,15 +123,27 @@ function sessionsView(u){const L=lhLive(u).sort((a,b)=>a.t-b.t);
 /* Pathways: the New Hire Checklist under its new name (the checklist page itself is unchanged) */
 function pathwaysView(u){const v=UI.pwv==="course"?"course":"list";
   const sw=`<div class="mgpills stsw" role="tablist" aria-label="View"><button class="mgpill" role="tab" aria-selected="${v==="list"}" data-act="pwv" data-v="list">Checklist view</button><button class="mgpill" role="tab" aria-selected="${v==="course"}" data-act="pwv" data-v="course">By course</button></div>`;
-  return `<div class="mgtitle"><div><h1>Pathways</h1><p class="muted">New Teacher Pathway \u00b7 your New Hire Checklist, step by step.</p></div><span class="sp">${sw}</span></div>${v==="course"?pathCourses(u):chkView(u)}`}
-/* By course: each checklist section as one course of the New Teacher Pathway (SLSA, the optional section, left out) */
-function pathCourses(u){const secs=[...new Set(CHK.filter(i=>i.appr!=="optional").map(i=>i.sec))];
-  const card=(sec,k)=>{const its=CHK.filter(i=>i.sec===sec&&i.appr!=="optional"),st=its.map(i=>chkSt(u,i)),dn=st.filter(x=>CHKCLOSED.has(x)).length,w=st.filter(x=>x==="wait").length,r=st.filter(x=>x==="ret").length,pct=its.length?Math.round(dn/its.length*100):0;
-    const name=k===0&&/onboarding/i.test(sec)?"Academic Onboarding":sec.replace(/^\d+\.\s*/,"");
-    const chip=dn===its.length?`<span class="chip c-done">Done</span>`:r?`<span class="chip c-bad">${r} returned</span>`:w?`<span class="chip c-wait">${w} waiting for center</span>`:dn?`<span class="chip c-progress">In progress</span>`:`<span class="chip">Not started</span>`;
-    return `<button type="button" class="stpc" data-act="pwv" data-v="list"><span class="stpn n${k%7}">${k+1}</span><span class="sttx"><b>${esc(name)}</b><small class="muted">${its.length} step${its.length===1?"":"s"} \u00b7 ${dn} done</small><span class="stprog lt"><i style="width:${pct}%"></i></span></span>${chip}</button>`};
+  return `<div class="mgtitle"><div><h1>Pathways</h1><p class="muted">New Teacher Pathway \u00b7 your New Hire Checklist, step by step.</p></div><span class="sp">${sw}</span></div>${v==="course"?(UI.pwsec!=null?pathCourse(u,UI.pwsec):pathCourses(u)):chkView(u)}`}
+/* The New Teacher Pathway's courses = the checklist's sections (SLSA, the optional section, left out). Course 1 is Academic Onboarding. */
+const pathSecs=()=>[...new Set(CHK.filter(i=>i.appr!=="optional").map(i=>i.sec))];
+const pathName=(sec,k)=>k===0&&/onboarding/i.test(sec)?"Academic Onboarding":sec.replace(/^\d+\.\s*/,"");
+function pathStat(u,sec){const its=CHK.filter(i=>i.sec===sec&&i.appr!=="optional"),st=its.map(i=>chkSt(u,i)),dn=st.filter(x=>CHKCLOSED.has(x)).length;
+  return {its,n:its.length,dn,w:st.filter(x=>x==="wait").length,r:st.filter(x=>x==="ret").length,pct:its.length?Math.round(dn/its.length*100):0}}
+const pathChip=S=>S.dn===S.n?`<span class="chip c-done">Done</span>`:S.r?`<span class="chip c-bad">${S.r} returned</span>`:S.w?`<span class="chip c-wait">${S.w} waiting for center</span>`:S.dn?`<span class="chip c-progress">In progress</span>`:`<span class="chip">Not started</span>`;
+/* One pathway course: its steps, each with what to do and its submit form (the checklist's own rows, so saving is unchanged) */
+function pathCourse(u,k){const secs=pathSecs(),sec=secs[k];if(sec==null){UI.pwsec=null;return pathCourses(u)}
+  const S=pathStat(u,sec),name=pathName(sec,k);
+  return `<nav class="crumb" aria-label="Breadcrumb"><button class="link" data-act="pwsec" data-v="">Pathways</button><span class="muted">/</span><b>${esc(name)}</b></nav>
+   <section class="stpch"><span class="stpn n${k%7}">${k+1}</span><div class="sttx"><small class="muted">New Teacher Pathway \u00b7 course ${k+1} of ${secs.length}</small><h2>${esc(name)}</h2><small class="muted">${S.n} step${S.n===1?"":"s"} \u00b7 ${S.dn} done</small><span class="stprog lt"><i style="width:${S.pct}%"></i></span></div>${pathChip(S)}</section>
+   ${k===0&&/onboarding/i.test(sec)&&myCourses(u).includes("onb")?`<div class="note">These steps tick themselves when you finish each session of Academic Onboarding. <button class="link" data-act="lnav" data-v="c:onb">Open Academic Onboarding \u2192</button></div>`:`<p class="muted" style="margin:0">Do each step with your Senior Teacher (or Teacher Leader), then submit it with the date and their name. Your center approves it.</p>`}
+   <section class="card chksec">${chkList(u,"teacher",false,sec)}</section>
+   ${k<secs.length-1?`<div class="row"><button class="btn btn-g sp" data-act="pwsec" data-v="${k+1}">Next: ${esc(pathName(secs[k+1],k+1))} \u2192</button></div>`:""}`}
+/* By course: each checklist section as one course of the New Teacher Pathway */
+function pathCourses(u){const secs=pathSecs();
+  const card=(sec,k)=>{const S=pathStat(u,sec);
+    return `<button type="button" class="stpc" data-act="pwsec" data-v="${k}"><span class="stpn n${k%7}">${k+1}</span><span class="sttx"><b>${esc(pathName(sec,k))}</b><small class="muted">${S.n} step${S.n===1?"":"s"} \u00b7 ${S.dn} done</small><span class="stprog lt"><i style="width:${S.pct}%"></i></span></span>${pathChip(S)}</button>`};
   return `<div class="stpcs">${secs.map(card).join("")}</div>`}
-Object.assign(ACT,{pwv:d=>{UI.pwv=d.v;render();scrollTo(0,0)}});
+Object.assign(ACT,{pwv:d=>{UI.pwv=d.v;UI.pwsec=null;render();scrollTo(0,0)},pwsec:d=>{UI.pwsec=d.v===""?null:+d.v;if(UI.pwsec!=null)UI.pwv="course";UI.lsec="chk";UI.course=null;render();scrollTo(0,0)}});
 /* "New" notice (9 Dec 2026): items published for later batches that this person can still look at (optional for them), for 60 days after their first batch.
    Dismissed per item on this device. */
 const NEWS_KEY="starlms.newseen";

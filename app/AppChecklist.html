@@ -73,7 +73,7 @@ function chkRow(u,it,view,pst){
    <td class="chkct"><b class="chkt">${esc(it.task)}</b>${links?`<div class="chksm">Source Material:</div>${links}`:""}${m2.length?`<p class="chkm">${m2.map(esc).join(" \u00b7 ")}</p>`:""}</td>
    <td class="chkcd">${txt?`<p class="chkd">${esc(txt)}</p>`:""}${ev}${sc}${cm}</td><td class="num chkcdt">${dateC}</td><td class="chkcp">${picC}</td>
    <td class="chkcs"><div class="chka"><span class="chip ${cc}">${esc(lab)}</span>${fu||act}</div></td></tr>${F?`<tr class="chkfr"><td colspan="6">${F.m==="sub"?chkSubForm(it,pst||it.appr==="optional",r):chkRevForm(it,F.m,st)}</td></tr>`:""}`}
-function chkList(u,view,cards){const pst=chkAud(u)==="pst",secs=[...new Set(CHK.map(i=>i.sec))];
+function chkList(u,view,cards,only){const pst=chkAud(u)==="pst",secs=[...new Set(CHK.map(i=>i.sec))].filter(x=>only==null||x===only);
   return secs.map(sec=>{const its=CHK.filter(i=>i.sec===sec),dn=its.filter(i=>CHKCLOSED.has(chkSt(u,i))).length,inner=`<h3 class="chkh">${esc(sec)} <small class="muted num">${dn}/${its.length}</small></h3><div class="tbl chktbl"><table><thead><tr><th class="chkc0" aria-label="Done">\u2714</th><th>Task</th><th>Description</th><th>Date conducted</th><th>PIC</th><th>Status</th></tr></thead><tbody>${its.map(it=>chkRow(u,it,view,pst)).join("")}</tbody></table></div>`;
     return cards?`<section class="card chksec">${inner}</section>`:`<div class="chksec">${inner}</div>`}).join("")}
 function chkView(u){const s=chkSum(u),pst=s.aud==="pst",pct=s.req?Math.round(s.done/s.req*100):0;
