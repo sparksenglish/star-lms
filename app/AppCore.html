@@ -24,7 +24,7 @@ const ITEMS=C0.items.filter(r=>SN[r.SessionID]).sort((a,b)=>SN[a.SessionID]-SN[b
 function mkItem(r){
   let code=String(r.Code==null?"":r.Code);if(/^\d+$/.test(code))code+=".0";
   const it={id:r.ItemID,s:SN[r.SessionID],code,title:String(r.Title||""),type:r.Type,dur:num(r.DurationMin,0),pre:sp(r.Prerequisites,/[,\s]+/),desc:String(r.Description||""),slides:r.SlidesURL||"",
-    rule:RULE_OF[r.CompletionRule]||r.CompletionRule,retake:r.RetakeRule||"",pass:num(r.PassPct,null),fmt:String(r.Format||""),from:num(r.BatchFrom,0),before:num(r.BatchBefore,0),rep:String(r.Replaces||"")};
+    rule:RULE_OF[r.CompletionRule]||r.CompletionRule,retake:r.RetakeRule||"",pass:num(r.PassPct,null),fmt:String(r.Format||""),from:num(r.BatchFrom,0),before:num(r.BatchBefore,0),rep:String(r.Replaces||""),chk:String(r.ChecklistItem||"").trim()};
   if(CPMODE&&r.Type==="reflection"&&PMAP[r.ProgramID]==="psr"&&it.title==="Session reflection")it.title="Checkpoint reflection";
   if(r.MeetURL)it.meet=String(r.MeetURL);
   return it}
@@ -374,6 +374,7 @@ function isDone(u,it){
   if(aoP(u)&&cOf(it)==="onb") return true;
   if(it.rule==="optional") return !!((DB.reflections[u]||{})[it.id]);
   if(it.rule==="submitted_task") return !!taskSub(u,it.id);
+  if(it.rule==="checklist") return !!CHKBY[it.chk]&&CHKCLOSED.has(chkSt(u,CHKBY[it.chk]));   /* 24 Dec 2026: a practice step is done when its checklist step is closed */
   if(it.rule==="reflected") return !!((DB.reflections[u]||{})[it.id])||!!(((DB.rwaived||{})[u]||{})[it.id]);
   if(it.rule==="self_confirmed") return !!((DB.joined||{})[u]||{})[it.id]||!!TR(u,it.id);
   if(it.rule==="trainer_marked") return !!TR(u,it.id);
@@ -390,7 +391,7 @@ const isAttIt=it=>it.rule==="trainer_marked"&&it.type!=="sim";
 const itFor=(u,it)=>{if(!it||u==null||u==="PV"||(!it.from&&!it.before))return true;const b=((UBY[u]&&UBY[u].batch)||batchStart(Date.now()))+432e5;return (!it.from||b>=it.from)&&(!it.before||b<it.before)};
 const itHidden=(u,it)=>!!(it&&it.before&&!itFor(u,it));
 const itNewOpt=(u,it)=>!!(it&&it.from&&!itFor(u,it));
-const isSkipIt=(it,u)=>isAttIt(it)||it.rule==="optional"||!itFor(u,it);   /* attendance records, optional reflections, items not for their batch */
+const isSkipIt=(it,u)=>isAttIt(it)||it.rule==="optional"||!itFor(u,it)||(it.rule==="checklist"&&u!=="PV"&&u!=null&&!chkAud(u));   /* a practice step needs a checklist */   /* attendance records, optional reflections, items not for their batch */
 const effPre=(it,u)=>it.pre.flatMap(p=>BY[p]?(isSkipIt(BY[p],u)?effPre(BY[p],u):[p]):[]);
 const lmsItems=(c,u)=>cItems(c).filter(i=>!isSkipIt(i,u));
 const blockers=(u,it)=>u==="PV"||isAttIt(it)?[]:effPre(it,u).filter(p=>myCourses(u).includes(cOf(BY[p]))&&!isDone(u,BY[p]));
@@ -431,7 +432,7 @@ const lastAct=u=>{const l=DB.log[u];return l&&l.length?Math.max(...l.map(x=>x.t)
 const req=it=>it.rule==="self_confirmed"?"Google Meet \u00b7 open it to join, then confirm":REQ[it.type];
 const REQ={reflection:"Write a short reflection",task:"Hand in your work",sim:"Role-play \u00b7 outcome recorded by trainer",live:"Google Meet \u00b7 attendance recorded, doesn't lock the LMS",discussion:"Google Meet \u00b7 attendance recorded, doesn't lock the LMS",module:"Listen to the end",pre_test:"One attempt \u00b7 no pass mark",post_test:"Pass 80% \u00b7 retake only if below",check:"Pass 80% \u00b7 unlimited retakes"};
 const KN=x=>x&&x.reading?"Reading slides":KIND[x&&x.type];
-const KIND={task:"Task",reflection:"Reflection",sim:"Simulation",live:"Live session",discussion:"Trainer discussion",module:"Slides with audio",pre_test:"Pre-test",post_test:"Post-test",check:"Quiz"};
+const KIND={task:"Task",reflection:"Reflection",sim:"Simulation",live:"Live session",discussion:"Trainer discussion",module:"Slides with audio",practice:"Practice in your center",pre_test:"Pre-test",post_test:"Post-test",check:"Quiz"};
 
 function flags(u){
   const f=[], n=nextItem(u), user=UBY[u];

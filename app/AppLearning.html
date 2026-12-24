@@ -43,9 +43,10 @@ const SVG={
  quiz:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.2a2.8 2.8 0 0 1 5.4 1c0 1.9-2.7 2.4-2.7 4"/><circle cx="12" cy="17.6" r=".6" fill="currentColor"/></svg>',
  sim:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c.6-3.4 3-5.3 6-5.3s5.4 1.9 6 5.3"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14.6c2.4.2 4 1.8 4.5 4.6"/></svg>',
  refl:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>',
+ prac:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 2.5h6v3H9z"/><path d="m9 13 2 2 4-4"/></svg>',
  task:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2.5H6.5a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V8z"/><path d="M14 2.5V8h5.5M8.5 13h7M8.5 17h5"/></svg>'};
-const icoKey=it=>it.type==="task"?"task":it.type==="reflection"?"refl":it.type==="module"?"mod":it.type==="sim"?"sim":(it.type==="live"||it.type==="discussion")?"meet":"quiz";
-const ICO_TIP={refl:"Session reflection",meet:"Google Meet / trainer discussion",mod:"Slides + audio",quiz:"Quiz",sim:"Simulation",task:"Onboarding task"};
+const icoKey=it=>it.type==="practice"?"prac":it.type==="task"?"task":it.type==="reflection"?"refl":it.type==="module"?"mod":it.type==="sim"?"sim":(it.type==="live"||it.type==="discussion")?"meet":"quiz";
+const ICO_TIP={refl:"Session reflection",meet:"Google Meet / trainer discussion",mod:"Slides + audio",quiz:"Quiz",sim:"Simulation",task:"Onboarding task",prac:"Practice in your center"};
 function itIcon(it,done,key){const k=key||icoKey(it);return `<span class="code ico-${k} ${done?"ok":""}" title="${ICO_TIP[k]}" aria-label="${ICO_TIP[k]}">${SVG[k]}${done?'<i class="okb">\u2713</i>':""}</span>`}
 /* the pass mark in words: "80%", or "7 of 12" for a quiz with another pass mark (the Presale Observation Quiz) */
 const pmLab=it=>{if(!it||!it.pass||it.pass===80)return "80%";const n=questions(it.id).length;return n?Math.ceil(it.pass*n/100-1e-9)+" of "+n:it.pass+"%"};
@@ -55,9 +56,17 @@ function itemView0(u,it){
   if(it.type==="module") return moduleView(u,it);
   if(it.type==="reflection") return reflectView(u,it);
   if(it.type==="task") return hiKind(it)?handInView(u,it):taskStepView(u,it);
+  if(it.type==="practice") return practiceView(u,it);
   if(it.rule==="trainer_marked"||it.rule==="self_confirmed") return meetView(u,it);
   return quizView(u,it);
 }
+/* Practice in your center (24 Dec 2026): a pathway course step that is one New Hire Checklist step (Items.ChecklistItem). It is done when that step is
+   approved / closed; the teacher submits it right here, the same form as on the Pathways page. */
+function practiceView(u,it){const c=CHKBY[it.chk],pv=u==="PV",desc="";   /* itemHead already shows the description */
+  if(!c) return `<section class="card stack">${itemHead(u,it)}${desc}<div class="note">This practice step is not linked to a checklist step yet${pv?" (Items › ChecklistItem).":"."}</div></section>`;
+  if(pv) return `<section class="card stack">${itemHead(u,it)}${desc}<div class="note">Teachers do <b>${esc(c.task)}</b> in their center with their Senior Teacher, then submit it here. It is done when the center approves it.</div>${chkOne("PV",c,"master")}</section>`;
+  if(!chkAud(u)) return `<section class="card stack">${itemHead(u,it)}${desc}<div class="note">The New Hire Checklist is not part of your training, so this step is skipped for you.</div></section>`;
+  return `<section class="card stack">${itemHead(u,it)}${desc}<div class="note">Do this in your center with your Senior Teacher (or Teacher Leader), then submit it with the date and their name. It is done when your center approves it.</div>${chkOne(u,c,"teacher")}</section>`}
 /* Session reflection: the questions come from the ReflectionQuestions tab (3 defaults), at least REFMIN words in total. */
 const REFQ=C0.reflectQ||{}, REFMIN=(C0.settings||{}).ReflectMin||50;
 const wcount=s=>(String(s||"").trim().match(/\S+/g)||[]).length;
@@ -152,6 +161,7 @@ function contentView(embed){
     if(it.type==="module") return moduleView("PV",it);
     if(it.type==="reflection") return reflectView("PV",it);
     if(it.type==="task") return taskStepView("PV",it);
+    if(it.type==="practice") return practiceView("PV",it);
     if(it.retake) return quizPreview(it);
     return meetView("PV",it);}
   const info=it=>it.type==="module"?`${partsOf(it).length} slides \u00b7 ${partsOf(it)[0].ph?"content needed":partsOf(it).every(x=>x.src)?"slides + audio":partsOf(it).some(x=>x.src)?"audio on some slides":partsOf(it).some(x=>x.h)?"built-in slides \u00b7 audio to record":"slides, audio coming"} \u00b7 ${Object.keys(CCQ[it.id]||{}).length} checks`:it.retake?`${questions(it.id).length} questions${questions(it.id)[0].ph?" (placeholder)":""}`:it.type==="sim"?`${SIM.checks.length}-point checklist`:it.meet?"Google Meet":"";

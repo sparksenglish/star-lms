@@ -61,7 +61,8 @@ function chkRow(u,it,view,pst){
   const cm=r&&r.cmt&&st!=="todo"?`<p class="chkm chkcmt">${st==="ret"?"Returned: ":st==="na"?"Not applicable: ":st==="approved"?"Comment: ":""}${esc(r.cmt)}</p>`:"";
   let act="";
   if(view==="teacher"&&it.appr!=="auto"){const self=pst||it.appr==="optional";
-    if(st==="todo"||st==="ret")act=`<button class="btn btn-y chkbtn" data-act="chkopen" data-u="${esc(u)}" data-v="${esc(it.id)}" data-m="sub">${st==="ret"?"Update and resubmit":self?"Mark as done":"Submit"}</button>`;
+    if((st==="todo"||st==="ret")&&chkLocked(u,it))act=`<span class="chip" title="Pass Academic Onboarding first">\ud83d\udd12 After Academic Onboarding</span>`;
+    else if(st==="todo"||st==="ret")act=`<button class="btn btn-y chkbtn" data-act="chkopen" data-u="${esc(u)}" data-v="${esc(it.id)}" data-m="sub">${st==="ret"?"Update and resubmit":self?"Mark as done":"Submit"}</button>`;
     else if(st==="wait"||st==="done")act=`<button class="link" data-act="chkundo" data-v="${esc(it.id)}">${st==="wait"?"Withdraw":"Undo"}</button>`}
   if((view==="center"||view==="master")&&chkAud(u)==="et"&&it.appr!=="auto"){
     if(st==="wait"||(st==="done"&&it.appr==="optional"))act=`<button class="btn btn-y chkbtn" data-act="chkopen" data-u="${esc(u)}" data-v="${esc(it.id)}" data-m="rev">Review</button>`;
@@ -73,6 +74,11 @@ function chkRow(u,it,view,pst){
    <td class="chkct"><b class="chkt">${esc(it.task)}</b>${links?`<div class="chksm">Source Material:</div>${links}`:""}${m2.length?`<p class="chkm">${m2.map(esc).join(" \u00b7 ")}</p>`:""}</td>
    <td class="chkcd">${txt?`<p class="chkd">${esc(txt)}</p>`:""}${ev}${sc}${cm}</td><td class="num chkcdt">${dateC}</td><td class="chkcp">${picC}</td>
    <td class="chkcs"><div class="chka"><span class="chip ${cc}">${esc(lab)}</span>${fu||act}</div></td></tr>${F?`<tr class="chkfr"><td colspan="6">${F.m==="sub"?chkSubForm(it,pst||it.appr==="optional",r):chkRevForm(it,F.m,st)}</td></tr>`:""}`}
+/* Settings PathwayLock = Yes (24 Dec 2026): the New Teacher Pathway steps (not Onboarding, not optional) open once Academic Onboarding is passed. Same rule on the server. */
+const chkLocked=(u,it)=>!!(C0.settings||{}).PathwayLock&&u!=="PV"&&it.appr==="center"&&!/onboarding/i.test(it.sec)&&!onbDone(u);
+/* One checklist step as a one-row table (a pathway course's practice step) */
+function chkOne(u,it,view){const pst=u!=="PV"&&chkAud(u)==="pst";
+  return `<div class="tbl chktbl chkone"><table><thead><tr><th class="chkc0" aria-label="Done">\u2714</th><th>Task</th><th>Description</th><th>Date conducted</th><th>PIC</th><th>Status</th></tr></thead><tbody>${chkRow(u,it,view,pst)}</tbody></table></div>`}
 function chkList(u,view,cards,only){const pst=chkAud(u)==="pst",secs=[...new Set(CHK.map(i=>i.sec))].filter(x=>only==null||x===only);
   return secs.map(sec=>{const its=CHK.filter(i=>i.sec===sec),dn=its.filter(i=>CHKCLOSED.has(chkSt(u,i))).length,inner=`<h3 class="chkh">${esc(sec)} <small class="muted num">${dn}/${its.length}</small></h3><div class="tbl chktbl"><table><thead><tr><th class="chkc0" aria-label="Done">\u2714</th><th>Task</th><th>Description</th><th>Date conducted</th><th>PIC</th><th>Status</th></tr></thead><tbody>${its.map(it=>chkRow(u,it,view,pst)).join("")}</tbody></table></div>`;
     return cards?`<section class="card chksec">${inner}</section>`:`<div class="chksec">${inner}</div>`}).join("")}

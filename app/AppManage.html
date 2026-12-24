@@ -255,7 +255,7 @@ function mgBuilder(){
 }
 function mgDetailsPanel(I,IT){
   const r=IT&&IT.rows.find(x=>String(x.ItemID)===I.id)||{};
-  const quiz=/test|check/.test(I.type), rules=[["audio_complete","After every slide is heard (or read)"],["submitted","When the test is submitted"],["passed","When the test is passed"],["submitted_task","When the task is submitted"],["reflected","When the reflection is written"],["optional","Optional"],["self_confirmed","Participant confirms they joined"],["trainer_marked","Trainer marks attendance"],["attendance_record","Attendance is recorded (not required)"]];
+  const quiz=/test|check/.test(I.type), rules=[["audio_complete","After every slide is heard (or read)"],["submitted","When the test is submitted"],["passed","When the test is passed"],["submitted_task","When the task is submitted"],["checklist","When its New Hire Checklist step is approved"],["reflected","When the reflection is written"],["optional","Optional"],["self_confirmed","Participant confirms they joined"],["trainer_marked","Trainer marks attendance"],["attendance_record","Attendance is recorded (not required)"]];
   const rule=String(r.CompletionRule||""), ruleOpts=(rules.some(x=>x[0]===rule)?rules:rules.concat([[rule,rule]])).filter(x=>x[0]);
   const f=(k,label,html,help)=>`<label class="mgf"><span>${label}</span>${html}${help?`<small class="muted">${help}</small>`:""}<small class="mgerr" id="mgr-${k}-err" role="alert"></small></label>`;
   const rf=(k,label,type,help,extra="")=>f(k,label,`<input class="inp" id="mgr-${k}" data-mgc="rule" data-k="${k}" type="${type}" value="${esc(r[k]??"")}" ${extra}>`,help);
@@ -266,6 +266,7 @@ function mgDetailsPanel(I,IT){
     ${rf("Prerequisites","Opens after","text","Item IDs, separated by commas. Publishing sets this for you.")}
     ${quiz?f("RetakeRule","Retakes",`<select class="inp" id="mgr-RetakeRule" data-mgc="rule" data-k="RetakeRule">${[["","Default"],["none","No retakes"],["until_pass","Until passed"],["any","Any time"]].map(([v,l])=>`<option value="${v}" ${v===String(r.RetakeRule||"")?"selected":""}>${l}</option>`).join("")}</select>`)+("MaxAttempts" in r?rf("MaxAttempts","Most attempts","number","Empty for no limit.",`min="1" max="20"`):""):""}
     ${rf("MeetURL","Google Meet link","url","For live sessions and discussions.",`placeholder="https://meet.google.com/..."`)}
+    ${I.type==="practice"||rule==="checklist"?f("ChecklistItem","Checklist step",`<select class="inp" id="mgr-ChecklistItem" data-mgc="rule" data-k="ChecklistItem"><option value="">Choose a step</option>${CHK.map(c=>`<option value="${esc(c.id)}" ${c.id===String(r.ChecklistItem||"").trim()?"selected":""}>${esc(c.id+" \u00b7 "+c.task)}</option>`).join("")}</select>`,"The teacher submits this step here; it is done when the center approves it."):""}
     ${I.type==="module"?rf("SlidesURL","Google Slides deck","url","Slide images and search words are taken from this deck.",`placeholder="https://docs.google.com/presentation/..."`):""}</div>`):mgWait();
   return mgHead("Details and rules","Press Save (at the bottom) to keep your changes.")+basics+rulesC;
 }
