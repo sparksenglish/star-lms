@@ -32,7 +32,7 @@ function teacherView(){
     UI.task=null}
   if(UI.tab!=="journey"){const r=res.find(x=>x[0]===UI.tab);
     const main=UI.tab==="toolkit"?toolkitView():pageView(UI.tab.slice(3));
-    return `<div class="lsbar"><nav class="crumb" aria-label="Breadcrumb"><button class="link" data-act="tab" data-v="journey">${esc(COURSE[cur])}</button><span class="muted">/</span><b>${esc(r[1])}</b></nav></div><div class="stack">${main}</div>`}
+    return `<div class="lsbar"><nav class="crumb" aria-label="Breadcrumb"><button class="backpill" data-act="tab" data-v="journey"><span aria-hidden="true">\u2190</span> ${esc(COURSE[cur])}</button><span class="muted">/</span><b>${esc(r[1])}</b></nav></div><div class="stack">${main}</div>`}
   if(UI.open&&BY[UI.open]) return lessonLayout(u,cur,BY[UI.open],itemView(u,BY[UI.open]));
   const foot=`<nav class="cpfoot" aria-label="More in this course">${res.map(([k,l])=>`<button class="btn btn-g" data-act="tab" data-v="${k}">${esc(l)}</button>`).join("")}<button class="btn btn-g" data-act="tab" data-v="scores">${rv?"Your results":"Your scores"}</button></nav>`;
   const showNx=!n||timeLock(u,n);

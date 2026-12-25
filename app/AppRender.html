@@ -101,7 +101,12 @@ function srchMount(){let s=document.getElementById("srch");const show=!!UI.auth&
    document.addEventListener("click",e=>{if(SRCH.open&&!e.target.closest("#srch"))srchClose()})}
   s.hidden=!show;if(!show&&SRCH.open)srchClose()}
 /* Tabs in the header bar. Trainers: Home, Courses, Users, Settings. Participants: Home, Settings. On phones they fold into a menu. */
-function render(){UI.navOpen=false;try{if(UI.rem&&!UI.rem._k)remKeep()}catch(e){}try{AEL._wp=!AEL.paused&&AEL.isConnected}catch(e){}render0();try{viewMark()}catch(e){}try{vAttach()}catch(e){}try{const c=ctx();if(c&&document.getElementById("ptime"))ccPaint(c,Math.min(c.p.pos||0,pdur(c)),pdur(c))}catch(e){}fillMedia();navMount();srchMount();try{hlApply()}catch(e){}try{mgAfter()}catch(e){}}
+/* 25 Dec 2026: side panels (course outline, menus) keep their scroll position when the page redraws */
+const KEEP_SCROLL=".lsout,.lsout .lsoi,.stside,.trside,.cpout";
+function scrollKeep(){const m=[];try{document.querySelectorAll(KEEP_SCROLL).forEach((el,i)=>{if(el.scrollTop)m.push([el.className+"|"+i,el.scrollTop])})}catch(e){}return m}
+function scrollPut(m){if(!m.length)return;try{const els=[...document.querySelectorAll(KEEP_SCROLL)];m.forEach(([k,t])=>{const i=+k.split("|").pop(),el=els[i];if(el&&el.className+"|"+i===k)el.scrollTop=t})}catch(e){}}
+function render(){const _sk=scrollKeep();try{render1()}finally{scrollPut(_sk)}}
+function render1(){UI.navOpen=false;try{if(UI.rem&&!UI.rem._k)remKeep()}catch(e){}try{AEL._wp=!AEL.paused&&AEL.isConnected}catch(e){}render0();try{viewMark()}catch(e){}try{vAttach()}catch(e){}try{const c=ctx();if(c&&document.getElementById("ptime"))ccPaint(c,Math.min(c.p.pos||0,pdur(c)),pdur(c))}catch(e){}fillMedia();navMount();srchMount();try{hlApply()}catch(e){}try{mgAfter()}catch(e){}}
 function render0(){
   if(document.body)document.body.dataset.course=courseCtx();
   document.getElementById("who").innerHTML=whoChip();

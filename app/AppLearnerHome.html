@@ -148,7 +148,7 @@ const pathChip=S=>S.dn===S.n?`<span class="chip c-done">Done</span>`:S.r?`<span 
 /* One pathway course: its steps, each with what to do and its submit form (the checklist's own rows, so saving is unchanged) */
 function pathCourse(u,k){const secs=pathSecs(u),sec=secs[k];if(sec==null){UI.pwsec=null;return pathCourses(u)}
   const S=pathStat(u,sec),name=pathName(sec,k);
-  return `<nav class="crumb" aria-label="Breadcrumb"><button class="link" data-act="pwsec" data-v="">Pathways</button><span class="muted">/</span><b>${esc(name)}</b></nav>
+  return `<nav class="crumb" aria-label="Breadcrumb"><button class="backpill" data-act="pwsec" data-v=""><span aria-hidden="true">\u2190</span> Pathways</button><span class="muted">/</span><b>${esc(name)}</b></nav>
    <section class="stpch"><span class="stpn n${k%7}">${k+1}</span><div class="sttx"><small class="muted">New Teacher Pathway \u00b7 course ${k+1} of ${secs.length}</small><h2>${esc(name)}</h2><small class="muted">${S.n} step${S.n===1?"":"s"} \u00b7 ${S.dn} done</small><span class="stprog lt"><i style="width:${S.pct}%"></i></span></div>${pathChip(S)}</section>
    ${k===0&&/onboarding/i.test(sec)&&myCourses(u).includes("onb")?`<div class="note">These steps tick themselves when you finish each session of Academic Onboarding. <button class="link" data-act="lnav" data-v="c:onb">Open Academic Onboarding \u2192</button></div>`:`<p class="muted" style="margin:0">Do each step with your Senior Teacher (or Teacher Leader), then submit it with the date and their name. Your center approves it.</p>`}
    <section class="card chksec">${chkList(u,"teacher",false,sec)}</section>
@@ -201,7 +201,7 @@ function askPanel(u,it){
 }
 function lessonLayout(u,cur,it,main){
   const isMod=!!it.id&&it.type==="module"&&!timeLock(u,it)&&u!=="PV", o=lsOutOn(), a=isMod&&lsAskOn();
-  const bar=`<div class="lsbar"><nav class="crumb" aria-label="Breadcrumb"><button class="link" data-act="back">${esc(COURSE[cur])}</button><span class="muted">/</span>${it.s!=null?`<span>${esc(sFull(it.s))}</span><span class="muted">/</span>`:""}<b>${esc(it.crumb||short(it))}</b></nav>
+  const bar=`<div class="lsbar"><nav class="crumb" aria-label="Breadcrumb"><button class="backpill" data-act="back"><span aria-hidden="true">\u2190</span> ${esc(COURSE[cur])}</button><span class="muted">/</span>${it.s!=null?`<span>${esc(sFull(it.s))}</span><span class="muted">/</span>`:""}<b>${esc(it.crumb||short(it))}</b></nav>
     <span class="sp row" style="gap:8px"><button class="btn btn-g" data-act="lsout" aria-pressed="${o}">Outline</button>${isMod?`<button class="btn btn-g" data-act="lsask" aria-pressed="${a}">Ask a question</button>`:""}</span></div>`;
   const out=o?`<aside class="lsout" aria-label="Course outline"><div class="row lsxh"><b>Course outline</b><button class="link sp" data-act="lsclose">Close</button></div>${cur==="psr"&&CPMODE?journeyCard(u,cur):cpOutline(u,cur,true)}</aside>`:"";
   return bar+`<div class="lsn ${o?"o":""} ${a?"a":""}">${out}<div class="stack lsmain" style="min-width:0">${main}</div>${a?askPanel(u,it):""}</div>${(o||a)?`<div class="lscrim" data-act="lsclose"></div>`:""}`;
