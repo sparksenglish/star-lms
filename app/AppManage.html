@@ -66,8 +66,19 @@ function mgCaRead(){const g=id=>document.getElementById(id),f=UI.caf;if(!f)retur
 /* The contacts of a center in the list: TL, ST, CM, AM (report email, 18 Dec 2026). */
 const mgCaWho=c=>{const L=[["TL",c.leaders],["ST",c.st],["CM",c.cm],["AM",c.am]].filter(([k,a])=>(a||[]).length);return L.length?L.map(([k,a])=>`<div><span class="muted">${k}</span> ${esc(a.join(", "))}</div>`).join(""):`<span class="muted">None</span>`};
 const mgCaF=x=>({leaders:(x.leaders||[]).join(", "),st:(x.st||[]).join(", "),cm:(x.cm||[]).join(", "),am:(x.am||[]).join(", ")});
+/* Center stages (25 Dec 2026): Settings CenterStages, one line per center "Center | Stage | since". Decides which checklist its teachers get. */
+const CSTAGES=[["presale","Presale"],["opening","Opening"],["new","New"],["mature","Mature"]];
+const csKey=v=>String(v||"").trim().toLowerCase().replace(/\s+/g," ");
+function csLines(){const S=MG.settings,g=S&&S.groups.find(x=>x.id==="checklist"),k=g&&g.keys.find(x=>x.k==="CenterStages");return String((k&&k.v)||"").split(/\r?\n/).map(l=>l.split("|").map(x=>x.trim())).filter(p=>p[0])}
+const csOf=c=>{const p=csLines().find(p=>csKey(p[0])===csKey(c));return p&&CSTAGES.some(s=>s[0]===String(p[1]).toLowerCase())?{stage:String(p[1]).toLowerCase(),since:p[2]||""}:{stage:"mature",since:""}};
+function csSelect(c){const s=csOf(c);return `<select class="inp" style="padding:6px 10px;min-height:36px;font-size:13px" data-mgc="cstage" data-c="${esc(c)}" aria-label="Stage of ${esc(c)}" ${MG.settings?"":"disabled"}>${CSTAGES.map(([v,l])=>`<option value="${v}" ${v===s.stage?"selected":""}>${l}</option>`).join("")}</select>${s.since?`<div class="muted" style="font-size:11.5px">since ${esc(s.since)}</div>`:""}`}
+function csChange(el){const c=el.dataset.c,v=el.value,cur=csOf(c);if(v===cur.stage)return;
+  if(!confirm(`Move ${c} to ${CSTAGES.find(s=>s[0]===v)[1]}?\n\nIts teachers move to the ${v==="presale"?"Presale Readiness course":v==="mature"?"New Hire Checklist":v==="opening"?"Opening checklist":"New center checklist"}. Steps they already did stay done.`)){el.value=cur.stage;return}
+  const today=new Date(Date.now()+7*3600e3).toISOString().slice(0,10),L=csLines().filter(p=>csKey(p[0])!==csKey(c));L.push([c,CSTAGES.find(s=>s[0]===v)[1],today]);
+  el.disabled=true;mgCall({do:"setKey",key:"CenterStages",value:L.map(p=>p.slice(0,3).join(" | ")).join("\n")}).then(r=>{MG.settings=r.settings;toast(c+" is now "+CSTAGES.find(s=>s[0]===v)[1]+". Reload STAR LMS to see the teachers' new lists.");render()},e=>{el.disabled=false;el.value=cur.stage;toast((e&&e.message)||"Couldn't save.")})}
 function mgCenters(){
   const D=MG.ca,f=UI.caf,w=!!MG.caBusy;if(!D&&!MG.caBusy&&!MG.caErr)setTimeout(mgCaLoad,0);
+  if(!MG.settings&&!(MG.res||{}).settings)mgLoad("settings",{do:"settings"},r=>{MG.settings=r});
   const head=mgHead("Center accounts","Each center signs in with its own email to see its new teachers and approve their New Hire Checklist items. Teacher leaders get the checklist reminder together with the center. The contacts also decide who gets a batch report by email: the teacher leaders (none: the senior teachers), the center managers (none: the area managers) and the center.");
   if(!D)return head+mgCard("","",`<p class="muted" role="status">${MG.caErr?esc(MG.caErr):"Loading the centers… this takes a few seconds."}</p>${MG.caErr?`<button class="btn" data-act="mgcaload">Try again</button>`:""}`);
   const form=!f?"":mgCard(f.id?"Edit "+(f.orig||""):"Add a center account",f.id?"Renaming also moves the new hires placed at this center (or doing OJT here) to the new name.":"The center gets an email with the sign-in steps as soon as you add it.",
@@ -90,7 +101,10 @@ function mgCenters(){
     `<button class="btn btn-y" data-act="mgcaadd" ${w?"disabled":""}>Add center account</button>`);
   const gaps=D.gaps.length?mgCard("New hires at centers with no account",`These center names are used by new hires, but no center can sign in for them. Check the name first: if it is a different spelling of an existing center, fix the new hires' placement instead.`,
     `<ul class="mglist">${D.gaps.map(g=>`<li class="row" style="gap:10px;flex-wrap:wrap"><b>${esc(g.center)}</b><span class="muted">${g.n} placed${g.ojt?` · ${g.ojt} OJT`:""}${g.email?` · ${esc(g.email)}`:""}</span><button class="btn btn-g" style="padding:6px 14px;font-size:13px" data-act="mgcaadd" data-v="${esc(g.center)}" ${w?"disabled":""}>Add account</button></li>`).join("")}</ul>`):"";
-  return head+msg+form+gaps+list}
+  const names=[...new Map([...D.centers.map(c=>c.center),...D.gaps.map(g=>g.center),...csLines().map(p=>p[0])].map(n=>[csKey(n),n])).values()].sort((a,b)=>a.localeCompare(b));
+  const stages=mgCard("Center stages","Decides which checklist the teachers placed at a center get: Presale = the Presale Readiness course, Opening = the Opening checklist, New = the New center checklist, Mature = the New Hire Checklist. When a center moves on, steps already done stay done.",
+    `<div class="tbl"><table class="mgtable"><thead><tr><th style="padding-left:16px">Center</th><th>Stage</th></tr></thead><tbody>${names.map(n=>`<tr><td style="padding-left:16px"><b style="font-weight:600">${esc(n)}</b></td><td style="min-width:150px">${csSelect(n)}</td></tr>`).join("")}</tbody></table></div>`);
+  return head+msg+form+gaps+stages+list}
 Object.assign(ACT,{
   mgcaload:()=>{MG.caErr="";mgCaLoad()},
   mgcaadd:d=>{const g=d.v&&MG.ca.gaps.find(x=>x.center===d.v);UI.caf=Object.assign({center:d.v||"",email:g?g.email:""},mgCaF(g||{}));MG.caErr="";MG.caMsg="";render();setTimeout(()=>{const e=document.getElementById(d.v?"ca-email":"ca-name");e&&e.focus();scrollTo(0,0)},0)},
@@ -423,7 +437,7 @@ const MG_ROWS={
   OnboardingTasks:{title:"Onboarding tasks",sub:"Tasks participants submit as a link, shown after a module.",of:(r,P)=>r.ProgramID===P,sort:"No",label:r=>r.Title,
     fields:[["Title","Title"],["No","Number","number"],["Focus","Focus"],["ShownAfterItem","Shown after item (ID)"],["SubmissionType","Submission type"],["Instructions","Instructions","area"],["ResourceURL","Resource link","url"]],newId:P=>P+"-T",fixed:{ProgramID:1}},
   ChecklistItems:{title:"New Hire Checklist",sub:"The tasks teachers and centers tick off in the first weeks. Set Status to Off to hide one that already has records.",of:()=>true,sort:"Order",label:r=>r.Task,
-    fields:[["Task","Task"],["Section","Section"],["Order","Order","number"],["Who","Who does it"],["Required","Required (Yes/No)"],["Approval","Approval"],["AutoFrom","Done automatically from"],["Status","Status"],["TeacherText","Text for teachers","area"],["CenterText","Text for centers","area"],["Links","Links (Label | https://..., one per line)","area"],["Rubric","Rubric: parts scored 1-4 when the center signs off, with weights in % (e.g. Teaching Preparation 30 | Classroom Management 40 | Persona 30). Start with \"Yes/Partially/No:\" for parts scored Yes, Partially or No (the PTM rubric). Empty = no scores.","area"]],newId:()=>"CHK-"}
+    fields:[["Task","Task"],["Section","Section"],["Order","Order","number"],["Who","Who does it"],["Required","Required (Yes/No)"],["Approval","Approval"],["AutoFrom","Done automatically from"],["Status","Status"],["Stage","Center stage: Opening, New, Mature or Monthly (several with commas; empty = Mature)"],["FollowedBy","Followed up by (who sees it in their system; does not approve)"],["TeacherText","Text for teachers","area"],["CenterText","Text for centers","area"],["Links","Links (Label | https://..., one per line)","area"],["Rubric","Rubric: parts scored 1-4 when the center signs off, with weights in % (e.g. Teaching Preparation 30 | Classroom Management 40 | Persona 30). Start with \"Yes/Partially/No:\" for parts scored Yes, Partially or No (the PTM rubric). Empty = no scores.","area"]],newId:()=>"CHK-"}
 };
 function mgRowsView(tab,c){
   const T=MG_ROWS[tab], R=mgRows(tab), P=MG_P[c];
@@ -612,6 +626,7 @@ function mgPreviewOpen(id,back){const it=BY[id];if(!it){toast("This item isn't i
 
 /* ---------- changes (fields save when you leave them) ---------- */
 const MGC={
+  cstage:el=>csChange(el),
   dklink:el=>{if(UI.dk)UI.dk.link=el.value}, dkrep:el=>{if(UI.dk){UI.dk.replace=el.checked;render()}},
   tshell:el=>ACT.ttab({v:el.value}),
   sx:el=>ACT.mgsx({v:el.value}), ck:el=>ACT.mgck({v:el.value}),

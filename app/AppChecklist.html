@@ -1,16 +1,27 @@
 /* STAR app file AppChecklist */
 /* ---------- New Hire Checklist ---------- */
-const CHK=((C0&&C0.checklist)||[]).slice().sort((a,b)=>a.order-b.order);
-const CHKBY=Object.fromEntries(CHK.map(x=>[x.id,x]));
+const CHKALL=((C0&&(C0.checklist2||C0.checklist))||[]).slice().sort((a,b)=>a.order-b.order);
+const CHKBY=Object.fromEntries(CHKALL.map(x=>[x.id,x]));
+/* 25 Dec 2026: the checklist depends on the center's stage (Settings CenterStages): Opening, New, Mature (the New Hire Checklist), plus Monthly checks.
+   CHK = the New Hire Checklist (mature list, for pages that show it to everyone); chkFor(u) = one teacher's own list. */
+/* the checklist's name for one teacher: New Hire Checklist (mature centers), Opening / New center checklist, Monthly checks */
+const chkTitle=u=>{const S=chkSets(u);return S[0]==="opening"?"Opening checklist":S[0]==="new"?"New center checklist":S[0]==="monthly"?"Monthly checks":"New Hire Checklist"+(S.includes("monthly")?" + monthly checks":"")};
+const CHK=CHKALL.filter(i=>(i.stg||["mature"]).includes("mature"));
+const STAGE_LAB={presale:"Presale",opening:"Opening",new:"New center",mature:"Mature",monthly:"Monthly checks"};
+const chkSets=u=>(u==="PV"||!UBY[u])?["mature"]:(UBY[u].chkSets||["mature"]);
+const chkFor=u=>{const S=chkSets(u);return CHKALL.filter(i=>(i.stg||["mature"]).some(x=>S.includes(x)))};
+const chkMon=t=>new Date((t==null?Date.now():t)+7*3600e3).toISOString().slice(0,7);
+const isMonthly=i=>!!i&&(i.stg||[]).includes("monthly");
+const chkK=id=>isMonthly(CHKBY[id])&&!String(id).includes("@")?id+"@"+chkMon():id;   /* monthly checks: one record per month */
 const chkAud=u=>(UBY[u]&&UBY[u].chk)||"";
-const chkRec=(u,id)=>((DB.chk||{})[u]||{})[id]||null;
+const chkRec=(u,id)=>((DB.chk||{})[u]||{})[chkK(id)]||null;
 const chkAutoDone=(u,sid)=>{if(aoP(u))return true;const n=SN[sid];if(!n)return false;const its=ITEMS.filter(i=>i.s===n&&!isSkipIt(i,u)&&i.rule!=="reflected"&&i.rule!=="submitted_task"&&i.type!=="task");return its.length>0&&its.every(i=>isDone(u,i))};
 function chkSt(u,it){if(it.appr==="auto")return chkAutoDone(u,it.auto)?"auto":"todo";const s=(chkRec(u,it.id)||{}).st;
   return s==="Approved"?"approved":s==="Not applicable"?"na":s==="Done"?"done":s==="Submitted"?"wait":s==="Returned"?"ret":"todo"}
 const CHKCLOSED=new Set(["auto","approved","na","done"]);
 const CHKL={auto:["c-done","Done in STAR"],approved:["c-done","Approved"],na:["","Not applicable"],done:["c-done","Done"],wait:["c-wait","Waiting for center"],ret:["c-bad","Returned"],todo:["","Not started"]};
 function chkSum(u){if(!tcSee("onb"))return null;   /* the checklist belongs to Academic Onboarding */
-  const a=chkAud(u);if(!a)return null;const req=CHK.filter(i=>i.req),opt=CHK.filter(i=>i.appr==="optional"),st=i=>chkSt(u,i),cl=i=>CHKCLOSED.has(st(i));
+  const a=chkAud(u);if(!a)return null;const L=chkFor(u),req=L.filter(i=>i.req),opt=L.filter(i=>i.appr==="optional"),st=i=>chkSt(u,i),cl=i=>CHKCLOSED.has(st(i));
   const done=req.filter(cl).length,w=req.filter(i=>st(i)==="wait"),ret=req.filter(i=>st(i)==="ret").length,due=UBY[u].chkDue||0,complete=done>=req.length;
   return {aud:a,req:req.length,done,wait:w.length,waitOld:w.filter(i=>Date.now()-((chkRec(u,i.id)||{}).sub||Date.now())>3*864e5).length,ret,left:req.length-done,complete,pct:req.length?Math.round(done/req.length*100):0,
     overdue:a==="et"&&!complete&&Date.now()>due,due,slsa:opt.length,slsaDone:opt.filter(cl).length,started:Date.now()>=UBY[u].batch}}
@@ -52,6 +63,8 @@ function chkRow(u,it,view,pst){
   const st=chkSt(u,it),r=chkRec(u,it.id),[cc,ll]=CHKL[st],F=UI.chkF&&UI.chkF.u===u&&UI.chkF.id===it.id?UI.chkF:null,closed=CHKCLOSED.has(st);
   const txt=view==="teacher"?it.tt:it.ct,lab=st==="done"&&pst?"Done (self-reported)":st==="todo"&&it.appr==="auto"?"Not done in STAR yet":ll,m=[];
   if(it.who)m.push("Who: "+it.who);
+  if(it.fb)m.push("Followed up by "+it.fb);   /* who sees it in their own system (not the approver) */
+  if(isMonthly(it))m.push("This month: "+new Date().toLocaleDateString("en-GB",{month:"long",year:"numeric"}));
   if(it.appr==="optional")m.push("Optional \u00b7 no deadline");else if(!it.req)m.push("Optional");
   if(r&&st!=="todo"&&it.appr!=="auto"){if(r.date)m.push("Done on "+fmtDay(r.date));if(r.pic)m.push("with "+r.pic);if(r.sub&&st==="wait")m.push("submitted "+fmtDay(r.sub))}
   if(r&&(st==="approved"||st==="na"))m.push((st==="approved"?"Approved":"Closed")+(r.appr?" \u00b7 checked by "+r.appr:"")+(r.by?" \u00b7 "+r.by:"")+(r.at?" \u00b7 "+fmtDay(r.at):""));
@@ -79,12 +92,15 @@ const chkLocked=(u,it)=>!!(C0.settings||{}).PathwayLock&&u!=="PV"&&it.appr==="ce
 /* One checklist step as a one-row table (a pathway course's practice step) */
 function chkOne(u,it,view){const pst=u!=="PV"&&chkAud(u)==="pst";
   return `<div class="tbl chktbl chkone"><table><thead><tr><th class="chkc0" aria-label="Done">\u2714</th><th>Task</th><th>Description</th><th>Date conducted</th><th>PIC</th><th>Status</th></tr></thead><tbody>${chkRow(u,it,view,pst)}</tbody></table></div>`}
-function chkList(u,view,cards,only){const pst=chkAud(u)==="pst",secs=[...new Set(CHK.map(i=>i.sec))].filter(x=>only==null||x===only);
-  return secs.map(sec=>{const its=CHK.filter(i=>i.sec===sec),dn=its.filter(i=>CHKCLOSED.has(chkSt(u,i))).length,inner=`<h3 class="chkh">${esc(sec)} <small class="muted num">${dn}/${its.length}</small></h3><div class="tbl chktbl"><table><thead><tr><th class="chkc0" aria-label="Done">\u2714</th><th>Task</th><th>Description</th><th>Date conducted</th><th>PIC</th><th>Status</th></tr></thead><tbody>${its.map(it=>chkRow(u,it,view,pst)).join("")}</tbody></table></div>`;
+function chkList(u,view,cards,only){const pst=chkAud(u)==="pst",L=chkFor(u),secs=[...new Set(L.map(i=>i.sec))].filter(x=>only==null||x===only);
+  return secs.map(sec=>{const its=L.filter(i=>i.sec===sec),dn=its.filter(i=>CHKCLOSED.has(chkSt(u,i))).length,inner=`<h3 class="chkh">${esc(sec)} <small class="muted num">${dn}/${its.length}</small></h3><div class="tbl chktbl"><table><thead><tr><th class="chkc0" aria-label="Done">\u2714</th><th>Task</th><th>Description</th><th>Date conducted</th><th>PIC</th><th>Status</th></tr></thead><tbody>${its.map(it=>chkRow(u,it,view,pst)).join("")}</tbody></table></div>`;
     return cards?`<section class="card chksec">${inner}</section>`:`<div class="chksec">${inner}</div>`}).join("")}
-function chkView(u){const s=chkSum(u),pst=s.aud==="pst",pct=s.req?Math.round(s.done/s.req*100):0;
-  return `<div class="stack"><section class="card stack"><div class="eyebrow">New Hire Checklist${pst?" \u00b7 self-tracked":` \u00b7 due ${esc(dayTxt(s.due))}, 23:59`}</div><h2>${s.complete?"Checklist complete":pst?"Track your first 2 weeks":"Get ready for the classroom and parent-facing moments"}</h2>
-   <p class="muted" style="margin:0">${pst?"Mark each item done once you have done it. No approval is needed.":"Do each item with your Senior Teacher (or Teacher Leader / High Impact Teacher), then submit it with the date and their name. Your center approves it. The first four items tick themselves from your STAR sessions."}</p>
+const STAGE_TXT={opening:["Get ready for your center's opening","Your center runs warm-up classes before the first regular class. Do each item, then submit it with the date and the name of the person who checked it. Your trainer or Senior Teacher approves it."],
+  new:["Your first month at a new center","From your first regular class. Do each item, then submit it with the date and the name of the person who checked it. Your Teacher Leader or Senior Teacher approves it."],
+  monthly:["This month's checks","Your Teacher Leader or Senior Teacher checks these with you every month."]};
+function chkView(u){const s=chkSum(u),pst=s.aud==="pst",pct=s.req?Math.round(s.done/s.req*100):0,T=STAGE_TXT[chkSets(u)[0]];
+  return `<div class="stack"><section class="card stack"><div class="eyebrow">${esc(chkTitle(u))}${pst?" \u00b7 self-tracked":` \u00b7 due ${esc(dayTxt(s.due))}, 23:59`}</div><h2>${s.complete?"Checklist complete":T?T[0]:pst?"Track your first 2 weeks":"Get ready for the classroom and parent-facing moments"}</h2>
+   <p class="muted" style="margin:0">${T?T[1]:pst?"Mark each item done once you have done it. No approval is needed.":"Do each item with your Senior Teacher (or Teacher Leader / High Impact Teacher), then submit it with the date and their name. Your center approves it. The first four items tick themselves from your STAR sessions."}</p>
    <div class="row" style="gap:10px"><div class="bar lightbar" style="flex:1;height:6px"><i style="width:${pct}%"></i></div><small class="num muted"><b>${s.pct}%</b> \u00b7 ${s.done}/${s.req} done${s.wait?` \u00b7 ${s.wait} waiting for center`:""}${s.ret?` \u00b7 ${s.ret} returned`:""}${s.slsa?` \u00b7 SLSA ${s.slsaDone}/${s.slsa}`:""}</small></div>
    ${s.overdue?`<div class="note" style="background:var(--bad-bg);color:var(--bad)">Overdue: ${s.left} item${s.left>1?"s":""} left. You can still submit them.</div>`:""}</section>${chkList(u,"teacher",true)}</div>`}
 function chkCard(u){const s=chkSum(u);if(!s)return "";const pst=s.aud==="pst";
@@ -93,19 +109,19 @@ function chkCard(u){const s=chkSum(u);if(!s)return "";const pst=s.aud==="pst";
 function chkTrainerCard(u){const s=chkSum(u),me=meT();if(!s||!me||me.isCenter||!(me.master||canSee(me,UBY[u],"onb")))return "";
   const F=(DB.fups||{})[u]||[],last=F[F.length-1],canFu=s.aud==="et"&&!s.complete&&(me.master||trC(me).includes("onb")),open=UI.chkFu===u,show=open||UI.chkShow===u||s.wait;
   const sentToday=last&&new Date(last.at).toDateString()===new Date().toDateString();
-  return `<section class="card stack"><div class="row"><div><div class="eyebrow">New Hire Checklist${s.aud==="pst"?" \u00b7 self-tracked":` \u00b7 due ${esc(fmtDay(s.due))}`}</div><h2 style="margin-top:4px">${s.complete?"Complete":`${s.done} of ${s.req} done`}</h2></div><span class="row sp" style="gap:8px">${chkChip(u)}${canFu?`<button class="btn btn-g" style="padding:6px 12px" data-act="chkfu" data-v="${esc(u)}" ${sentToday&&!open?'disabled title="Already followed up today"':""}>${open?"Close follow-up":"Follow up"}</button>`:""}</span></div>
+  return `<section class="card stack"><div class="row"><div><div class="eyebrow">${esc(chkTitle(u))}${s.aud==="pst"?" \u00b7 self-tracked":` \u00b7 due ${esc(fmtDay(s.due))}`}</div><h2 style="margin-top:4px">${s.complete?"Complete":`${s.done} of ${s.req} done`}</h2></div><span class="row sp" style="gap:8px">${chkChip(u)}${canFu?`<button class="btn btn-g" style="padding:6px 12px" data-act="chkfu" data-v="${esc(u)}" ${sentToday&&!open?'disabled title="Already followed up today"':""}>${open?"Close follow-up":"Follow up"}</button>`:""}</span></div>
    ${chkReady(u,s)}
    ${last?`<p class="chkm" style="margin:0">Followed up ${esc(fmtDay(last.at))} by ${esc(last.by)}${last.to?` (emailed ${esc(last.to)})`:""} \u00b7 ${last.seenAt?`Seen ${esc(fmtDay(last.seenAt))}`:"Not seen yet"}</p>`:""}
    ${s.waitOld?`<div class="note" style="background:var(--warn-bg)">${s.waitOld} item${s.waitOld>1?"s":""} waiting for the center for more than 3 days.</div>`:""}
    ${open?`<div class="chkf"><p class="chkw" style="margin:0;font-size:13px">The open items below are ticked to include. Add a message, then send. The email goes to the teacher's Placement center, else their OJT center, else the master trainer.</p><textarea class="inp chkw" id="chkfumsg" rows="2" maxlength="1000" placeholder="Message to the center (optional)"></textarea><div class="row chkw" style="gap:8px"><button class="btn btn-y" data-act="chkfusend" data-v="${esc(u)}">Send follow-up</button><button class="btn btn-g" data-act="chkfu" data-v="${esc(u)}">Cancel</button></div></div>`:""}
    ${show&&s.aud==="et"&&!s.complete?`<p class="muted" style="margin:0;font-size:13px">No Teacher Leader at the center? You can approve, return or mark Not applicable here on the center's behalf. Approving needs the name of the ST or TL who checked it.</p>`:""}
-   ${show?chkList(u,"master",false):`<button class="link" style="align-self:flex-start" data-act="chkshow" data-v="${esc(u)}">Show all ${CHK.length} items</button>`}</section>`}
+   ${show?chkList(u,"master",false):`<button class="link" style="align-self:flex-start" data-act="chkshow" data-v="${esc(u)}">Show all ${chkFor(u).length} items</button>`}</section>`}
 function chkCenterCard(u){const s=chkSum(u);if(!s)return "";
   return `<section class="card stack"><div class="row"><div><div class="eyebrow">New Hire Checklist${s.aud==="pst"?" \u00b7 self-tracked":` \u00b7 due ${esc(fmtDay(s.due))}`}</div><h2 style="margin-top:4px">${s.complete?"Complete":`${s.done} of ${s.req} done`}</h2></div><span class="sp">${chkChip(u)}</span></div>${chkReady(u,s)}
    <p class="muted" style="margin:0;font-size:13px">${s.aud==="et"?"Review each submitted item. Approving needs the name of the ST or TL who checked it. Use Not applicable when an event (Trial, PTM, Graduation) can't happen in time.":"Public Speaking Teachers mark their own items; nothing to approve."}</p>${chkList(u,"center",false)}</section>`}
 function chkCenterTop(me,mine){if(!mine.some(x=>chkAud(x.id)))return "";
   const et=mine.filter(x=>chkAud(x.id)==="et"),fu=mine.flatMap(x=>((DB.fups||{})[x.id]||[]).filter(f=>!f.seenAt).map(f=>({...f,u:x.id})));
-  const todo=et.flatMap(x=>CHK.filter(i=>i.appr==="center"&&chkSt(x.id,i)==="wait").map(i=>({u:x.id,i,at:(chkRec(x.id,i.id)||{}).sub||0}))).sort((a,b)=>a.at-b.at);
+  const todo=et.flatMap(x=>chkFor(x.id).filter(i=>i.appr==="center"&&chkSt(x.id,i)==="wait").map(i=>({u:x.id,i,at:(chkRec(x.id,i.id)||{}).sub||0}))).sort((a,b)=>a.at-b.at);
   const fuH=fu.length?`<section class="card stack chkfu"><h2>Follow-ups from trainers (${fu.length})</h2>${fu.map(f=>`<div class="titem"><div style="min-width:0;flex:1"><b style="font-weight:600">${esc(UBY[f.u].name)}</b><div class="muted" style="font-size:12px">${esc(f.by)} \u00b7 ${esc(fmtDay(f.at))}${f.items.length?" \u00b7 "+f.items.map(i=>esc((CHKBY[i]||{}).task||i)).join(", "):""}</div>${f.msg?`<p style="margin:4px 0 0;font-size:13px">${esc(f.msg)}</p>`:""}</div><span class="row" style="gap:6px"><button class="btn btn-g" style="padding:6px 12px" data-act="sel" data-v="${esc(f.u)}">Open</button><button class="btn btn-n" style="padding:6px 12px" data-act="chkseen" data-v="${esc(f.id)}">Seen</button></span></div>`).join("")}</section>`:"";
   return fuH+`<section class="card stack"><div class="row"><h2>New Hire Checklist \u00b7 to approve (${todo.length})</h2><span class="muted sp" style="font-size:13px">${et.length} teacher${et.length===1?"":"s"} with a checklist to approve</span></div>${todo.length?todo.slice(0,40).map(x=>`<button class="chkto" data-act="sel" data-v="${esc(x.u)}"><span style="min-width:0;flex:1"><b style="font-weight:600">${esc(UBY[x.u].name)}</b><span class="muted" style="font-size:12px;display:block">${esc(x.i.sec)} \u00b7 ${esc(x.i.task)} \u00b7 submitted ${esc(fmtDay(x.at))}</span></span><span class="chip c-wait">Review \u2192</span></button>`).join("")+(todo.length>40?`<p class="muted" style="margin:0">and ${todo.length-40} more</p>`:""):`<p class="muted" style="margin:0">Nothing waiting for approval.</p>`}</section>`}
 function chkTable(mine){const L=mine.filter(x=>chkAud(x.id)).map(x=>({x,s:chkSum(x.id)})).sort((a,b)=>(b.s.overdue-a.s.overdue)||(b.s.waitOld-a.s.waitOld)||a.s.due-b.s.due);
