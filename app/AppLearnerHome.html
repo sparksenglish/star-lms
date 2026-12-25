@@ -156,7 +156,7 @@ function pathCourse(u,k){const secs=pathSecs(u),sec=secs[k];if(sec==null){UI.pws
 /* The real STAR course of a checklist section, when the teacher has it: a course with a practice step linked to one of the section's steps, or the same name */
 function pathCourseOf(u,sec,k){if(k===0&&/onboarding/i.test(sec))return myCourses(u).includes("onb")?"onb":"";
   const ids=new Set(chkFor(u).filter(i=>i.sec===sec).map(i=>i.id)),nm=pathName(sec,k).toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
-  return myCourses(u).find(c=>c!=="onb"&&c!=="psr"&&(cItems(c).some(i=>i.chk&&ids.has(i.chk))||String(COURSE[c]||"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim()===nm))||""}
+  return myCourses(u).find(c=>c!=="onb"&&c!=="psr"&&(cItems(c).some(i=>chkIdsOf(i.chk).some(x=>ids.has(x)))||String(COURSE[c]||"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim()===nm))||""}
 /* By course: each course of the New Teacher Pathway; a section with its own STAR course opens that course (lessons, reflections, practice steps) */
 function pathCourses(u){const secs=pathSecs(u);
   const card=(sec,k)=>{const c=pathCourseOf(u,sec,k);

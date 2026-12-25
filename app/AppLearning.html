@@ -62,10 +62,10 @@ function itemView0(u,it){
 }
 /* Practice in your center (24 Dec 2026): a pathway course step that is one New Hire Checklist step (Items.ChecklistItem). It is done when that step is
    approved / closed; the teacher submits it right here, the same form as on the Pathways page. */
-function practiceView(u,it){const c=CHKBY[it.chk],pv=u==="PV",desc="";   /* itemHead already shows the description */
+function practiceView(u,it){const c=CHKBY[chkPick(u,it)]||(u!=="PV"&&!chkPick(u,it)&&chkIdsOf(it.chk).length?CHKBY[chkIdsOf(it.chk)[0]]:null),pv=u==="PV",desc="";   /* itemHead already shows the description */
   if(!c) return `<section class="card stack">${itemHead(u,it)}${desc}<div class="note">This practice step is not linked to a checklist step yet${pv?" (Items › ChecklistItem).":"."}</div></section>`;
   if(pv) return `<section class="card stack">${itemHead(u,it)}${desc}<div class="note">Teachers do <b>${esc(c.task)}</b> in their center with their Senior Teacher, then submit it here. It is done when the center approves it.</div>${chkOne("PV",c,"master")}</section>`;
-  if(!chkAud(u)) return `<section class="card stack">${itemHead(u,it)}${desc}<div class="note">The New Hire Checklist is not part of your training, so this step is skipped for you.</div></section>`;
+  if(!chkPick(u,it)) return `<section class="card stack">${itemHead(u,it)}${desc}<div class="note">${chkAud(u)?"This step is not on your center\u2019s checklist":"The New Hire Checklist is not part of your training"}, so it is skipped for you.</div></section>`;
   return `<section class="card stack">${itemHead(u,it)}${desc}<div class="note">Do this in your center with your Senior Teacher (or Teacher Leader), then submit it with the date and their name. It is done when your center approves it.</div>${chkOne(u,c,"teacher")}</section>`}
 /* Session reflection: the questions come from the ReflectionQuestions tab (3 defaults), at least REFMIN words in total. */
 const REFQ=C0.reflectQ||{}, REFMIN=(C0.settings||{}).ReflectMin||50;

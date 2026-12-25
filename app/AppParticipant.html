@@ -57,7 +57,7 @@ const COURSE_INFO={
  psr:{tag:"Presale Teacher",who:"L&D Team",blurb:"Run presale Trial Classes, Parents Academy and the Oral Placement Test, then get cleared in a simulation with your trainer.",ini:"PR",cls:"cb-psr"}};
 if(CPMODE)COURSE_INFO.psr.blurb="Learn presale, observe it live, co-teach and practise at your OJT center, then pass Demo day with the L&D team.";
 /* Any other course in the registry (Manage \u203a Courses): its card text from the Programs row, its colour from Colour (default Sparks green). */
-const WHO_TAG=p=>{const w=String(p.who||"");if(w==="all")return "Everyone";if(w.startsWith("pos:"))return String(p.WhoTakesIt||"").replace(/^positions?\s*:?\s*/i,"").split(/[,;]\s*/).join(" \u00b7 ")||"Selected positions";return w==="hand"?"Added by your trainer":"Selected teachers"};
+const WHO_TAG=p=>{const w=String(p.who||"");if(w==="all")return "Everyone";if(w.startsWith("pos:"))return String(p.WhoTakesIt||"").replace(/^positions?\s*:?\s*/i,"").split(/[,;]\s*/).join(" \u00b7 ")||"Selected positions";if(w.startsWith("stage:"))return w.slice(6).split("|").map(s=>({presale:"Presale",opening:"Opening",new:"New",mature:"Mature"}[s]||s)).join(" \u00b7 ")+" centers";return w==="hand"?"Added by your trainer":"Selected teachers"};
 (function(){let css="";Object.entries(CREG).forEach(([c,p])=>{if(COURSE_INFO[c])return;
   const ini=String(p.short||p.Name||c).split(/\s+/).map(w=>w[0]).join("").slice(0,2).toUpperCase(),col=/^#[0-9a-f]{6}$/i.test(p.colour||"")?p.colour:"#2E7D55";
   COURSE_INFO[c]={tag:WHO_TAG(p)+(p.after?" \u00b7 after "+CSHORT(p.after):""),who:"L&D Team",blurb:String(p.Description||""),ini,cls:"cb-"+c};

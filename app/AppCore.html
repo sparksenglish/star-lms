@@ -205,7 +205,7 @@ const tcSee=c=>{if(UI.center)return c==="onb";   /* center accounts: Academic On
    (PresaleTeacher = Yes for Presale) or added by a trainer (me.more). "Trainers only" courses: SE-TEST accounts only. */
 const takes=(u,c)=>{const x=UBY[u],p=CREG[c];if(!x||!p)return false;if(p.status==="trainers"&&String(x.center||"").trim().toUpperCase()!=="SE-TEST")return false;
   const w=String(p.who||"");if(w==="all")return true;if(w.startsWith("pos:"))return w.slice(4).split("|").includes(String(x.path||"").trim().toLowerCase());
-  if(w==="col:PresaleTeacher")return !!x.presale;return (x.more||[]).includes(c)};
+  if(w==="col:PresaleTeacher")return !!x.presale;if(w.startsWith("stage:"))return w.slice(6).split("|").includes(String(x.stage||"").trim().toLowerCase()||"mature");return (x.more||[]).includes(c)};
 const myCourses=u=>u==="PV"?Object.keys(COURSE):UBY[u]&&UBY[u].weeklyOnly?[]:Object.keys(CREG).filter(c=>takes(u,c)).filter(tcSee);
 const TYPE_LAB={new:"Teacher",st:"Senior Teacher",tl:"Teacher Leader",intl:"International Teacher",ta:"Teaching Assistant",ps:"Public Speaking Teacher"};
 const accessTxt=u=>{const x=UBY[u];return TYPE_LAB[x.type]+(x.emp?" \u00b7 "+x.emp:"")+(x.presale?" \u00b7 Presale":"")};
@@ -378,7 +378,7 @@ function isDone(u,it){
   if(aoP(u)&&cOf(it)==="onb") return true;
   if(it.rule==="optional") return !!((DB.reflections[u]||{})[it.id]);
   if(it.rule==="submitted_task") return !!taskSub(u,it.id);
-  if(it.rule==="checklist") return !!CHKBY[it.chk]&&CHKCLOSED.has(chkSt(u,CHKBY[it.chk]));   /* 24 Dec 2026: a practice step is done when its checklist step is closed */
+  if(it.rule==="checklist"){const k=chkPick(u,it);return !!CHKBY[k]&&CHKCLOSED.has(chkSt(u,CHKBY[k]))}   /* 24 Dec 2026: a practice step is done when its checklist step is closed */
   if(ovDoneIt(u,it)) return true;   /* 24 Dec 2026: an L&D override (Presale) */
   if(it.rule==="reflected") return !!((DB.reflections[u]||{})[it.id])||!!(((DB.rwaived||{})[u]||{})[it.id]);
   if(it.rule==="self_confirmed") return !!((DB.joined||{})[u]||{})[it.id]||!!TR(u,it.id);
@@ -396,7 +396,7 @@ const isAttIt=it=>it.rule==="trainer_marked"&&it.type!=="sim";
 const itFor=(u,it)=>{if(!it||u==null||u==="PV"||(!it.from&&!it.before))return true;const b=((UBY[u]&&UBY[u].batch)||batchStart(Date.now()))+432e5;return (!it.from||b>=it.from)&&(!it.before||b<it.before)};
 const itHidden=(u,it)=>!!(it&&it.before&&!itFor(u,it));
 const itNewOpt=(u,it)=>!!(it&&it.from&&!itFor(u,it));
-const isSkipIt=(it,u)=>isAttIt(it)||it.rule==="optional"||!itFor(u,it)||(it.rule==="checklist"&&u!=="PV"&&u!=null&&!chkAud(u));   /* a practice step needs a checklist */   /* attendance records, optional reflections, items not for their batch */
+const isSkipIt=(it,u)=>isAttIt(it)||it.rule==="optional"||!itFor(u,it)||(it.rule==="checklist"&&u!=="PV"&&u!=null&&!chkPick(u,it));   /* a practice step needs a checklist */   /* attendance records, optional reflections, items not for their batch */
 const effPre=(it,u)=>it.pre.flatMap(p=>BY[p]?(isSkipIt(BY[p],u)?effPre(BY[p],u):[p]):[]);
 const lmsItems=(c,u)=>cItems(c).filter(i=>!isSkipIt(i,u));
 const blockers=(u,it)=>u==="PV"||isAttIt(it)?[]:effPre(it,u).filter(p=>myCourses(u).includes(cOf(BY[p]))&&!isDone(u,BY[p]));

@@ -14,6 +14,9 @@ const chkMon=t=>new Date((t==null?Date.now():t)+7*3600e3).toISOString().slice(0,
 const isMonthly=i=>!!i&&(i.stg||[]).includes("monthly");
 const chkK=id=>isMonthly(CHKBY[id])&&!String(id).includes("@")?id+"@"+chkMon():id;   /* monthly checks: one record per month */
 const chkAud=u=>(UBY[u]&&UBY[u].chk)||"";
+/* 25 Dec 2026: a practice item's ChecklistItem may name one step per center stage ("NHO-03 | NHN-03"); the teacher's own list decides (server chkPick) */
+const chkIdsOf=v=>String(v||"").split(/[|,;\s]+/).filter(Boolean);
+const chkPick=(u,it)=>{const ids=chkIdsOf(it&&it.chk);if(u==="PV"||u==null)return ids[0]||"";if(!chkAud(u))return "";const m=new Set(chkFor(u).map(i=>i.id));return ids.find(x=>m.has(x))||""};
 const chkRec=(u,id)=>((DB.chk||{})[u]||{})[chkK(id)]||null;
 const chkAutoDone=(u,sid)=>{if(aoP(u))return true;const n=SN[sid];if(!n)return false;const its=ITEMS.filter(i=>i.s===n&&!isSkipIt(i,u)&&i.rule!=="reflected"&&i.rule!=="submitted_task"&&i.type!=="task");return its.length>0&&its.every(i=>isDone(u,i))};
 function chkSt(u,it){if(it.appr==="auto")return chkAutoDone(u,it.auto)?"auto":"todo";const s=(chkRec(u,it.id)||{}).st;
