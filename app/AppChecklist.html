@@ -15,6 +15,7 @@ const chkLaterSets=u=>(u==="PV"||!UBY[u])?[]:(UBY[u].chkLater||[]);
 const chkFocus=(u,it)=>(it.fs||it.stg||["mature"]).includes(chkSets(u)[0]);
 const chkAfter=(u,it)=>isFull(u)&&(isMonthly(it)||it.aft==="yes"||it.aft==="notopening"&&!["presale","opening"].includes(UBY[u].stage));
 const chkGrp=(u,it)=>isMonthly(it)||chkAfter(u,it)?"after":chkFocus(u,it)?"now":"also";
+const OPT_TXT=["More topics (optional)","New teachers learn these too. You don\u2019t need to do or submit them: open any that help you."];
 const GRP={now:["Focus now","What matters most at your center\u2019s stage. Do these first."],also:["Also complete before your first regular class","Every teacher learns these too. Start them any time."],after:["After you start teaching","These need a real class. Do them as you teach."]};
 const chkLater=(u,it)=>{if(isFull(u))return chkGrp(u,it)!=="now"||!!it.lat&&UBY[u].stage==="presale";const S=chkSets(u),L=chkLaterSets(u),mine=(it.stg||["mature"]).filter(x=>S.includes(x));if(!mine.length)return false;if(mine.every(x=>L.includes(x)))return true;return !!it.lat&&mine.filter(x=>!L.includes(x)).every(x=>/^presale/.test(x))};
 const chkOldU=u=>!!(UBY[u]&&UBY[u].chkOld);
@@ -22,6 +23,10 @@ const chkLaterLab=(u,it)=>{if(isFull(u))return chkGrp(u,it)==="after"?"After you
 const chkSets=u=>(u==="PV"||!UBY[u])?["mature"]:(UBY[u].chkSets||["mature"]);
 const chkFor=u=>rm("cf|"+u,()=>{const S=chkSets(u),L=CHKALL.filter(i=>(i.stg||["mature"]).some(x=>S.includes(x)));if(!isFull(u))return L;
   const has=new Set(L.map(i=>i.id));return L.filter(i=>!(i.same||[]).some(x=>has.has(x)))});   /* a topic two lists ask for is done once */
+/* Teachers of earlier batches (server u.see): the topics that are not on their own list, to read and learn. Never due, counted or submitted. */
+const chkMore=u=>rm("cm|"+u,()=>{if(u==="PV"||!UBY[u]||!UBY[u].see)return [];const own=chkFor(u),has=new Set(own.map(i=>i.id)),cov=new Set(own.flatMap(i=>i.same||[])),
+  L=CHKALL.filter(i=>!has.has(i.id)&&!cov.has(i.id)&&!isMonthly(i)&&i.appr!=="auto"&&(i.stg||["mature"]).some(x=>x==="opening"||x==="new"||x==="mature")&&!(i.same||[]).some(x=>has.has(x))),ids=new Set(L.map(i=>i.id));
+  return L.filter(i=>!(i.same||[]).some(x=>ids.has(x)))});
 const chkMon=t=>new Date((t==null?Date.now():t)+7*3600e3).toISOString().slice(0,7);
 const isMonthly=i=>!!i&&(i.stg||[]).includes("monthly");
 const chkK=id=>isMonthly(CHKBY[id])&&!String(id).includes("@")?id+"@"+chkMon():id;   /* monthly checks: one record per month */
@@ -125,7 +130,12 @@ function chkList(u,view,cards,only){
   if(isFull(u)&&only==null){const L=chkFor(u);   /* the three groups, each with its sections */
     return ["now","also","after"].map(g=>{const its=L.filter(i=>chkGrp(u,i)===g).sort((a,b)=>(a.appr==="optional"?1:0)-(b.appr==="optional"?1:0));if(!its.length)return "";const req=its.filter(i=>i.req),dn=req.filter(i=>CHKCLOSED.has(chkSt(u,i))).length;
       return `<section class="chkgrp ${g}" aria-labelledby="cg-${g}"><header><h2 id="cg-${g}">${GRP[g][0]}</h2><span class="chip ${dn===req.length?"c-done":""} num">${dn} of ${req.length} done</span><p class="muted">${view==="teacher"?GRP[g][1]:g==="now"?"The focus at the center\u2019s stage.":g==="also"?"Every new teacher completes these too.":"These need a real class."}</p></header>${chkSecs(u,view,cards,its)}</section>`}).join("")}
-  return chkSecs(u,view,cards,null,only)}
+  return chkSecs(u,view,cards,null,only)+(view==="teacher"&&only==null?chkMoreList(u):"")}
+/* the lesson for an optional topic: LessonAt, or the lesson in the same session as its practice step */
+const chkMoreLes=(u,it)=>{const mine=myCourses(u).concat(optCourses(u)),q=ITEMS.find(i=>i.rule==="checklist"&&chkIdsOf(i.chk).includes(it.id)&&mine.includes(cOf(i))),m=it.les&&BY[it.les]||q&&ITEMS.find(i=>i.s===q.s&&i.type==="module");return m&&mine.includes(cOf(m))&&cOpen(u,cOf(m))?m:null};
+function chkMoreList(u){const L=chkMore(u);if(!L.length)return "";const secs=[...new Set(L.map(i=>i.sec))];
+  return `<section class="chkgrp also" aria-labelledby="cg-more"><header><h2 id="cg-more">${OPT_TXT[0]}</h2><p class="muted">${OPT_TXT[1]}</p></header>${secs.map(sec=>`<section class="card chksec"><h3 class="chkh">${esc(sec.replace(/^\d+\.\s*/,""))}</h3><ul class="chkmore">${L.filter(i=>i.sec===sec).map(i=>{const m=chkMoreLes(u,i);
+    return `<li><b>${esc(i.task)}</b><p class="muted">${esc(i.tt)}</p>${m||(i.links||[]).length?`<div class="chkl">${m?`<button class="chklesson" data-act="lgo" data-c="${esc(cOf(m))}" data-id="${esc(m.id)}">${lic("lib",14)}<span>Lesson: ${esc(m.title)}</span></button>`:""}${(i.links||[]).map(l=>`<a href="${esc(l.u)}" target="_blank" rel="noopener">${esc(l.l)} \u2197</a>`).join("")}</div>`:""}</li>`}).join("")}</ul></section>`).join("")}</section>`}
 function chkSecs(u,view,cards,list,only){const pst=chkAud(u)==="pst",L0=list||chkFor(u),lt=i=>u!=="PV"&&chkLater(u,i),L=L0.filter(i=>!lt(i)).concat(L0.filter(lt)),secs=[...new Set(L.map(i=>i.sec))].filter(x=>only==null||x===only);
   return secs.map(sec=>{const its=L.filter(i=>i.sec===sec),dn=its.filter(i=>CHKCLOSED.has(chkSt(u,i))).length,allL=its.every(lt),inner=`<h3 class="chkh">${esc(isFull(u)?sec.replace(/^\d+\.\s*/,""):sec)} <small class="muted num">${dn}/${its.length}</small>${allL&&!list?` <span class="chip chiplater">${esc(chkLaterLab(u,its[0]))}</span>`:""}</h3><div class="tbl chktbl"><table><thead><tr><th class="chkc0" aria-label="Done">\u2714</th><th>Task</th><th>Description</th><th>Date conducted</th><th>PIC</th><th>Status</th></tr></thead><tbody>${its.map(it=>chkRow(u,it,view,pst)).join("")}</tbody></table></div>`;
     return cards?`<section class="card chksec">${inner}</section>`:`<div class="chksec">${inner}</div>`}).join("")}

@@ -225,6 +225,9 @@ const takes=(u,c)=>{const x=UBY[u],p=CREG[c];if(!x||!p)return false;if(p.status=
   if(w==="col:PresaleTeacher")return !!x.presale;if(w.startsWith("stage:")&&x.full)return !(/^psr$/i.test(String(p.CoveredBy||"").trim())&&x.presale&&(x.chkSets||[]).some(s=>/^presale/.test(s)));   /* every topic for every new hire (server coursesFor) */
   if(w.startsWith("stage:"))return w.slice(6).split("|").includes(String(x.stage||"").trim().toLowerCase()||"mature");return (x.more||[]).includes(c)};
 const myCourses=u=>rm("mc|"+u,()=>u==="PV"?Object.keys(COURSE):UBY[u]&&UBY[u].weeklyOnly?[]:Object.keys(CREG).filter(c=>takes(u,c)).filter(tcSee));
+/* 27 Dec 2026 (owner): teachers of earlier batches can open every other course too. Optional: not in their own courses, counts or reports (server coursesOpt) */
+const optCourses=u=>rm("oc|"+u,()=>{if(u==="PV"||!UBY[u]||!UBY[u].see)return [];const mine=myCourses(u);return Object.keys(CREG).filter(c=>{const p=CREG[c];return String(p.who||"").startsWith("stage:")&&p.status!=="trainers"&&!mine.includes(c)&&!mine.includes(String(p.CoveredBy||"").trim().toLowerCase())}).filter(tcSee)});
+const isOptC=(u,c)=>u!=null&&u!=="PV"&&optCourses(u).includes(c);
 const TYPE_LAB={new:"Teacher",st:"Senior Teacher",tl:"Teacher Leader",intl:"International Teacher",ta:"Teaching Assistant",ps:"Public Speaking Teacher"};
 const accessTxt=u=>{const x=UBY[u];return TYPE_LAB[x.type]+(x.emp?" \u00b7 "+x.emp:"")+(x.presale?" \u00b7 Presale":"")};
 const ownItems=u=>rm("oi|"+u,()=>myCourses(u).flatMap(c=>cItems(c)));
@@ -410,8 +413,8 @@ function isDone(u,it){
 const isAttIt=it=>it.rule==="trainer_marked"&&it.type!=="sim";
 /* Which batches (9 Dec 2026): Items.ForBatchesFrom / ForBatchesBefore (server: forBatch). An item that isn't for someone's batch counts like an optional step for them:
    never holds them up, not in their progress. A newer item (from) stays visible to earlier batches as "New \u00b7 optional"; a replaced item (before) is hidden from later batches. */
-const itFor=(u,it)=>{if(!it||u==null||u==="PV"||(!it.from&&!it.before))return true;if(isFull(u)&&cOf(it)!=="onb"&&!it.before)return true;const b=((UBY[u]&&UBY[u].batch)||batchStart(Date.now()))+432e5;return (!it.from||b>=it.from)&&(!it.before||b<it.before)};
-const itHidden=(u,it)=>!!(it&&(it.before&&!itFor(u,it)||isFull(u)&&(it.type==="module"||it.rule==="checklist"&&fullSkip(u,it))&&ITEMS.some(m=>m.s===it.s&&m.type==="module"&&lesMoved(m))));   /* also: a session another course already teaches (T2T, PTM, Graduation) */
+const itFor=(u,it)=>{if(!it||u==null||u==="PV"||(!it.from&&!it.before))return true;if((isFull(u)&&cOf(it)!=="onb"||isOptC(u,cOf(it)))&&!it.before)return true;const b=((UBY[u]&&UBY[u].batch)||batchStart(Date.now()))+432e5;return (!it.from||b>=it.from)&&(!it.before||b<it.before)};
+const itHidden=(u,it)=>!!(it&&(it.rule==="checklist"&&isOptC(u,cOf(it))||it.before&&!itFor(u,it)||isFull(u)&&(it.type==="module"||it.rule==="checklist"&&fullSkip(u,it))&&ITEMS.some(m=>m.s===it.s&&m.type==="module"&&lesMoved(m))));   /* also: a session another course already teaches (T2T, PTM, Graduation) */
 /* the sessions of a course this person sees */
 const cSessU=(u,c)=>isFull(u)?cSess(c).filter(S=>{const L=ITEMS.filter(i=>i.s===S.n);return !L.length||L.some(i=>!itHidden(u,i))}):cSess(c);
 const itNewOpt=(u,it)=>!!(it&&it.from&&!itFor(u,it));
@@ -421,9 +424,9 @@ const isFull=u=>!!(u&&u!=="PV"&&UBY[u]&&UBY[u].full);
 const fullSkip=(u,it)=>{if(!isFull(u))return false;if(it.rule==="checklist"){const x=CHKBY[chkPick(u,it)];return !!x&&chkAfter(u,x)}
   return it.type==="module"&&lesMoved(it)};
 const lesMoved=it=>rm("lm|"+it.id,()=>ITEMS.some(p=>p.rule==="checklist"&&p.s===it.s&&chkIdsOf(p.chk).some(id=>CHKBY[id]&&CHKBY[id].les&&CHKBY[id].les!==it.id)));
-const effPre=(it,u,seen)=>{seen=seen||new Set();if(seen.has(it.id))return [];seen.add(it.id);return it.pre.flatMap(p=>BY[p]&&p!==it.id?(isSkipIt(BY[p],u)||isFull(u)&&BY[p].rule==="checklist"?effPre(BY[p],u,seen):[p]):[])};   /* 27 Dec 2026: a step that waits for itself (or a circle) no longer freezes the page */
+const effPre=(it,u,seen)=>{seen=seen||new Set();if(seen.has(it.id))return [];seen.add(it.id);return it.pre.flatMap(p=>BY[p]&&p!==it.id?(isSkipIt(BY[p],u)||(isFull(u)||isOptC(u,cOf(BY[p])))&&BY[p].rule==="checklist"?effPre(BY[p],u,seen):[p]):[])};   /* 27 Dec 2026: a step that waits for itself (or a circle) no longer freezes the page */
 const lmsItems=(c,u)=>cItems(c).filter(i=>!isSkipIt(i,u));
-const blockers=(u,it)=>u==="PV"||isAttIt(it)?[]:effPre(it,u).filter(p=>myCourses(u).includes(cOf(BY[p]))&&!isDone(u,BY[p]));
+const blockers=(u,it)=>u==="PV"||isAttIt(it)?[]:effPre(it,u).filter(p=>(myCourses(u).includes(cOf(BY[p]))||isOptC(u,cOf(it))&&cOf(BY[p])===cOf(it))&&!isDone(u,BY[p]));
 const courseDone=(u,c)=>u!=="PV"&&!!UBY[u]&&cOpen(u,c)&&!nextItem(u,c)&&(c!=="onb"||tasksDone(u));
 function canAttempt(u,it){const a=ATT(u,it.id);if(courseDone(u,cOf(it)))return false;if(it.retake==="none")return a.length===0;if(it.retake==="until_pass")return !a.some(x=>x.passed);return true}
 function state(u,it){
@@ -457,7 +460,7 @@ const dayTxt=t=>dl(t,{weekday:"long",day:"numeric",month:"short"});
 const onbStarted=u=>u==="PV"||aoP(u)||Date.now()>=UBY[u].batch;
 /* A course opens when the course in its OpensAfter is complete (Presale: after Academic Onboarding), or on the batch Monday. */
 const cDone=(u,c)=>c==="onb"?onbDone(u):!nextItem(u,c);
-const cOpen=(u,c)=>{if(c==="onb")return onbStarted(u);if(c==="psr")return psrOpen(u);const p=CREG[c];if(u==="PV")return true;if(!p||!takes(u,c))return false;return p.after?cDone(u,p.after):onbStarted(u)};
+const cOpen=(u,c)=>{if(c==="onb")return onbStarted(u);if(c==="psr")return psrOpen(u);const p=CREG[c];if(u==="PV")return true;if(!p||!takes(u,c)&&!isOptC(u,c))return false;return p.after?cDone(u,p.after):onbStarted(u)};
 const best=(u,id)=>{const a=ATT(u,id);return a.length?Math.max(...a.map(x=>x.pct)):null};
 const latest=(u,id)=>{const a=ATT(u,id);return a.length?a[a.length-1]:null};
 const lastAct=u=>{const l=DB.log[u];return l&&l.length?Math.max(...l.map(x=>x.t)):null};

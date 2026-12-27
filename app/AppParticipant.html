@@ -2,7 +2,7 @@
 /* ---------- Teacher view ---------- */
 function teacherView(){
   const u=UI.uid, user=UBY[u], cur=UI.course;
-  if(!cur||!myCourses(u).includes(cur)||!cOpen(u,cur)){UI.course=null;return homeView()}
+  if(!cur||!myCourses(u).includes(cur)&&!isOptC(u,cur)||!cOpen(u,cur)){UI.course=null;return homeView()}
   const n=nextItem(u,cur), its=lmsItems(cur,u), done=its.filter(i=>isDone(u,i)).length, pct=coursePct(u,cur);
   if(UI.session==null||SB(UI.session).c!==cur) UI.session=n?n.s:cSessU(u,cur).slice(-1)[0].n;
   if(UI.tab==="toolkit"&&cur!=="psr") UI.tab="journey";
