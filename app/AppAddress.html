@@ -9,8 +9,8 @@
 const AD={on:!(window.google&&google.script)&&!!(window.history&&history.pushState),i:0,page:null,cur:"",busy:false,skip:false,pos:{},ed:new Map()};
 const AD_NO="That page isn't available for your account.";
 const adE=x=>encodeURIComponent(String(x));
-const LAD={chk:"checklist",courses:"courses",tasks:"tasks",sessions:"sessions",certs:"certificates",weekly:"weekly",profile:"profile"};
-const LADT={checklist:"Pathways",courses:"My Courses",tasks:"Tasks",sessions:"Sessions",certificates:"Certificates",weekly:"Weekly case",profile:"Profile"};
+const LAD={chk:"checklist",courses:"courses",todo:"todo",certs:"certificates",weekly:"weekly",profile:"profile"};
+const LADT={checklist:"Checklist",courses:"Courses",todo:"To do",certificates:"Certificates",weekly:"Weekly case",profile:"Me"};
 const adItemT=id=>BY[id]?short(BY[id]):"Lesson";
 /* what is on screen now: {p: page, t: tab inside it, n: title} */
 function adNow(){
@@ -41,7 +41,7 @@ function adNow(){
     if(UI.tc==="psr"&&UI.pcenter)return {p:c+"/center/"+adE(UI.pcenter),n:n+" center"};
     if(UI.tb!=null){const b=c+"/batch/"+adE(UI.tb);return UI.trep&&UI.tb!=="all"?{p:b+"/report",n:"Batch report"}:{p:b,t:UI.att?"attendance":UI.btab&&UI.btab!=="teachers"&&UI.btab!=="att"?UI.btab:"",n}}
     return {p:c,t:UI.btab&&!/^(teachers|att)$/.test(UI.btab)?"list/"+UI.btab:"",n}}
-  return {p:"home",n:"Dashboard"};
+  return {p:"home",n:"Today"};
 }
 const adStr=a=>"#/"+a.p+(a.t?"/"+String(a.t).split("/").map(adE).join("/"):"");
 /* a teacher page keeps the page under it, so its own back link still returns there */
@@ -77,7 +77,7 @@ function adGo(hash,bg){
       if(c==="page"){if(d!=="toolkit"&&!pagesOf(b).some(p=>"pg:"+p.id===d))return false;ACT.tab({v:d});return true}
       const it=BY[c];if(!it||cOf(it)!==b||!lmsItems(b,u).includes(it)||blockers(u,it).length||timeLock(u,it))return false;
       ACT.open({id:c});return true}
-    const sec=Object.keys(LAD).find(k=>LAD[k]===a);if(!sec||sec!=="profile"&&sec!=="weekly"&&!lhSecs(u).some(m=>m.v===sec))return false;
+    const sec=/^(tasks|sessions)$/.test(a)?"todo":Object.keys(LAD).find(k=>LAD[k]===a);if(!sec||sec!=="weekly"&&!lhCan(u,sec))return false;   /* tasks, sessions: addresses from before phase 4 */
     if(sec==="weekly"&&!pwCanSee()){AD.late=hash;pwLoad();return "wait"}   /* the weekly case is asked for after the app opens */
     if(sec==="profile")UI.ptab=b||"scores";
     if(sec==="chk"){UI.pwv=b==="timeline"?"time":"list";if(b==="part"&&/^\d+$/.test(c||""))UI.pwsec=+c}

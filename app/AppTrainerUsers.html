@@ -84,7 +84,7 @@ function userForm(me){
     ${me.master?`<label>Onboarding trainer<select class="inp" id="uf-trainer">${onbTrainers().map(t=>`<option value="${t.id}" ${t.id===d0.trainer?"selected":""}>${esc(t.name)}</option>`).join("")}</select></label>`:""}
    </div>
    ${HAND.length?`<fieldset class="stack" style="border:0;padding:0;margin:0;gap:6px"><legend class="eyebrow" style="margin-bottom:4px">Also add to</legend><div class="row" style="gap:14px">${HAND.map(c=>`<label class="opt"><input type="checkbox" class="uf-more" value="${c}" ${(d0.more||[]).includes(c)?"checked":""}> <span>${esc(COURSE[c])}</span></label>`).join("")}</div></fieldset>`:""}
-   <p class="muted" style="margin:0;font-size:12.5px"><b style="font-weight:600">Checklist only</b>: for someone who isn't a new hire in this batch (for example a Teaching Assistant who becomes a Teacher). Academic Onboarding counts as passed for them (the modules stay open to look at), but they still get the New Hire Checklist and the center follow-up emails. Their Position must not be Teaching Assistant, and their join date must be on or after the checklist start date. Presale Readiness is not changed.</p>
+   <p class="muted" style="margin:0;font-size:12.5px"><b style="font-weight:600">Checklist only</b>: for someone who isn't a new hire in this batch (for example a Teaching Assistant who becomes a Teacher). Academic Onboarding counts as passed for them (the modules stay open to look at), but they still get the checklist and the center follow-up emails. Their Position must not be Teaching Assistant, and their join date must be on or after the checklist start date. Presale Readiness is not changed.</p>
    ${invBox(f,x,d0)}
    ${x?`<label class="opt" style="padding:8px 10px"><input type="checkbox" id="uf-reset"><span>${DEFAULT_PW?`Reset their password to the default (${DEFAULT_PW})`:"Reset their password (they sign in with an emailed code next time and create a new one)"}</span></label>`:""}
    ${x&&me.master?`<details class="danger"><summary>Delete this participant</summary><p class="muted" style="margin:6px 0 8px;font-size:13px">Removes ${esc(x.name)} and all their records: progress, tests, attendance, reflections, questions and onboarding tasks. This can't be undone. The tracker sync won't add them back.</p><button class="btn btn-danger" data-act="userdel" data-v="${x.id}">Delete ${esc(x.name)}</button></details>`:""}
@@ -92,10 +92,10 @@ function userForm(me){
    <div class="row"><button class="btn btn-y" data-act="usersave">${x?"Save changes":"Add user"}</button><button class="link" data-act="uformclose">Cancel</button></div></section>`;
 }
 /** Invitation email in the Add/Update form (9 Dec 2026): the type follows the Academic Onboarding choice. f.inv = the preview being edited. */
-const INV_TYPE={chk:"New Hire Checklist only",onb:"Academic Onboarding"};
+const INV_TYPE={chk:"Checklist only",onb:"Academic Onboarding"};
 function invBox(f,x,d0){
   const kind=d0.chk==="1"?"chk":"onb", P=f.inv;
-  const head=x?`<div class="row"><b style="font-weight:600">Invitation email</b><span class="muted" style="font-size:13px">${x.invitedAt?"Sent "+esc(fmt(x.invitedAt))+(x.inviteType?" ("+esc(x.inviteType)+")":""):"Not sent yet"}</span></div>`
+  const head=x?`<div class="row"><b style="font-weight:600">Invitation email</b><span class="muted" style="font-size:13px">${x.invitedAt?"Sent "+esc(fmt(x.invitedAt))+(x.inviteType?" ("+esc(String(x.inviteType).replace("New Hire ",""))+")":""):"Not sent yet"}</span></div>`
     :`<label class="opt" style="padding:8px 10px"><input type="checkbox" id="uf-inv" ${d0.inv!=="0"?"checked":""}><span>Email them an invitation to STAR LMS (<b style="font-weight:600">${INV_TYPE[kind]}</b>, with the sign-in steps)</span></label>`;
   const btns=`<div class="row"><button class="btn btn-g" data-act="invprev">${P?"Update preview":"Preview and edit the email"}</button>${x?`<button class="btn btn-n" data-act="invsend">${x.invitedAt?"Send the invitation again":"Send the invitation"}</button>`:""}${P?`<button class="link" data-act="invclose">Close preview</button>`:""}</div>`;
   const ed=!P?"":`<div class="invpv stack">${(P.warn||[]).map(w=>`<div class="rv wrong" role="alert">${esc(w)}</div>`).join("")}

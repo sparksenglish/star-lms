@@ -474,6 +474,8 @@ details.danger summary{cursor:pointer;color:var(--bad);font-weight:600;font-size
   .tnl{text-align:left;border-radius:10px}
 }
 @media(max-width:700px){.top-in{padding:10px 12px;gap:10px}.tnbtn span{display:none}.tnbtn{padding:7px 9px}.brand{flex:1 1 100%;min-width:0}.bs-full{display:none}}
+/* 27 Dec 2026: phones get one header row; name and Sign out are in Me (teachers) and More (trainers). Centers keep Sign out. */
+@media(max-width:700px){body:has(.whome) .top-in{flex-wrap:nowrap}body:has(.whome) .brand{flex:0 1 auto}.whome>div,.whome>[data-act="signout"]{display:none}#who:not(:has(.vo-tag)):has(.whome){display:none}body:has(.whome) .srch{margin-left:auto;margin-right:0}}
 .player.read #pbtn,.player.read #ptime,.player.read [data-act="rew"],.player.read .track{display:none}
 .player.read .pmsg{font-size:15px;font-weight:600;color:var(--on-navy);margin-top:0}
 /* 19 Oct: tablets and small laptops (701-1,020 px): the search box gives way so Sign out always fits */
