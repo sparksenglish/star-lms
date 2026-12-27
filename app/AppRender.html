@@ -59,7 +59,7 @@ function srchPaint(){const pn=document.getElementById("spanel"),inp=document.get
 function srchLoadWords(){if(SRCH.words||SRCH.wload)return;SRCH.wload=SRV.call("searchWords",{}).then(w=>{SRCH.words=w||{};SRCH.idx=null;srchPaint()},()=>{SRCH.words={};SRCH.idx=null;srchPaint()})}
 function srchOpen(){SRCH.open=true;srchLoadWords();document.getElementById("srch").classList.add("on");srchPaint()}
 function srchClose(){SRCH.open=false;SRCH.sel=-1;const s=document.getElementById("srch");if(s)s.classList.remove("on");srchPaint()}
-function srchGo(j){const e=SRCH.res[j];if(!e||srchLock(e))return;const q=document.getElementById("sq").value;srchClose();document.getElementById("sq").blur();UI.mapOpen=false;UI.acct=false;
+function srchGo(j){const e=SRCH.res[j];if(!e||srchLock(e)||!leaveOk())return;const q=document.getElementById("sq").value;srchClose();document.getElementById("sq").blur();UI.mapOpen=false;UI.acct=false;
   UI.hl=null;const h={id:e.id,i:-1,q};
   if(UI.role==="teacher"){UI.course=e.c;UI.tab="journey";
     if(e.k==="s"){ACT.session({v:e.s});scrollTo(0,0);return}
@@ -112,7 +112,7 @@ const KEEP_SCROLL=".lsout,.lsout .lsoi,.stside,.trside,.cpout";
 function scrollKeep(){const m=[];try{document.querySelectorAll(KEEP_SCROLL).forEach((el,i)=>{if(el.scrollTop)m.push([el.className+"|"+i,el.scrollTop])})}catch(e){}return m}
 function scrollPut(m){if(!m.length)return;try{const els=[...document.querySelectorAll(KEEP_SCROLL)];m.forEach(([k,t])=>{const i=+k.split("|").pop(),el=els[i];if(el&&el.className+"|"+i===k)el.scrollTop=t})}catch(e){}}
 function render(){const _sk=scrollKeep();try{render1()}finally{scrollPut(_sk)}}
-function render1(){UI.navOpen=false;try{if(UI.rem&&!UI.rem._k)remKeep()}catch(e){}try{AEL._wp=!AEL.paused&&AEL.isConnected}catch(e){}render0();try{viewMark()}catch(e){}try{vAttach()}catch(e){}try{const c=ctx();if(c&&document.getElementById("ptime"))ccPaint(c,Math.min(c.p.pos||0,pdur(c)),pdur(c))}catch(e){}fillMedia();navMount();srchMount();try{hlApply()}catch(e){}try{mgAfter()}catch(e){}}
+function render1(){UI.navOpen=false;try{if(UI.rem&&!UI.rem._k)remKeep()}catch(e){}try{AEL._wp=!AEL.paused&&AEL.isConnected}catch(e){}render0();try{viewMark()}catch(e){}try{vAttach()}catch(e){}try{const c=ctx();if(c&&document.getElementById("ptime"))ccPaint(c,Math.min(c.p.pos||0,pdur(c)),pdur(c))}catch(e){}fillMedia();navMount();srchMount();try{if(AD.start)adSync()}catch(e){}try{hlApply()}catch(e){}try{mgAfter()}catch(e){}}
 function render0(){
   if(document.body)document.body.dataset.course=courseCtx();
   document.getElementById("who").innerHTML=whoChip();

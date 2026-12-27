@@ -2,6 +2,7 @@
 /* ---------- Presale Toolkit (job aids) ---------- */
 function toolkitView(TK=TOOLKIT,lab="Presale Toolkit \u00b7 job aids for event day"){
   const sec=TK.find(s=>s.id===UI.tk)||TK[0];
+  if(!sec)return `<section class="card"><p class="muted" style="margin:0">This toolkit has no cards yet.</p></section>`;
   const nav=`<div class="filters noprint">${TK.map(s=>`<button aria-pressed="${s.id===sec.id}" data-act="tk" data-v="${s.id}">${esc(s.title)}</button>`).join("")}</div>`;
   return `<section class="card stack tk"><div class="row"><div style="min-width:0"><div class="eyebrow">${esc(lab)}</div><h2 style="margin-top:4px">${esc(sec.title)}</h2></div><button class="btn btn-g sp noprint" data-act="print">Print</button></div>${nav}<p class="muted" style="margin:0">${esc(sec.intro)}</p>${sec.blocks.map(tkBlock).join("")}</section>`;
 }

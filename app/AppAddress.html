@@ -1,0 +1,155 @@
+/* STAR app file AppAddress */
+/* ---------- Page addresses (27 Dec 2026, owner): Back, Refresh and links ----------
+   The screens still run on UI. After every draw adSync() writes the address of what is on screen (#/courses/onb/ONB-2.1);
+   Back, Forward, Refresh and links go the other way: adGo() opens an address with the same actions the buttons use.
+   - Only IDs in an address (course, item, teacher, batch, center), never a person's name or email.
+   - An address never gives access: adGo() checks the same rules as the menus. Not allowed = Home and one short message, always the same.
+   - A different page is a new step for Back; a tab inside a page only updates the address.
+   - Off in the Apps Script backup app: there the frame's address belongs to sign-in (#s=...). */
+const AD={on:!(window.google&&google.script)&&!!(window.history&&history.pushState),i:0,page:null,cur:"",busy:false,skip:false,pos:{},ed:new Map()};
+const AD_NO="That page isn't available for your account.";
+const adE=x=>encodeURIComponent(String(x));
+const LAD={chk:"checklist",courses:"courses",tasks:"tasks",sessions:"sessions",certs:"certificates",weekly:"weekly",profile:"profile"};
+const LADT={checklist:"Pathways",courses:"My Courses",tasks:"Tasks",sessions:"Sessions",certificates:"Certificates",weekly:"Weekly case",profile:"Profile"};
+const adItemT=id=>BY[id]?short(BY[id]):"Lesson";
+/* what is on screen now: {p: page, t: tab inside it, n: title} */
+function adNow(){
+  if(UI.role==="teacher"){
+    if(UI.course){const c="courses/"+adE(UI.course);
+      if(UI.open)return {p:c+"/"+adE(UI.open),n:adItemT(UI.open)};
+      if(UI.task)return {p:c+"/task/"+adE(UI.task),n:"Task: "+((TASKS.find(t=>t.id===UI.task)||{}).title||"")};
+      if(UI.tab&&UI.tab!=="journey")return {p:c+"/page/"+adE(UI.tab),n:COURSE[UI.course]};
+      return {p:c,n:COURSE[UI.course]}}
+    const s=LAD[UI.lsec];if(!s)return {p:"home",n:"Home"};
+    if(s==="checklist")return {p:UI.pwsec!=null?"checklist/part/"+UI.pwsec:s,t:UI.pwsec==null&&UI.pwv==="time"?"timeline":"",n:LADT[s]};
+    return {p:s,t:s==="profile"&&UI.ptab&&UI.ptab!=="scores"?UI.ptab:"",n:LADT[s]}}
+  if(UI.sel)return {p:"teachers/"+adE(UI.sel),t:!UI.center&&UI.ptab&&UI.ptab!=="overview"?UI.ptab:"",n:"Teacher page"};   /* no name in the browser's history */
+  if(UI.center)return {p:"home",n:"Center view"};
+  const v=UI.tTab||"home";
+  if(v==="users")return {p:"teachers",t:UI.uTab&&UI.uTab!=="people"?"list/"+UI.uTab:"",n:"Teachers"};
+  if(v==="review")return {p:v,t:UI.rvk||"",n:"Review"};
+  if(v==="centers")return {p:v,n:"Centers"};
+  if(v==="weekly")return {p:v,n:"Weekly cases"};
+  if(v==="settings"){const s=isMaster()&&UI.sx&&UI.sx!=="acct"?UI.sx:"";return {p:v+(s?"/"+s:""),n:"Settings"}}
+  if(v==="courses"){
+    if(!UI.tc){if(!isMaster()||UI.cx!=="content")return {p:v,n:"Courses"};
+      const e="edit/"+adE(UI.cprog||"onb");return UI.mod?{p:e+"/item/"+adE(UI.mod),n:"Edit course content"}:{p:e+"/"+(UI.ck||"modules"),n:"Edit course content"}}
+    const c="courses/"+adE(UI.tc),n=COURSE[UI.tc],k=UI.ctab||"batches";
+    if(k==="content"&&UI.open&&(BY[UI.open]||{}).draft&&isMaster())return {p:"edit/"+adE(UI.tc)+"/item/"+adE(UI.open),n:"Preview"};   /* a draft opens in the editor after a refresh */
+    if(k==="content")return UI.open?{p:c+"/content/"+adE(UI.open),n:adItemT(UI.open)}:{p:c+"/content",n};
+    if(k!=="batches")return {p:c,t:"tab/"+k,n};
+    if(UI.tc==="psr"&&UI.pcenter)return {p:c+"/center/"+adE(UI.pcenter),n:n+" center"};
+    if(UI.tb!=null){const b=c+"/batch/"+adE(UI.tb);return UI.trep&&UI.tb!=="all"?{p:b+"/report",n:"Batch report"}:{p:b,t:UI.att?"attendance":UI.btab&&UI.btab!=="teachers"&&UI.btab!=="att"?UI.btab:"",n}}
+    return {p:c,t:UI.btab&&!/^(teachers|att)$/.test(UI.btab)?"list/"+UI.btab:"",n}}
+  return {p:"home",n:"Dashboard"};
+}
+const adStr=a=>"#/"+a.p+(a.t?"/"+String(a.t).split("/").map(adE).join("/"):"");
+/* a teacher page keeps the page under it, so its own back link still returns there */
+const AD_BG=["tTab","tc","cc","tb","ctab","btab","pcenter","cx","trep"];
+const adBg=()=>UI.role!=="teacher"&&UI.sel?Object.fromEntries(AD_BG.map(k=>[k,UI[k]??null])):null;
+function adSync(replace){
+  if(!AD.on||AD.busy||!UI.auth||ENDED||UI.pwMust||UI.pwOpen)return;
+  if(AD.late&&UI.pw){const h=AD.late;AD.late=null;if(AD.page==="home"&&pwCanSee())setTimeout(()=>{adOpen(h);adSync(true)},0)}
+  let a;try{a=adNow()}catch(e){return}
+  for(const id of AD.ed.keys())if(!document.getElementById(id))AD.ed.delete(id);   /* the form was sent or closed */
+  document.title=(a.n?a.n+" \u00b7 ":"")+"STAR LMS";
+  const s=adStr(a),moved=AD.page!=null&&AD.page!==a.p;
+  if(s!==location.hash||replace){
+    const push=moved&&!replace;if(push)AD.pos[AD.i++]=AD.y||0;
+    try{history[push?"pushState":"replaceState"]({star:1,i:AD.i,bg:adBg()},"",s)}catch(e){}}
+  if(moved){AD.ed.clear();AD.late=null;adFocus()}
+  AD.page=a.p;AD.cur=s;
+}
+/* keyboard and screen reader users land on the new page's title, unless something on the page already took the focus */
+function adFocus(){setTimeout(()=>{const f=document.activeElement;if(f&&f!==document.body)return;const h=document.querySelector("#app h1, #app h2");if(h){h.tabIndex=-1;h.focus({preventScroll:true})}},60)}
+/* open an address. Returns false when it doesn't exist or this person may not see it. */
+function adGo(hash,bg){
+  let x;try{x=String(hash||"").replace(/^#\/?/,"").split("/").filter(Boolean).map(decodeURIComponent)}catch(e){return false}
+  const [a,b,c,d]=x,u=UI.uid;
+  Object.assign(UI,{open:null,task:null,quiz:null,result:null,chkF:null,markOpen:null});clearInterval(UI.qTimer);
+  if(UI.role==="teacher"){
+    UI.pwsec=null;
+    if(!a||a==="home"){ACT.home();return true}
+    if(a==="courses"&&b){
+      if(!myCourses(u).includes(b)||!cOpen(u,b))return false;
+      ACT.lnav({v:"c:"+b});if(!c)return true;
+      if(c==="task"){const t=b==="onb"&&TASKS.find(t=>t.id===d);if(!t||!taskOpen(u,t))return false;ACT.opentask({id:d});return true}
+      if(c==="page"){if(d!=="toolkit"&&!pagesOf(b).some(p=>"pg:"+p.id===d))return false;ACT.tab({v:d});return true}
+      const it=BY[c];if(!it||cOf(it)!==b||!lmsItems(b,u).includes(it)||blockers(u,it).length||timeLock(u,it))return false;
+      ACT.open({id:c});return true}
+    const sec=Object.keys(LAD).find(k=>LAD[k]===a);if(!sec||sec!=="profile"&&sec!=="weekly"&&!lhSecs(u).some(m=>m.v===sec))return false;
+    if(sec==="weekly"&&!pwCanSee()){AD.late=hash;pwLoad();return "wait"}   /* the weekly case is asked for after the app opens */
+    if(sec==="profile")UI.ptab=b||"scores";
+    if(sec==="chk"){UI.pwv=b==="timeline"?"time":"list";if(b==="part"&&/^\d+$/.test(c||""))UI.pwsec=+c}
+    ACT.lnav({v:sec});return true}
+  const me=meT(),known=id=>!!UBY[id]&&mineFor(me).some(t=>t.id===id);
+  if(a==="teachers"&&b&&b!=="list"){
+    if(!known(b))return false;
+    if(bg)for(const k of AD_BG)UI[k]=bg[k]??null;else if(!UI.center){UI.tTab="users"}
+    if(!UI.center){UI.ptabU=b;UI.ptab=c||"overview"}
+    ACT.sel({v:b});return true}
+  if(UI.center){UI.sel=null;render();scrollTo(0,0);return !a||a==="home"}
+  if(!a||a==="home"){ACT.ttab({v:"home"});return true}
+  if(a==="teachers"){if(c)UI.uTab=c==="trainers"?"trainers":"people";ACT.ttab({v:"users"});return true}
+  if(a==="review"){if(b)UI.rvk=b;ACT.ttab({v:a});return true}
+  if(a==="centers"||a==="weekly"){if(a==="centers"?!(me&&me.master):!pwTrainerOk())return false;ACT.ttab({v:a});return true}
+  if(a==="settings"){if(b&&!isMaster())return false;UI.sx=b||"acct";ACT.ttab({v:a});return true}
+  if(a==="edit"){if(!isMaster()||!MG_P[b])return false;
+    UI.cx="content";UI.cprog=b;UI.mod=null;UI.ck=c&&c!=="item"?c:UI.ck||"modules";ACT.ttab({v:"courses"});if(c==="item"&&d)mgOpenMod(d);return true}
+  if(a==="courses"){
+    if(!b){UI.cx="teach";UI.mod=null;ACT.ttab({v:a});return true}
+    if(!COURSE[b]||!cSess(b).length||!(me&&me.master)&&!trC(me).includes(b))return false;
+    ACT.tcourse({v:b});if(!c)return true;
+    if(c==="content"){const it=d&&BY[d];if(d&&(!it||it.draft||cOf(it)!==b))return false;ACT.ctab({v:c});if(it)ACT.open({id:d});return true}
+    if(c==="tab"){if(!/^(chk|miles)$/.test(d))return false;ACT.ctab({v:d});return true}
+    if(c==="list"){UI.btab=d;render();return true}
+    if(c==="center"){if(b!=="psr"||!enrolled(mineFor(me),b).some(t=>psCenter(t.center).name===d))return false;ACT.pcen({v:d});return true}
+    if(c==="batch"){if(d!=="all"&&!enrolled(mineFor(me),b).some(t=>String(t.batch)===d))return false;
+      ACT.tbatch({v:d});const t=x[4];if(t==="report"&&d!=="all")ACT.tprep({b:d});else if(t==="attendance"&&d!=="all")ACT.btab({v:"att",b:d});else if(t){UI.btab=t;render()}return true}}
+  return false;
+}
+function adOpen(hash,bg){
+  let ok=false;AD.busy=true;AD.late=null;stopAudio();
+  try{ok=adGo(hash,bg);if(!ok)adGo("#/home")}catch(e){console.error(e);try{adGo("#/home")}catch(x){}}finally{AD.busy=false}
+  if(ok==="wait"){AD.busy=true;try{adGo("#/home")}finally{AD.busy=false}AD.late=hash}
+  if(!ok)toast(AD_NO);return ok}
+/* ---------- leaving a test, or something typed and not sent ----------
+   Not asked for: hands-on forms, weekly cases (kept on this device) and the course editor (asks by itself). */
+const AD_IN="#app textarea:not([readonly]):not([data-mgc]):not([data-hf]),#app input.inp:not([type=search]):not([type=password]):not([type=checkbox]):not([data-mgc]):not([data-hf]),#tfrsc,#uform select";
+document.addEventListener("focusin",e=>{const t=e.target;if(t.id&&t.matches(AD_IN)&&!AD.ed.has(t.id))AD.ed.set(t.id,t.value)});
+function unsent(refresh){
+  if(UI.quiz&&UI.quiz.start&&UI.open)return "test";
+  for(const [id,v] of AD.ed){const t=document.getElementById(id);if(!t||t.disabled||t.value===v||!String(t.value).trim())continue;
+    if(t.value===t.defaultValue&&!t.closest(".chkf"))continue;   /* saved: the page was drawn again with this text */
+    if(!refresh&&t.classList.contains("rq"))continue;   /* reflection answers stay until the page is reloaded */
+    return "form"}
+  return ""}
+function leaveOk(){const w=unsent();if(!w)return true;
+  if(!confirm(w==="test"?"Leave this test? Your answers haven't been submitted and will be lost.":"Leave this page? What you typed hasn't been sent and will be lost."))return false;
+  if(w==="test"){UI.quiz=null;clearInterval(UI.qTimer)}AD.ed.clear();return true}
+const AD_LEAVE=new Set("lnav lgo lib home back tab course session open opentask taskcancel chkgo chkcancel chkopen chkfix tlgo pwv pwsec ptab settings signout role sel unsel tpgo tpt ttab thome tcourse tbatch gobatch treport tprep ctab btab utab pcen pcenx tfc rvk rvf mgsx mgcx mgck mgnode pvback cancelquiz trevopen trevcancel cvc cvb filter fclear".split(" "));
+document.addEventListener("click",e=>{AD.y=scrollY;const a=e.target.closest&&e.target.closest("[data-act]");
+  if(!a||a.disabled||a.tagName==="A"||!AD_LEAVE.has(a.dataset.act))return;
+  if(!leaveOk()){e.preventDefault();e.stopImmediatePropagation()}},true);
+addEventListener("beforeunload",e=>{if(UI.auth&&!ENDED&&unsent(true)){e.preventDefault();e.returnValue=""}});
+if(AD.on){
+  try{history.scrollRestoration="manual"}catch(e){}
+  addEventListener("scroll",()=>{if(!AD.busy)AD.yNow=scrollY},{passive:true});
+  addEventListener("popstate",e=>{
+    if(AD.skip){AD.skip=false;return}
+    if(!UI.auth||ENDED||UI.pwMust)return;
+    if(!e.state&&location.hash===AD.cur){adSync(true);return}   /* the same address again: nothing to open */
+    const st=e.state&&e.state.star?e.state:null,to=st?st.i:AD.i+1;
+    if(!leaveOk()){AD.skip=true;history.go(to===AD.i?-1:AD.i-to);return}   /* stay: put the address back */
+    AD.pos[AD.i]=AD.yNow||0;AD.i=to;UI.pwOpen=false;UI.mapOpen=false;
+    adOpen(location.hash,st&&st.bg);adSync(true);
+    scrollTo(0,st&&AD.pos[to]||0)});
+  /* a page kept by the browser after sign-out must not come back with Back */
+  addEventListener("pageshow",e=>{if(e.persisted&&store.get()!==window.TOKEN)location.reload()});
+}
+/* first page after sign-in: the address, or Home */
+function adStart(){if(!AD.on)return;
+  const st=history.state&&history.state.star?history.state:null;AD.i=st?st.i:0;
+  if(/^#\/./.test(location.hash)&&!/^#\/home$/.test(location.hash))adOpen(location.hash,st&&st.bg);
+  AD.start=true;adSync(true)}
+/* end of AppAddress */
