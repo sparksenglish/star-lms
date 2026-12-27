@@ -308,7 +308,7 @@ const ACT={
 };
 const CENTER_ACTS=new Set(["sel","unsel","actqt","signout","cvc","cvb","pwlater","chkopen","chkcancel","chkrev","chkseen"]);
 document.addEventListener("click",e=>{const a=e.target.closest("[data-act]");if(!a||a.disabled)return;if(a.tagName==="A")return;if(UI.center&&!CENTER_ACTS.has(a.dataset.act))return;if(viewOnly()&&VIEW_BLOCK.has(a.dataset.act)){e.preventDefault();toast(VIEW_MSG);return}ACT[a.dataset.act]?.(a.dataset,e)});
-document.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.matches("tr.click")){e.preventDefault();ACT.sel(e.target.dataset)}});
+document.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.matches("tr[data-act]")){e.preventDefault();e.target.click()}});   /* the click handler above keeps its own checks (center, view only) */
 document.addEventListener("click",e=>{
   const a=e.target.closest("a[data-gateopen]"); if(!a) return;
   const c=ctx(); if(!c) return; const g=ccqFor(c.it,c.i); if(!g||g.type!=="confirm") return;

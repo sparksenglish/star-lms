@@ -129,7 +129,7 @@ function psCenterPage(me,mine,name){
 /* ---------- Course page: Academic Onboarding by batch, Presale by center ---------- */
 /* Course sub-tabs: same as before; Presale's first tab is "Centers" (Presale is grouped by center, not by batch). */
 function courseTabs(c){const ct=UI.ctab||"batches",rc=revCount(mineFor(meT()),c),t=[["batches",c==="psr"?"Centers":"Batches"],["content","Course content"],...(c==="psr"?[["miles","Milestones"],["toolkit","Presale Toolkit"]]:[]),...(c==="onb"&&!meT()?.isCenter?[["chk","New Hire Checklist"]]:[]),...pagesOf(c).map(p=>["pg:"+p.id,p.name+(p.status==="trainers"?" \u00b7 trainers only":"")])];
-  return `<div class="filters noprint" role="tablist" aria-label="${esc(COURSE[c])}">${t.map(([k,l])=>`<button role="tab" aria-pressed="${ct===k}" data-act="ctab" data-v="${k}">${l}</button>`).join("")}</div>`}
+  return `<div class="filters noprint" role="group" aria-label="${esc(COURSE[c])}">${t.map(([k,l])=>`<button aria-pressed="${ct===k}" data-act="ctab" data-v="${k}">${l}</button>`).join("")}</div>`}
 function courseView(me,mine,c){
   const ct=UI.ctab||"batches";
   if(ct==="batches"){if(c==="psr")return UI.pcenter?psCenterPage(me,mine,UI.pcenter):psCourse(me,mine);

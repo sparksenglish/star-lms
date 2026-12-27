@@ -44,6 +44,7 @@ function srchPath(e){const it=e.id?BY[e.id]:null;return [UI.role!=="teacher"||sr
 const SICO={s:'<path d="M4 6h16M4 12h16M4 18h10"/>',i:'<rect x="4" y="5" width="16" height="14" rx="2"/><path d="M8 10h8M8 14h5"/>',p:'<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M9 21h6M12 17v4"/>'};
 function srchPaint(){const pn=document.getElementById("spanel"),inp=document.getElementById("sq");if(!pn||!inp)return;
   const q=inp.value;document.getElementById("sclear").hidden=!q;
+  if(SRCH.open&&SRCH.sel>=0)inp.setAttribute("aria-activedescendant","sres-"+SRCH.sel);else inp.removeAttribute("aria-activedescendant");
   if(!SRCH.open){pn.hidden=true;inp.setAttribute("aria-expanded","false");return}
   pn.hidden=false;inp.setAttribute("aria-expanded","true");
   const r=srchRun(q);SRCH.res=r.res;const load=!SRCH.words?'<div class="sload muted"><span class="spin" aria-hidden="true"></span> Loading the words on the slides\u2026</div>':"";
@@ -53,7 +54,7 @@ function srchPaint(){const pn=document.getElementById("spanel"),inp=document.get
   show.forEach((e,j)=>{const lock=srchLock(e),it=e.id?BY[e.id]:null,sn=snip(e.ob,r.ws)||snip(e.narr,r.ws)||(e.k==="p"?"":snip(e.ob,[fold(e.ob).split(/\s+/)[0]||""]));
    const via=e.k==="p"&&!r.ws.every(w=>e.fo.includes(w)||e.ft.includes(w))?'<span class="svia">in the narration</span>':"";
    const tag=e.k==="i"&&MTAG[it.type]?`<span class="tg ${MTAG[it.type][1]}">${MTAG[it.type][0]}</span> `:"";
-   html+=`<button class="sres ${j===SRCH.sel?"on":""}" role="option" data-sres="${j}" ${lock?"disabled":""}><svg class="sico" viewBox="0 0 24 24" aria-hidden="true">${SICO[e.k]}</svg><span class="sbody"><small class="spath">${srchPath(e)||esc(e.k==="s"?"Session":COURSE[e.c])}</small><b>${tag}${hlTxt(e.title,r.ws)}</b>${sn?`<span class="snip">${hlTxt(sn,r.ws)} ${via}</span>`:""}${lock?`<span class="slock">\u{1F512} ${esc(lock)}</span>`:""}</span></button>`});
+   html+=`<button class="sres ${j===SRCH.sel?"on":""}" role="option" id="sres-${j}" aria-selected="${j===SRCH.sel}" data-sres="${j}" ${lock?"disabled":""}><svg class="sico" viewBox="0 0 24 24" aria-hidden="true">${SICO[e.k]}</svg><span class="sbody"><small class="spath">${srchPath(e)||esc(e.k==="s"?"Session":COURSE[e.c])}</small><b>${tag}${hlTxt(e.title,r.ws)}</b>${sn?`<span class="snip">${hlTxt(sn,r.ws)} ${via}</span>`:""}${lock?`<span class="slock">\u{1F512} ${esc(lock)}</span>`:""}</span></button>`});
   pn.innerHTML=(N?`<div class="scount muted num">${N} result${N===1?"":"s"}${N>40?" \u00b7 showing the best 40, add a word to narrow it down":""}</div>`+html:`<div class="shint">Nothing found for \u201c${esc(q.trim())}\u201d. Check the spelling or try a shorter word.</div>`)+load}
 function srchLoadWords(){if(SRCH.words||SRCH.wload)return;SRCH.wload=SRV.call("searchWords",{}).then(w=>{SRCH.words=w||{};SRCH.idx=null;srchPaint()},()=>{SRCH.words={};SRCH.idx=null;srchPaint()})}
 function srchOpen(){SRCH.open=true;srchLoadWords();document.getElementById("srch").classList.add("on");srchPaint()}
@@ -90,7 +91,7 @@ function hlApply(){const h=UI.hl;if(!h)return;if(UI.open!==h.id||h.once){UI.hl=n
   if(h.far!=null)h.once=true}
 function srchMount(){let s=document.getElementById("srch");const show=!!UI.auth&&!UI.pwMust&&!UI.pwOpen&&!UI.center;
   if(!s){const who=document.getElementById("who");if(!who)return;s=document.createElement("div");s.id="srch";s.className="srch";s.setAttribute("role","search");
-   s.innerHTML=`<button class="sbtn" id="sbtn" type="button" aria-label="Search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button><div class="sbox"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="sq" type="search" placeholder="Search slides, modules, sessions\u2026" autocomplete="off" spellcheck="false" aria-label="Search the courses" aria-controls="spanel" aria-expanded="false"><button class="link" id="sclear" type="button" hidden>Clear</button></div><div class="spanel" id="spanel" role="listbox" aria-label="Search results" hidden></div>`;
+   s.innerHTML=`<button class="sbtn" id="sbtn" type="button" aria-label="Search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button><div class="sbox"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="sq" type="search" role="combobox" aria-autocomplete="list" placeholder="Search slides, modules, sessions\u2026" autocomplete="off" spellcheck="false" aria-label="Search the courses" aria-controls="spanel" aria-expanded="false"><button class="link" id="sclear" type="button" hidden>Clear</button></div><div class="spanel" id="spanel" role="listbox" aria-label="Search results" hidden></div>`;
    who.before(s);const inp=s.querySelector("#sq");let t=null;
    inp.addEventListener("focus",srchOpen);
    inp.addEventListener("input",()=>{SRCH.sel=-1;clearTimeout(t);t=setTimeout(()=>{SRCH.open=true;srchPaint()},120)});
@@ -118,8 +119,9 @@ function render0(){
   if(!UI.auth){stopAudio();document.getElementById("app").innerHTML=loginView();return}
   if(UI.pwMust||UI.pwOpen){stopAudio();document.getElementById("app").innerHTML=pwView();return}
   if(!(UI.open&&BY[UI.open].type==="module"&&(UI.role==="teacher"||previewing()))) stopAudio();
-  if(UI.role==="teacher"){const su=UI.uid,sp=hoShow(su);   /* hoShow, hoModal: the hand-off pop-up (AppHandoff) */
-    const lg=!sp&&libGrowShow(su);document.getElementById("app").innerHTML=learnerHub()+(sp?hoModal(su):lg?libGrowModal(su):"");if(sp||lg)setTimeout(()=>document.querySelector(".homodal a.btn,.homodal button")?.focus(),30);return}   /* learnerHub: AppLearnerHome (left menu + panel) */
+  if(UI.role==="teacher"){const su=UI.uid,sp=hoShow(su),had=!!document.querySelector(".homodal");   /* hoShow, hoModal: the hand-off pop-up (AppHandoff) */
+    const lg=!sp&&libGrowShow(su);document.getElementById("app").innerHTML=learnerHub()+(sp?hoModal(su):lg?libGrowModal(su):"");if(sp||lg)setTimeout(()=>document.querySelector(".homodal a.btn,.homodal button")?.focus(),30);
+    else if(had){const h=document.querySelector("#app h1");if(h){h.tabIndex=-1;h.focus()}}return}   /* learnerHub: AppLearnerHome (left menu + panel) */
   if(UI.center){document.getElementById("app").innerHTML=UI.sel&&UBY[UI.sel]?centerDetail(UI.sel):centerView();return}
   document.getElementById("app").innerHTML=trShell(UI.sel||UI.tTab==="users"?trainerView():UI.tTab==="courses"?coursesHub():UI.tTab==="settings"?settingsHub():UI.tTab==="review"?trReviewView():UI.tTab==="centers"?trCentersView():UI.tTab==="weekly"?pwTrainerView():trainerHome());   /* coursesHub, settingsHub: AppManage (master trainers get the Manage tools) */
 }

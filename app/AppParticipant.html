@@ -42,7 +42,7 @@ function teacherView(){
 function cpOutline(u,cur,compact){
   const n=nextItem(u), lockAll=!cOpen(u,cur)||(cur==="onb"&&!onbStarted(u));
   const row=it=>{const st=state(u,it),[c,l]=CHIP[st],b=blockers(u,it),isN=n&&n.id===it.id,lk=st==="locked"||lockAll;
-    const sub=st==="locked"?(timeLock(u,it)?"Opens "+dayTxt(openAt(u,it)):"Complete first: "+b.map(x=>short(BY[x])).join(", ")):`${KN(it)} · ${durTxt(it)} · ${itNewOpt(u,it)?"New for later batches: optional for you":req(it)}`;
+    const sub=st==="locked"?(timeLock(u,it)?"Opens "+dayTxt(openAt(u,it)):"Complete first: "+needNames(b).join(", ")):`${KN(it)} · ${durTxt(it)} · ${itNewOpt(u,it)?"New for later batches: optional for you":req(it)}`;
     return `<button class="cpi ${st==="done"?"is-done":""} ${isN&&!lk?"is-next":""} ${UI.open===it.id?"is-cur":""}" ${lk?"disabled":""} data-act="open" data-id="${it.id}">${itIcon(it,st==="done"||st==="attended")}<span class="cpit"><b>${esc(it.title)}</b><small>${esc(sub)}</small></span>${isN&&!lk?`<span class="cpgo">${it.type==="module"&&P(u,it.id).started?"Continue":"Start"}</span>`:itNewOpt(u,it)&&st!=="done"&&st!=="locked"?`<span class="chip c-progress">New \u00b7 optional</span>`:`<span class="chip ${c}">${st==="locked"?"🔒 ":""}${l}</span>`}</button>`};
   const cards=cSess(cur).map((S,k)=>{const all=ITEMS.filter(i=>i.s===S.n&&!itHidden(u,i)),its=all.filter(i=>!isSkipIt(i,u)),tk=cur==="onb"&&sessTask(S.n),tkd=tk&&taskSub(u,tk.id),
     tot=its.length+(tk?1:0), dn=its.filter(i=>isDone(u,i)).length+(tkd?1:0), full=tot&&dn>=tot, op=mapOpen(S,n), here=n&&n.s===S.n;

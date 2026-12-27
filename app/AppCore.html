@@ -435,6 +435,7 @@ const psrDone=u=>!nextItem(u,"psr");
 const psrOpen=u=>u==="PV"||(isPresale(u)&&onbDone(u));
 /* Academic Onboarding opens on the batch's Monday: Sessions 1\u20132 on Monday, Sessions 3\u20134 on Tuesday.
    Presale Readiness opens once Academic Onboarding is complete. */
+const needNames=b=>[...new Set(b.map(x=>short(BY[x])))];   /* steps to finish first, each name once */
 const openAt=(u,it)=>u==="PV"||cOf(it)!=="onb"?0:UBY[u].batch+(it.s>=3?DAY:0);
 const timeLock=(u,it)=>Date.now()<openAt(u,it);
 const dayTxt=t=>new Date(t).toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"short"});
