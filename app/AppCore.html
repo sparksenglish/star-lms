@@ -408,7 +408,7 @@ const itFor=(u,it)=>{if(!it||u==null||u==="PV"||(!it.from&&!it.before))return tr
 const itHidden=(u,it)=>!!(it&&it.before&&!itFor(u,it));
 const itNewOpt=(u,it)=>!!(it&&it.from&&!itFor(u,it));
 const isSkipIt=(it,u)=>isAttIt(it)||it.rule==="optional"||!itFor(u,it)||(it.rule==="checklist"&&u!=="PV"&&u!=null&&!chkPick(u,it));   /* a practice step needs a checklist */   /* attendance records, optional reflections, items not for their batch */
-const effPre=(it,u)=>it.pre.flatMap(p=>BY[p]?(isSkipIt(BY[p],u)?effPre(BY[p],u):[p]):[]);
+const effPre=(it,u,seen)=>{seen=seen||new Set();if(seen.has(it.id))return [];seen.add(it.id);return it.pre.flatMap(p=>BY[p]&&p!==it.id?(isSkipIt(BY[p],u)?effPre(BY[p],u,seen):[p]):[])};   /* 27 Dec 2026: a step that waits for itself (or a circle) no longer freezes the page */
 const lmsItems=(c,u)=>cItems(c).filter(i=>!isSkipIt(i,u));
 const blockers=(u,it)=>u==="PV"||isAttIt(it)?[]:effPre(it,u).filter(p=>myCourses(u).includes(cOf(BY[p]))&&!isDone(u,BY[p]));
 const courseDone=(u,c)=>u!=="PV"&&!!UBY[u]&&cOpen(u,c)&&!nextItem(u,c)&&(c!=="onb"||tasksDone(u));
