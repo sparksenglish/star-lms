@@ -86,4 +86,5 @@ function activeCard(list,openAct){const now=Date.now(),W=7*864e5,ppl=(list||[]).
    <div class="stprog lt" aria-hidden="true"><i style="width:${Math.round(act.length/ppl.length*100)}%"></i></div>
    ${quiet.length?`<p class="muted" style="margin:0;font-size:13px">Quiet for 7 days or more (${quiet.length}):</p>${show.map(row).join("")}${quiet.length>5?`<button class="link" data-act="actqt">${open?"Show fewer":"Show all "+quiet.length}</button>`:""}`:`<p class="muted" style="margin:0">Everyone was active in the last 7 days.</p>`}</section>`}
 Object.assign(ACT,{actqt:()=>{UI.actq=!UI.actq;render()}});
+Object.assign(ACT,{teststage:d=>{const v=d.v||"";if(v===(UBY[UI.uid].testStage||""))return;srvDo("testStage",{stage:v},()=>{toast("Switched. Reloading\u2026");setTimeout(()=>location.reload(),700)})}});   /* test accounts: Profile › Account (AppRender testStageCard) */
 /* end of AppCertificates */
