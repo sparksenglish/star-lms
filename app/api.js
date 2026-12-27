@@ -57,7 +57,22 @@
     else { try { g.localStorage.setItem(CKEY, JSON.stringify({ v: out.contentVersion, c: out.content })); } catch (e) { } }
     return out;
   }
-  function callApi(action, data) {
+  /* 27 Dec 2026: a thin bar at the top when a request someone waits for takes longer than 0.4 s (not the quiet saves). */
+  let waiting = 0, barT = null;
+  function slow(on) {
+    if (!g.document) return;
+    let b = g.document.getElementById("slowbar");
+    if (!b && on) { b = g.document.createElement("div"); b.id = "slowbar"; b.setAttribute("role", "progressbar"); b.setAttribute("aria-label", "Working"); g.document.body.appendChild(b); }
+    if (b) b.classList.toggle("on", !!on);
+  }
+  function track(action, p) {
+    if (QUIET.has(action)) return p;
+    waiting++; if (!barT) barT = setTimeout(() => { barT = null; if (waiting > 0) slow(true); }, 400);
+    const done = () => { waiting = Math.max(0, waiting - 1); if (!waiting) { clearTimeout(barT); barT = null; slow(false); } };
+    p.then(done, done); return p;
+  }
+  function callApi(action, data) { return track(action, callApi0(action, data)); }
+  function callApi0(action, data) {
     const d = withContent(action, data);
     return once(action, d).catch(e => {
       if (e && e.error === "timeout" && QUIET.has(action)) return once(action, d);   // sent once more, quietly

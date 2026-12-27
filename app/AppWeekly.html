@@ -96,7 +96,7 @@ function pwTrainerView(){
    ${off}<div class="tabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" aria-selected="${tab===k}" data-act="pwtab" data-v="${k}">${l}</button>`).join("")}</div><div class="stack">${body}</div></div>`}
 function pwAnsRow(T,a){
   const c=pwCase(T,a.caseId)||{},open=UI.pwOpenAns===a.id;
-  const head=`<button type="button" class="pwarow" data-act="pwopen" data-v="${esc(a.id)}" aria-expanded="${open}"><b>${esc(a.name)}</b><span class="muted">${esc(a.center)} · ${esc(c.theme||a.caseId)}</span><span class="sp"></span>${a.redflags?`<span class="mgchip bad">${a.redflags.split("\n").length} red flag${a.redflags.split("\n").length>1?"s":""}</span>`:""}${a.test?'<span class="mgchip">Test</span>':""}<span class="num">${a.score}/100</span>${pwBand(a.band)}</button>`;
+  const head=`<button type="button" class="pwarow" data-act="pwopenans" data-v="${esc(a.id)}" aria-expanded="${open}"><b>${esc(a.name)}</b><span class="muted">${esc(a.center)} · ${esc(c.theme||a.caseId)}</span><span class="sp"></span>${a.redflags?`<span class="mgchip bad">${a.redflags.split("\n").length} red flag${a.redflags.split("\n").length>1?"s":""}</span>`:""}${a.test?'<span class="mgchip">Test</span>':""}<span class="num">${a.score}/100</span>${pwBand(a.band)}</button>`;
   if(!open)return `<li>${head}</li>`;
   const P=(a.parts||[]).map(p=>{const cp=(c.parts||[]).find(x=>x.no===p.no)||{};return `<tr><td>${esc(cp.name||"Part "+p.no)}</td><td class="num">${p.score}</td><td>${esc((p.ideas||[]).join("; "))}${p.quote?`<br><small class="muted">“${esc(p.quote)}”</small>`:""}</td><td class="muted">${p.by==="ai"?"AI":"keywords"}</td></tr>`}).join("");
   return `<li class="open">${head}<div class="pwadet">
@@ -195,7 +195,7 @@ Object.assign(ACT,{
       e=>{UI.pwSending=false;toast((e&&e.message)||"Couldn't send.");render()})},
   pwtab:d=>{UI.pwTab=d.v;render()},
   pwtreload:()=>{UI.pwtErr="";pwTLoad();render()},
-  pwopen:d=>{UI.pwOpenAns=UI.pwOpenAns===d.v?null:d.v;render()},
+  pwopenans:d=>{UI.pwOpenAns=UI.pwOpenAns===d.v?null:d.v;render()},
   pwopenrefl:d=>{UI.pwOpenRefl=UI.pwOpenRefl===d.v?null:d.v;render()},
   pwopencase:d=>{UI.pwOpenCase=UI.pwOpenCase===d.v?null:d.v;render()},
   pwreview:d=>{const s=(document.getElementById("pwsc-"+d.v)||{}).value||"",f=(document.getElementById("pwfb-"+d.v)||{}).value||"";pwT({do:"review",id:d.v,score:s.trim(),feedback:f},null,"Saved. The teacher sees it now.")},

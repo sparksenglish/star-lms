@@ -24,9 +24,9 @@ const ic=(n,s=18)=>`<svg class="mgic" width="${s}" height="${s}" viewBox="0 0 24
 
 /* ---------- requests ---------- */
 function mgCall(d,{quiet}={}){
-  if(!quiet){MG.saving++;mgState()}
-  return SRV.call("manage",d).then(r=>{if(!quiet){MG.saving--;MG.saved=Date.now();MG.err="";mgState()}return r||{}},
-    e=>{if(!quiet){MG.saving--;MG.err=(e&&e.message)||"Couldn't save. Check your connection and try again.";mgState()}throw e})}
+  const btn=quiet?null:btnBusy();if(!quiet){MG.saving++;mgState()}
+  return SRV.call("manage",d).then(r=>{btnFree(btn);if(!quiet){MG.saving--;MG.saved=Date.now();MG.err="";mgState()}return r||{}},
+    e=>{btnFree(btn);if(!quiet){MG.saving--;MG.err=(e&&e.message)||"Couldn't save. Check your connection and try again.";mgState()}throw e})}
 /* runs a change, then re-renders; a failure is shown as a toast and next to "Saved" */
 function mgDo(d,ok,{quiet,keep}={}){return mgCall(d,{quiet}).then(r=>{if(ok)ok(r);if(!keep)render();return r},e=>{if(!(e&&e.error==="auth"))toast((e&&e.message)||"That didn't work. Try again.");render()})}
 function mgState(){const el=document.getElementById("mgstate");if(el)el.outerHTML=mgStateHtml()}
@@ -169,7 +169,7 @@ function mgHealth(){
   const bad=(s.tabs||[]).filter(t=>t.bad||t.missing&&!/^(Bookings|BookingDays|ChecklistRecords|ChecklistFollowUps|ChecklistItems|TaskItems|ReflectionQuestions|CoursePages|PageContent|RemovedUsers|BatchReports|PresaleCenters)$/.test(t.tab));
   const tabs=mgCard("Tabs the app reads",bad.length?`${bad.length} tab${bad.length>1?"s":""} need${bad.length>1?"":"s"} fixing in the Sheet.`:"All tabs are loaded and their columns are in place.",
     `<details ${bad.length?"open":""}><summary>${(s.tabs||[]).length} tabs</summary><div class="tbl"><table class="mgtable"><thead><tr><th>Tab</th><th>Rows</th><th>Status</th></tr></thead><tbody>${(s.tabs||[]).map(t=>`<tr><td>${esc(t.tab)}</td><td class="num">${t.rows}</td><td>${t.bad?`<span class="t-bad">${esc(t.bad)}</span>`:t.missing?`<span class="muted">not in the Sheet</span>`:t.reloading?"reloading":"OK"}</td></tr>`).join("")}</tbody></table></div></details>`);
-  return mgHead("Health","Is everything reaching the Sheet, and is anything broken?",`<button class="btn btn-g" data-act="mghealth">${ic("refresh",16)} Refresh</button>`)+(H.googleError?`<div class="rv wrong">Google didn't answer: ${esc(H.googleError)}</div>`:"")+tiles+saves+setup+tabs;
+  return mgHead("Health","Is everything reaching the Sheet, and is anything broken?",`<button class="btn btn-g" data-act="mghealth">${ic("refresh",16)} Refresh</button>`)+(H.googleError?`<div class="rv wrong">Google didn't answer: ${esc(H.googleError)}</div>`:"")+tiles+((H.warnings||[]).length?mgCard("Rules with a typo","These lines in the Sheet would silently change who gets a course or a checklist. Fix them in Manage \u203a Center stages or Courses.",`<ul class="mgprob">${H.warnings.map(w=>`<li>${ic("warn",16)}<span>${esc(w)}</span></li>`).join("")}</ul>`):"")+saves+setup+tabs;
 }
 /* ---------- Logs ---------- */
 function mgLogs(){
@@ -633,7 +633,7 @@ const MGC={
   prog:el=>{UI.cprog=el.value;UI.mrow=null;UI.mpage=null;UI.mpitem=null;UI.newMod=null;render()},
   nmses:el=>{UI.newMod.session=el.value;UI.newMod.type=mgVal("nm-type");UI.newMod.title=mgVal("nm-title");UI.newMod.minutes=mgVal("nm-min");UI.newMod.desc=mgVal("nm-desc");render()},
   key:el=>{const k=el.dataset.k,v=el.type==="checkbox"?el.checked:el.value,err=document.getElementById(el.id+"-err");if(err)err.textContent="";
-    mgCall({do:"setKey",key:k,value:v}).then(r=>{MG.settings=r.settings;if(r.saved&&/^Remind/.test(k)){DB.settings.remind=Object.fromEntries(Object.entries({digest:"RemindDailyDigest",sat:"RemindSaturdayTasks",inactive:"RemindInactive",psr:"RemindPresaleOverdue"}).map(([a,b])=>[a,!!r.settings.groups.find(g=>g.id==="reminders").keys.find(x=>x.k===b).v]))}},
+    mgCall({do:"setKey",key:k,value:v}).then(r=>{MG.settings=r.settings;if(r.saved!==false)toast("Saved.");if(r.saved&&/^Remind/.test(k)){DB.settings.remind=Object.fromEntries(Object.entries({digest:"RemindDailyDigest",sat:"RemindSaturdayTasks",inactive:"RemindInactive",psr:"RemindPresaleOverdue"}).map(([a,b])=>[a,!!r.settings.groups.find(g=>g.id==="reminders").keys.find(x=>x.k===b).v]))}},
       e=>{if(err)err.textContent=e.message||"Not saved.";if(el.type==="checkbox")el.checked=!el.checked})},
   chkstatus:el=>{const on=el.checked;mgDo({do:"job",fn:"checklistStatus",args:{on}},r=>{MG.res.chkstatus=on?`Made for ${r.teachers} teachers. It is rebuilt every 10 minutes.`:"Off: the sheet stays but is no longer updated.";if(MG.health&&MG.health.runs)MG.health.runs.checklistStatus=on})},
   basics:()=>{const w=WC[UI.mod];if(!w)return;const I=w.info;I.title=mgVal("mi-title");I.minutes=mgVal("mi-min");I.desc=mgVal("mi-desc");const t=document.querySelector(".mgbt b");if(t)t.textContent=I.title;wcEdit(w)},

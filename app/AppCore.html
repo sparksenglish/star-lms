@@ -115,8 +115,15 @@ const SRV={dirty:{},timer:null,logs:[],ltimer:null,
     return Promise.all(jobs)}};
 /* One server action at a time per kind; ok/fail run after the reply. */
 const BUSY={};
-function srvDo(action,data,ok,fail){if(BUSY[action])return;BUSY[action]=true;
-  return SRV.call(action,data).then(r=>{BUSY[action]=false;ok&&ok(r||{})},e=>{BUSY[action]=false;if(e&&e.error==="auth")return;if(fail)fail(e);else toast((e&&e.message)||"Couldn't save. Check your connection and try again.")})}
+/* 27 Dec 2026: the button that was pressed shows it is working (disabled, spinner) until the reply comes, on every save. */
+let LASTBTN=null;
+document.addEventListener("click",e=>{const b=e.target.closest("button,[role=button]");if(b)LASTBTN={el:b,t:Date.now()}},true);
+document.addEventListener("submit",e=>{const b=e.submitter||e.target.querySelector("button[type=submit],button:not([type])");if(b)LASTBTN={el:b,t:Date.now()}},true);
+const NOBUSY=/^(lnav|ttab|open|lgo|tab|ptab|pwv|pwsec|utab|ctab|btab|rvk|rvf|filter|sel|tpgo|course|home|back|session|jtoggle|jall|mapopen|mapclose|chkopen|chkcancel)$/;
+function btnBusy(){const L=LASTBTN;if(!L||Date.now()-L.t>1500||!L.el.isConnected||L.el.disabled||NOBUSY.test(L.el.dataset.act||"")||L.el.closest("nav,[role=tablist]"))return null;const b=L.el;b.disabled=true;b.setAttribute("aria-busy","true");b.classList.add("isbusy");return b}
+function btnFree(b){if(b&&b.isConnected){b.disabled=false;b.removeAttribute("aria-busy");b.classList.remove("isbusy")}}
+function srvDo(action,data,ok,fail){if(BUSY[action])return;BUSY[action]=true;const btn=btnBusy();
+  return SRV.call(action,data).then(r=>{BUSY[action]=false;btnFree(btn);ok&&ok(r||{})},e=>{BUSY[action]=false;btnFree(btn);if(e&&e.error==="auth")return;if(fail)fail(e);else errToast((e&&e.message)||"Couldn't save. Check your connection and try again.",()=>srvDo(action,data,ok,fail))})}
 function signOut(){const app=document.getElementById("app");app.innerHTML=`<section class="login card stack" aria-busy="true"><div class="bootspin" aria-hidden="true"></div><p class="muted" style="margin:0;text-align:center">Saving and signing out\u2026</p></section>`;document.getElementById("who").innerHTML="";const tn=document.getElementById("tnav");if(tn)tn.hidden=true;
   SRV.flush(true).finally(()=>callApi("logout",{}).catch(()=>{}).finally(()=>{store.set(null);window.TOKEN=null;signedOutCard("You're signed out.")}))}
 function signedOutCard(t){ENDED=true;stopAudio();document.getElementById("who").innerHTML="";document.getElementById("app").innerHTML=`<section class="login card stack"><img class="loginlogo" src="${LOGO}" alt="Sparks English" width="220" height="44"><h1>${esc(t)}</h1><a class="btn btn-y" href="${esc(APP_URL)}" target="_top" style="justify-self:stretch;justify-content:center">Sign in again</a></section>`}
@@ -483,7 +490,15 @@ const short=it=>it.title.replace(/ & Readiness (Discussion|Check)$/,"");
 const fmt=t=>t?new Date(t).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):"\u2014";
 const ago=t=>{if(!t)return "Never";const d=Math.floor((NOW-t)/DAY);return d<=0?"Today":d===1?"Yesterday":d+" days ago"};
 const mmss=s=>{s=Math.max(0,Math.floor(s));return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0")};
-function toast(m){const el=document.getElementById("toast");el.textContent=m;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,/ code: E\w{4}/.test(m)?10000:2400)}
+function toast(m){const el=document.getElementById("toast");el.classList.remove("err");el.textContent=m;el.hidden=false;clearTimeout(toast.t);
+  const bad=/ code: E\w{4}|couldn.t|can.t|cannot|failed|offline|not saved|try again/i.test(m);if(bad){el.classList.add("err");el.setAttribute("role","alert")}else el.setAttribute("role","status");
+  toast.t=setTimeout(()=>el.hidden=true,bad?8000:2400)}
+/* 27 Dec 2026: a failed save stays on screen (8 s or until closed) with Try again, which repeats the same request. */
+function errToast(m,retry){const el=document.getElementById("toast");clearTimeout(toast.t);el.className="toast err";el.setAttribute("role","alert");el.innerHTML=`<span>${esc(m)}</span>${retry?'<button type="button" class="toastbtn" id="toastretry">Try again</button>':""}<button type="button" class="toastx" id="toastx" aria-label="Close">\u2715</button>`;el.hidden=false;
+  const r=document.getElementById("toastretry");if(r)r.onclick=()=>{el.hidden=true;retry()};document.getElementById("toastx").onclick=()=>{el.hidden=true};toast.t=setTimeout(()=>el.hidden=true,12000)}
+/* 27 Dec 2026: offline banner */
+function netBanner(){let b=document.getElementById("netban");const off=navigator.onLine===false;if(!b&&off){b=document.createElement("div");b.id="netban";b.setAttribute("role","status");b.textContent="You're offline. Your work will be saved when you're back online.";document.body.appendChild(b)}if(b)b.hidden=!off}
+setTimeout(netBanner,0);addEventListener("online",()=>{netBanner();toast("Back online.");try{SRV.flush(true)}catch(e){}});addEventListener("offline",netBanner);
 
 /* ---------- UI state ---------- */
 const UI={auth:null,loginErr:"",loginDraft:"",upload:false,csv:null,batch:"all",role:"teacher",uid:"U101",tab:"journey",session:null,open:null,quiz:null,result:null,sel:null,filter:"all",markOpen:null,seekMsg:"",ccqFb:null,justCleared:null,gmErr:"",gmDraft:""};

@@ -7,7 +7,7 @@ const ACT={
     const data={item:id,date:g("chkdate"),pic:g("chkpic"),note:g("chknote"),url:g("chkurl")};chkBusy(true,'[data-act="chksub"]',"Submitting\u2026");
     srvDo("chkSubmit",data,r=>{chkBusy(false);((DB.chk??={})[u]??={})[chkK(id)]=r;UI.chkF=null;toast(r.st==="Done"?"Marked as done.":"Submitted. Your center will review it.");render()},chkFail)},
   chkundo:d=>{const u=UI.uid,id=d.v,r=chkRec(u,id);if(!confirm(r&&r.st==="Submitted"?"Withdraw this submission?":"Undo \u201cdone\u201d for this item?"))return;
-    srvDo("chkUndo",{item:id},()=>{delete DB.chk[u][chkK(id)];render()})},
+    srvDo("chkUndo",{item:id},()=>{delete DB.chk[u][chkK(id)];toast("Undone.");render()})},
   chkrev:d=>{const F=UI.chkF;if(!F)return;const g=id=>((document.getElementById(id)||{}).value||"").trim();
     const data={u:F.u,item:d.v,action:d.a,approver:g("chkappr"),comment:g("chkcmt")};if(d.a==="approve"&&(CHKBY[d.v]||{}).rub&&CHKBY[d.v].rub.length)data.scores=(F.sc||[]).slice(0,CHKBY[d.v].rub.length);chkBusy(true,`[data-act="chkrev"][data-a="${d.a}"]`,"Saving\u2026");
     srvDo("chkReview",data,r=>{chkBusy(false);((DB.chk??={})[F.u]??={})[chkK(d.v)]=r;UI.chkF=null;toast(d.a==="approve"?"Approved.":d.a==="return"?"Returned to the teacher.":"Marked Not applicable.");render()},chkFail)},

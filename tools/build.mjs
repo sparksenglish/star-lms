@@ -51,8 +51,24 @@ swap('let APP_BUILD=null;', 'let APP_BUILD=window.STAR_BUILD;');
 swap('let CODE=callApi("code",{});', 'let CODE=Promise.resolve(null);');
 swap('</body>', `<script>if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(()=>{}));</script>\n</body>`);
 writeFileSync(join(OUT, 'index.html'), html);
+// 27 Dec 2026 (audit): security headers. Inline scripts are allowed by their sha256 hash only.
+const hashes = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`);
+const apiOrigin = (() => { try { return new URL(API).origin; } catch (e) { return ''; } })();
+const CSP = [
+  "default-src 'self'",
+  `script-src 'self' https://cdn.jsdelivr.net ${hashes.join(' ')}`,
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' data: https://fonts.gstatic.com",
+  "img-src 'self' data: blob: https:",
+  "media-src 'self' blob: https:",
+  "frame-src https:",
+  `connect-src 'self' ${apiOrigin} https://www.googleapis.com https://*.googleusercontent.com https://drive.google.com https://cdn.jsdelivr.net`,
+  "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'self'"
+].join('; ');
+const SEC = `  X-Content-Type-Options: nosniff\n  X-Frame-Options: SAMEORIGIN\n  Referrer-Policy: strict-origin-when-cross-origin\n  Permissions-Policy: camera=(), microphone=(), geolocation=()\n  Content-Security-Policy: ${CSP}\n`;
 
 cpSync(join(ROOT, 'static'), OUT, { recursive: true });
 writeFileSync(join(OUT, 'sw.js'), readFileSync(join(ROOT, 'static', 'sw.js'), 'utf8').replace('__BUILD__', build));
-writeFileSync(join(OUT, '_headers'), '/index.html\n  Cache-Control: no-cache\n/\n  Cache-Control: no-cache\n/sw.js\n  Cache-Control: no-cache\n/*.js\n  Cache-Control: public, max-age=31536000, immutable\n');
+// sw.js must never be cached for a year: Cloudflare joins matching rules, so the long cache is only for api.js and app.js.
+writeFileSync(join(OUT, '_headers'), `/*\n${SEC}/index.html\n  Cache-Control: no-cache\n/\n  Cache-Control: no-cache\n/sw.js\n  Cache-Control: no-cache\n/api.js\n  Cache-Control: public, max-age=31536000, immutable\n/app.js\n  Cache-Control: public, max-age=31536000, immutable\n`);
 console.log('Built dist/ (build ' + build + ', ' + parts.length + ' app files, server ' + API + (BETA ? ', BETA' : '') + ')');
