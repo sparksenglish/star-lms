@@ -113,13 +113,13 @@ function subView(link){if(!link)return "";const e=subEmbed(link);
   if(!e)return `<p class="muted" style="margin:0;font-size:13px">This link can't be shown here. Use <b>Open in new tab</b>.</p>`;
   return `<div class="subview"><iframe src="${esc(e.u)}" title="Submission: ${esc(e.k)}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen class="${e.v?"vid":""}"></iframe>
    <p class="muted" style="margin:6px 0 0;font-size:12.5px">${esc(e.k)}, read-only. Blank, or Google says you need access? Sign in to Google in this browser with an account that can open the file, or use <b>Open in new tab</b>.</p></div>`}
-function tfItem(u,meta,right,cls){return `<button type="button" class="tf-it" data-act="sel" data-v="${esc(u.id)}"><b>${esc(u.name)}</b><span>${meta}</span>${right?`<em class="${cls||""}">${right}</em>`:""}</button>`}
+function tfItem(u,meta,right,cls,go){return `<button type="button" class="tf-it" ${go?`data-act="tpgo" data-tab="${go[0]}" data-mark="${esc(go[1]||"")}"`:`data-act="sel"`} data-v="${esc(u.id)}"><b>${esc(u.name)}</b><span>${meta}</span>${right?`<em class="${cls||""}">${right}</em>`:""}</button>`}
 function tfLists(D){return [
     {k:"rev",t:"Tasks to review",d:"Onboarding and course tasks waiting for your feedback. Oldest first.",n:D.rev.length,cls:D.rev.some(r=>r.x.at&&Date.now()-r.x.at>=3*DAY)?"tf-amber":"",body:()=>tfReview(D)},
     {k:"att",t:"Needs attention",d:"Behind, a task overdue, below 80%, absent or no activity for 3 days.",n:D.att.length,cls:D.att.length?"tf-red":"",
      body:()=>D.att.map(({u,why})=>tfItem(u,esc(tfBatch(u.batch))+(u.center?" \u00b7 "+esc(u.center):""),esc(why[0]||"Needs attention"),"tf-red")).join("")},
     {k:"wait",t:"Waiting for you to record",d:"Demo results and other steps only a trainer can record.",n:D.wait.length,
-     body:()=>D.wait.map(({u,c,it})=>tfItem(u,esc(COURSE[c])+" \u00b7 "+esc(short(it)),"Record \u2192")).join("")},
+     body:()=>D.wait.map(({u,c,it})=>tfItem(u,esc(COURSE[c])+" \u00b7 "+esc(short(it)),"Record \u2192","",[it.type==="sim"?"presale":"learn",it.id])).join("")},
     {k:"bk",t:"Presale bookings",d:"Hands-on session and demo requests to approve, bookings that need a slot, and sessions to mark.",n:D.bk.length,cls:D.bk.length?"tf-amber":"",
      body:()=>D.bk.map(({u,b,why})=>`<button type="button" class="tf-it" data-act="tpgo" data-v="${esc(u.id)}" data-tab="presale"><b>${esc(u.name)}</b><span>${esc(bkWhat(b))} \u00b7 ${esc(b.st==="Requested"?bkPrefs(b):bkWhen(b))}</span><em class="tf-amber">${esc(why)} \u2192</em></button>`).join("")},
     {k:"fu",t:"Weak Pass follow-ups",d:"Cleared with a Weak Pass. Coach them on the areas for improvement, then mark the follow-up done.",n:D.fu.length,
@@ -129,12 +129,12 @@ function tfLists(D){return [
     {k:"q",t:"Questions to discuss",d:"Asked on module slides, not yet marked discussed.",n:D.q.length,
      body:()=>D.q.slice(0,30).map(x=>`<div class="tf-q"><div><div>${esc(x.text)}</div><div class="muted" style="font-size:12.5px">${esc(UBY[x.u].name)} \u00b7 ${esc(qWhere(x))} \u00b7 ${esc(fmt(x.at))}</div></div><button class="btn btn-g" style="padding:6px 12px" data-act="qdone" data-u="${esc(x.u)}" data-v="${esc(x.id)}">Mark discussed</button></div>`).join("")+(D.q.length>30?`<p class="muted" style="margin:8px 0 0;font-size:13px">and ${D.q.length-30} more</p>`:"")},
     {k:"ready",t:"Readiness decisions",d:"Academic Onboarding and all tasks complete, no readiness decision yet.",n:D.ready.length,
-     body:()=>D.ready.map(u=>tfItem(u,esc(tfBatch(u.batch))+(u.center?" \u00b7 "+esc(u.center):""),"Decide \u2192")).join("")},
+     body:()=>D.ready.map(u=>tfItem(u,esc(tfBatch(u.batch))+(u.center?" \u00b7 "+esc(u.center):""),"Decide \u2192","",["overview"])).join("")},
     {k:"chk",t:"Checklist items waiting on a center",d:"Submitted more than 3 days ago. Open the teacher to send a follow-up.",n:D.chk.length,
-     body:()=>D.chk.map(({u,s})=>tfItem(u,esc(u.center||"")+" \u00b7 "+s.waitOld+" item"+(s.waitOld>1?"s":"")+" waiting","Follow up \u2192")).join("")}
+     body:()=>D.chk.map(({u,s})=>tfItem(u,esc(u.center||"")+" \u00b7 "+s.waitOld+" item"+(s.waitOld>1?"s":"")+" waiting","Follow up \u2192","",["chk"])).join("")}
   ].filter(r=>r.n)}
-function tfRows(D){const L=tfLists(D);
-  if(!L.length)return `<p class="tf-done">You're up to date. Nothing needs you right now.</p>`;
+function tfRows(D){const L=rvKinds(D);   /* the same lists and count as Review; Needs attention has its own card */
+  if(!L.length)return `<p class="tf-done">You're up to date. Nothing is waiting for you.</p>`;
   const O=Object.assign({rev:true},UI.tfOpen||{});
   return L.map(r=>r.k==="rev"?`<div class="tf-row"><button type="button" class="tf-rowbtn" data-act="ttab" data-v="review"><span class="tf-plus" aria-hidden="true">\u2192</span><span class="tf-rowt"><b>${esc(r.t)}</b><span>${esc(r.d)} Open Review.</span></span><span class="tf-n ${r.cls||""}">${r.n}</span></button></div>`:`<div class="tf-row"><button type="button" class="tf-rowbtn" data-act="tfx" data-v="${r.k}" aria-expanded="${!!O[r.k]}"><span class="tf-plus" aria-hidden="true">${O[r.k]?"\u2212":"+"}</span><span class="tf-rowt"><b>${esc(r.t)}</b><span>${esc(r.d)}</span></span><span class="tf-n ${r.cls||""}">${r.n}</span></button>${O[r.k]?`<div class="tf-body">${r.body()}</div>`:""}</div>`).join("")}
 function tfBatches(D){
@@ -148,26 +148,35 @@ function trainerHome(){
   const D=tfData(),now=Date.now();
   const waiting=rvCount(D);
   const pills=D.cs.length>1?`<div class="filters" role="group" aria-label="Course"><button aria-pressed="${D.f==="all"}" data-act="tfc" data-v="all">All courses</button>${D.cs.map(c=>`<button aria-pressed="${D.f===c}" data-act="tfc" data-v="${c}">${esc(COURSE[c])}</button>`).join("")}</div>`:"";
-  const tile=(l,v,cls)=>`<div class="sttile"><small>${l}</small><b class="num ${cls||""}">${v}</b></div>`;
   const first=String((D.me&&D.me.name)||"").split(" ")[0];
-  const att=D.att.slice(0,5).map(x=>{const why=(x.why||[])[0]||"Needs attention";return `<button type="button" class="ststep" data-act="sel" data-v="${esc(x.u.id)}"><span class="stav" aria-hidden="true">${esc(String(x.u.name||"?").split(/\s+/).map(w=>w[0]).slice(0,2).join("").toUpperCase())}</span><span class="sttx"><b>${esc(x.u.name)}</b><small class="muted">${esc(why)}${(x.why||[]).length>1?" \u00b7 +"+((x.why||[]).length-1)+" more":""}</small></span><span class="chip c-bad">Help</span></button>`}).join("");
-  const attCard=`<section class="mgcard stcard"><div class="stch"><h2>Needs attention</h2>${D.att.length>5?`<button class="link" data-act="ttab" data-v="users">All ${D.att.length} \u2192</button>`:""}</div>${att||`<p class="muted" style="margin:0">Nobody is behind right now.</p>`}</section>`;
+  const att=(UI.tfAtt?D.att:D.att.slice(0,5)).map(x=>{const why=(x.why||[])[0]||"Needs attention";return `<button type="button" class="ststep" data-act="sel" data-v="${esc(x.u.id)}"><span class="stav" aria-hidden="true">${esc(String(x.u.name||"?").split(/\s+/).map(w=>w[0]).slice(0,2).join("").toUpperCase())}</span><span class="sttx"><b>${esc(x.u.name)}</b><small class="muted">${esc(why)}${(x.why||[]).length>1?" \u00b7 +"+((x.why||[]).length-1)+" more":""}</small></span></button>`}).join("");
+  const attCard=`<section class="mgcard stcard"><div class="stch"><h2>Needs attention</h2><b class="num tdn ${D.att.length?"tf-red":""}">${D.att.length}</b></div><p class="muted stsub">Behind, a task overdue, below 80%, absent or no activity for 3 days.</p>${att||`<p class="muted" style="margin:0">Nobody is behind right now.</p>`}${D.att.length>5?`<button class="link" data-act="tfatt">${UI.tfAtt?"Show fewer":"Show all "+D.att.length}</button>`:""}</section>`;
   return `<div class="tf st2"><div class="mgtitle"><div><h1>Today</h1><p class="muted">${first?"Hello, "+esc(first)+" \u00b7 ":""}${esc(DOW[new Date(now).getDay()])} ${esc(new Date(now).toLocaleDateString("en-GB",{day:"numeric",month:"long"}))} \u00b7 Week ${isoWeek(now)}</p></div></div>
    ${pills}
-   <section class="sttiles st5" aria-label="Totals">${tile("Teachers",D.people.length)}${tile("In training",D.inTr)}${tile("Not started",D.notSt)}${tile("Waiting for you",waiting,waiting?"tf-amber":"")}${tile("Needs attention",D.att.length,D.att.length?"tf-red":"")}</section>
-   <div class="stgrid"><section class="tf-card stcard" aria-labelledby="tfh"><header><h2 id="tfh">Today's focus</h2><p>What needs you now, most urgent first. Each list opens with +. A list disappears when you're up to date.</p></header>${tfRows(D)}</section><div class="stcol">${attCard}${activeCard(D.people,"sel")}</div></div>
-   ${typeof cpDaysCard==="function"?cpDaysCard():""}${tfBatches(D)}</div>`}
+   <p class="tdline"><b class="num">${D.people.length}</b> teacher${D.people.length===1?"":"s"} \u00b7 <b class="num">${D.inTr}</b> in training \u00b7 <b class="num">${D.notSt}</b> not started</p>
+   <div class="stgrid"><section class="tf-card stcard" aria-labelledby="tfh"><header><div class="stch"><h2 id="tfh">Waiting for you</h2><b class="num tdn ${waiting?"tf-amber":""}">${waiting}</b></div><p>The same list as Review, most urgent first. Open a line with +.</p></header>${tfRows(D)}</section><div class="stcol">${attCard}</div></div>
+   ${tfBatches(D)}${activeCard(D.people,"sel")}</div>`}
+/* Booking days (27 Dec 2026, phase 5, owner): moved here from the first page. A booking that waits for approval stays on Today and in Review. */
+const trDaysOk=()=>typeof cpCanBook==="function"&&cpCanBook()&&CPMODE;
+function trDaysView(){return `<div class="tf st2"><div class="mgtitle"><div><h1>Booking days</h1><p class="muted">Presale hands-on sessions and demos.</p></div></div>${cpDaysCard()}</div>`}
+/* the center's two pages (AppCenter, which loads before ACT) */
+Object.assign(ACT,{
+  cvt:d=>{UI.cvt=d.v;UI.sel=null;UI.chkF=null;render();scrollTo(0,0)},
+  /* Review in the list: the teacher's page with this step open, ready to approve */
+  cvrev:d=>{UI.cvFrom="approve";UI.sel=d.u;UI.markOpen=null;UI.chkF={u:d.u,id:d.v,m:"rev"};render();setTimeout(()=>{const x=document.querySelector(".chkopen")||document.querySelector(".chkf");if(x)x.scrollIntoView({block:"center"});document.getElementById("chkappr")?.focus({preventScroll:true})},80)}
+});
+Object.assign(ACT,{tfatt:()=>{UI.tfAtt=!UI.tfAtt;render()}});
 /* Trainers navigate with the left menu (trShell), same component as participants. The old top tabs are gone. */
 function navMount(){const n=document.getElementById("tnav");if(n){n.hidden=true;n.innerHTML=""}}
 function trShell(body){
   const D=tfData(),nrev=rvCount(D),cur=UI.sel?"users":(UI.tTab==="content"?"courses":UI.tTab||"home");
   const menu=[{v:"home",l:"Today",ic:"home"},{v:"review",l:"Review",ic:"task",n:nrev||""},{v:"users",l:"Teachers",ic:"user"},{v:"courses",l:"Courses",ic:"book"},
-    ...(D.me&&D.me.master?[{v:"centers",l:"Centers",ic:"people"}]:[]),...(pwTrainerOk()?[{v:"weekly",l:"Weekly cases",ic:"spark"}]:[])];
+    ...(D.me&&D.me.master?[{v:"centers",l:"Centers",ic:"people"}]:[]),...(trDaysOk()?[{v:"days",l:"Booking days",ic:"cal"}]:[]),...(pwTrainerOk()?[{v:"weekly",l:"Weekly cases",ic:"spark"}]:[])];
   const item=m=>`<button type="button" class="mgi" data-act="ttab" data-v="${m.v}" aria-current="${cur===m.v?"page":"false"}">${lic(m.ic)}<span>${esc(m.l)}</span>${m.n?`<b class="mgn">${m.n}</b>`:""}</button>`;
   const nav=`<nav class="mgnav lhnav stnav" aria-label="Trainer menu">${stBrand()}<div class="mgh">Menu</div>${menu.slice(0,4).map(item).join("")}<div class="mgh">More</div>${menu.slice(4).map(item).join("")}${item({v:"settings",l:"Settings",ic:"gear"})}<div class="stgrow"></div></nav>`;
   const tabs=[menu[0],menu[1],menu[2],menu[3],{v:"settings",l:"More",ic:"gear"}];
-  const bar=`<nav class="sttabs" aria-label="Trainer menu">${tabs.map(m=>`<button type="button" data-act="ttab" data-v="${m.v}" aria-current="${cur===m.v||m.l==="More"&&/^(centers|weekly)$/.test(cur)?"page":"false"}">${lic(m.ic,20)}<span>${esc(m.l)}</span>${m.n?`<b class="mgn">${m.n}</b>`:""}</button>`).join("")}</nav>`;
-  const more=menu.filter(m=>m.v==="centers"||m.v==="weekly");
+  const bar=`<nav class="sttabs" aria-label="Trainer menu">${tabs.map(m=>`<button type="button" data-act="ttab" data-v="${m.v}" aria-current="${cur===m.v||m.l==="More"&&/^(centers|days|weekly)$/.test(cur)?"page":"false"}">${lic(m.ic,20)}<span>${esc(m.l)}</span>${m.n?`<b class="mgn">${m.n}</b>`:""}</button>`).join("")}</nav>`;
+  const more=menu.slice(4);
   const moreH=cur==="settings"?`<nav class="stmore" aria-label="More">${more.map(m=>`<button type="button" class="ststep" data-act="ttab" data-v="${m.v}"><span class="stno">${lic(m.ic,16)}</span><span class="sttx"><b>${esc(m.l)}</b></span></button>`).join("")}<button type="button" class="btn btn-g" data-act="signout">Sign out</button></nav>`:"";
   return `<div class="mg lh st">${nav}<div class="mgpanel">${moreH}${body}</div></div>${bar}`}
 /* Review: every submission waiting for you, one screen (tasks today; forms, checklist items and reflections join here). */

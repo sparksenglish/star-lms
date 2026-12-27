@@ -21,6 +21,28 @@
 .tp-tbl tr:last-child td{border-bottom:0}.tp-tbl th:first-child,.tp-tbl td:first-child{padding-left:20px}.tp-tbl th:last-child,.tp-tbl td:last-child{padding-right:20px}
 .tp-tbl tbody tr{cursor:pointer}.tp-tbl tbody tr:hover td{background:var(--surface-2)}
 .tp-tbl td small{display:block;font-size:12px;color:var(--muted)}
+.tp-tbl .chip{white-space:normal}.tp-tbl td .chip+.chip{margin-left:4px}.tp-tbl td{overflow-wrap:break-word}
+.tt td small.nw{white-space:nowrap}.tt td{padding-top:9px!important;padding-bottom:9px!important}.tt td:first-child{min-width:214px}.tt td:nth-child(2){min-width:200px}
+.tp-sec{scroll-margin-top:84px}.tdline{margin:0;color:var(--muted);font-size:14px}.tdline b{color:var(--fg);font-weight:700}.tdn{font-size:20px;font-weight:700}
+.tflt>summary{display:none;cursor:pointer;font-weight:600;padding:10px 0}.tflt>div{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+.tnum>summary{cursor:pointer;font-weight:600;padding:4px 0}
+.tt .chip{display:inline-block}
+@media (max-width:900px){.tflt>summary{display:block;list-style:none}.tflt>summary::-webkit-details-marker{display:none}.tflt>summary::after{content:" \u25BE"}.tflt[open]>summary::after{content:" \u25B4"}}
+@media (min-width:701px) and (max-width:1180px){.tt table{min-width:0!important}.tt th,.tt td{padding-left:10px!important;padding-right:10px!important}.tt td:first-child{min-width:150px}.tt td:nth-child(2){min-width:140px}.tt .tp-pb{min-width:84px}.tt td small.nw{white-space:normal}}
+@media (max-width:700px){
+ .tp-tbl.cards{border:0!important;background:none!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;overflow:visible}
+ .tp-tbl.cards table{min-width:0!important}.tp-tbl.cards table,.tp-tbl.cards tbody{display:block}.tp-tbl.cards thead{display:none}
+ .tp-tbl.cards tbody tr{display:grid;gap:6px;padding:14px 16px;margin-bottom:10px;border:1px solid var(--glass-line,var(--line));border-radius:16px;background:var(--glass,var(--surface));box-shadow:var(--glass-shadow,none)}
+ .tp-tbl.cards tbody tr:hover td{background:none}
+ .tp-tbl.cards tbody td{display:block;border:0;padding:0!important}
+ .tp-tbl.cards tbody td[data-l]{display:grid;grid-template-columns:104px minmax(0,1fr);gap:8px;align-items:start;font-size:13.5px}
+ .tp-tbl.cards tbody td[data-l]::before{content:attr(data-l);color:var(--muted);font-size:12.5px;padding-top:1px}
+ .tp-tbl.cards tbody td[data-l]>*{grid-column:2;justify-self:start}
+  .tp-tbl.cards.tt tbody td[data-l="Progress"] small,.tp-tbl.cards.tt tbody td[data-l="Now on"] small{display:none}
+  .tp-tbl.cards.tt tbody td[data-l="Status"]{display:block}.tp-tbl.cards.tt tbody td[data-l="Status"]::before{display:none}
+ .tp-sub button{padding-left:7px!important;padding-right:7px!important;font-size:13px!important}
+ .tt~.tnum{margin-top:0}
+}
 .tp-pb{display:flex;align-items:center;gap:8px;min-width:120px}.tp-pb>span{flex:1;height:6px;border-radius:99px;background:var(--line);overflow:hidden}.tp-pb>span>i{display:block;height:100%;background:var(--navy)}
 .tp-pb>span>i.bad{background:var(--bad)}
 :root[data-theme="dark"] .tp-pb>span>i:not(.bad){background:var(--yellow)}
@@ -56,8 +78,8 @@ const tpFlag=f=>String(f||"").replace(/\s*\(.*$/,"").replace(/^Behind: Academic 
 function tpNeeds(u,c){
   const t=REVTASKS(c).find(k=>revWaiting(taskSub(u,k.id)));if(t)return ["Review "+t.title,"tf-amber",{tab:"tasks"}];
   const s=cStatus(u,c);
-  if(s[2]==="wait"){const n=nextItem(u,c);return ["Record "+(n?short(n):"the next step"),"tf-amber",{tab:n&&n.type==="sim"?"presale":"overview",mark:n?n.id:""}]}
-  if(c==="onb"&&!aoP(u)&&onbDone(u)&&!DB.readiness[u])return ["Readiness decision","tf-amber",{tab:"ready"}];
+  if(s[2]==="wait"){const n=nextItem(u,c);return ["Record "+(n?short(n):"the next step"),"tf-amber",{tab:n&&n.type==="sim"?"presale":"learn",mark:n?n.id:""}]}
+  if(c==="onb"&&!aoP(u)&&onbDone(u)&&!DB.readiness[u])return ["Readiness decision","tf-amber",{tab:"overview"}];
   if(s[2]==="attention"){const f=flags(u);return [tpFlag(f[0])||"Needs attention","tf-red",{tab:"overview"}]}
   if(c==="onb"&&typeof chkSum==="function"){const k=chkSum(u);if(k&&k.overdue)return ["Checklist overdue","tf-red",{tab:"chk"}];if(k&&k.waitOld)return ["Follow up with the center","tf-amber",{tab:"chk"}]}
   return null}
@@ -147,10 +169,10 @@ function tTable(list,c,o={}){
   const rows=list.map(user=>{const u=user.id,k=cStatus(u,c)[2],n=nextItem(u,c),ts=T.filter(t=>taskSub(u,t.id)).length,ck=c==="onb"&&typeof chkSum==="function"?chkSum(u):null,nd=o.center?null:tpNeeds(u,c),[cc,l]=cStatus(u,c);
     const sub=o.center?`${esc(user.path||"")} \u00b7 ${esc(cvWhere(user,me))}${o.batch?" \u00b7 Batch "+isoWeek(user.batch):""}`:`${esc(user.path||"")} \u00b7 ${esc(user.center||"")}${o.batch?" \u00b7 Batch "+isoWeek(user.batch):""}`;
     return `<tr data-act="sel" data-v="${esc(u)}" tabindex="0"><td><b style="font-weight:600">${esc(user.name)}</b><small>${sub}</small></td>
-     <td>${tpBar(tpPct(u,c),k==="attention")}</td><td>${k==="locked"?`<span class="muted">After onboarding</span>`:n?esc(sLab(n.s)):"Done"}</td>
-     <td class="num">${T.length?`${ts} of ${T.length}`:`<span class="muted">\u2014</span>`}</td>${c==="onb"?`<td>${tpChk(ck)}</td>`:""}
-     <td>${o.center?`<span class="chip ${cc}">${esc(cvLab(l))}</span>${hoChip(u)}`:nd?`<span class="${nd[1]}">${esc(nd[0])}</span>`:`<span class="muted">\u2014</span>`}</td></tr>`}).join("");
-  return `<section class="tp-tbl"><table><thead><tr><th>Teacher</th><th>Progress</th><th>Now on</th><th>Tasks</th>${c==="onb"?"<th>Checklist</th>":""}<th>${last}</th></tr></thead><tbody>${rows||`<tr><td colspan="6" class="muted">${esc(o.empty||"No teachers.")}</td></tr>`}</tbody></table></section>`}
+     <td data-l="Progress">${tpBar(tpPct(u,c),k==="attention")}</td><td data-l="Now on">${k==="locked"?`<span class="muted">After onboarding</span>`:n?esc(sLab(n.s)):"Done"}</td>
+     <td class="num" data-l="Tasks">${T.length?`${ts} of ${T.length}`:`<span class="muted">\u2014</span>`}</td>${c==="onb"?`<td data-l="Checklist">${tpChk(ck)}</td>`:""}
+     <td data-l="${last}">${o.center?`<span class="chip ${cc}">${esc(cvLab(l))}</span>${hoChip(u)}`:nd?`<span class="${nd[1]}">${esc(nd[0])}</span>`:`<span class="muted">\u2014</span>`}</td></tr>`}).join("");
+  return `<section class="tp-tbl cards"><table><thead><tr><th>Teacher</th><th>Progress</th><th>Now on</th><th>Tasks</th>${c==="onb"?"<th>Checklist</th>":""}<th>${last}</th></tr></thead><tbody>${rows||`<tr><td colspan="6" class="muted">${esc(o.empty||"No teachers.")}</td></tr>`}</tbody></table></section>`}
 function tpBatch(me,mine,c,b){
   const all=enrolled(mine,c),bs=[...new Set(all.map(u=>u.batch))].sort((x,y)=>y-x),list=all.filter(u=>b==="all"||String(u.batch)===String(b)),s=cStats(list,c);
   const sub=UI.att&&b!=="all"?"att":UI.btab&&(UI.btab!=="att")?UI.btab:"teachers";
@@ -182,7 +204,7 @@ const tpChk=k=>{if(!k)return `<span class="muted">Not required</span>`;if(k.comp
 function tpNext(u){const C=myCourses(u);
   for(const c of C){const t=REVTASKS(c).find(k=>revWaiting(taskSub(u,k.id)));if(t){const x=taskSub(u,t.id);return {w:`review ${t.title}${x.at?" (submitted "+tfAgo(x.at).replace(/^(\d+) days$/,"$1 days ago")+")":""}`,b:"Review task",d:{v:"tasks",trev:c==="onb"&&TASKS.some(k=>k.id===t.id)?t.id:""}}}}
   if(C.includes("psr")&&cStatus(u,"psr")[2]==="wait"){const n=nextItem(u,"psr");return {w:CPMODE?"record the Demo day result":"record the presale simulation outcome",b:CPMODE?"Record demo result":"Record simulation",d:{v:"presale",mark:n?n.id:""}}}
-  for(const c of C)if(c!=="psr"&&cStatus(u,c)[2]==="wait"){const n=nextItem(u,c);return {w:"record "+(n?short(n):"the next step"),b:"Open",d:{v:"overview",mark:n?n.id:""}}}
+  for(const c of C)if(c!=="psr"&&cStatus(u,c)[2]==="wait"){const n=nextItem(u,c);return {w:"record "+(n?short(n):"the next step"),b:"Open",d:{v:"learn",mark:n?n.id:""}}}
   if(C.includes("onb")&&!aoP(u)&&onbDone(u)&&!DB.readiness[u])return {w:"record the readiness decision",b:"Decide",d:{v:"ready"}};
   const k=typeof chkSum==="function"?chkSum(u):null;if(k&&k.waitOld)return {w:`${tpPlural(k.waitOld,"checklist item")} waiting for the center over 3 days`,b:"Follow up",d:{v:"chk"}};
   const q=(DB.questions[u]||[]).filter(x=>x.status!=="discussed").length;if(q)return {w:`${tpPlural(q,"question")} to discuss`,b:"Open questions",d:{v:"q"}};
@@ -191,7 +213,7 @@ function tpNext(u){const C=myCourses(u);
 function tpHeadCard(u){
   const user=UBY[u],ps=isPresale(u),me=meT(),CV=!!(me&&me.isCenter),f=flags(u),[sc,sl]=status(u),N=CV?null:tpNext(u),tab=UI.ptab==="all"?"all":"x";
   const C=ps?psCenter(user.center):null,psSt=ps?psStarted(u):null;
-  const more=CV?"":tab==="all"?`<button class="btn btn-g" style="padding:6px 12px" data-act="useredit" data-v="${esc(u)}">Edit details</button>${aoBtn(u)}`:`<details class="tp-more"><summary>More \u22ef</summary><div><button type="button" data-act="useredit" data-v="${esc(u)}">Edit details (email, trainer, password, delete)</button>${aoBtn(u).replace(/class="btn[^"]*"/g,"").replace(/style="[^"]*"/g,"")}</div></details>`;
+  const more=CV?"":tab==="all"?`<button class="btn btn-g" style="padding:6px 12px" data-act="useredit" data-v="${esc(u)}">Edit details</button>${aoBtn(u)}`:`<details class="tp-more"><summary>More \u22ef</summary><div><button type="button" data-act="tpt" data-v="act">Details and activity</button><button type="button" data-act="useredit" data-v="${esc(u)}">Edit details (email, trainer, password, delete)</button>${aoBtn(u).replace(/class="btn[^"]*"/g,"").replace(/style="[^"]*"/g,"")}</div></details>`;
   const eyebrow=ps?`${esc(user.path||"")} \u00b7 opening ${esc(user.center||"")}${user.ojt?" \u00b7 OJT at "+esc(user.ojt):""}`:`${esc(user.path||"")} \u00b7 ${esc(user.center||"")} \u00b7 Batch ${isoWeek(user.batch)}${CV?" \u00b7 "+esc(cvWhere(user,me)):""}`;
   const dates=ps?`<div class="tp-dates"><div><span>Joined Sparks</span><b>${esc(psDay(user.enroll||user.batch))}</b></div><div><span>Started Presale</span><b>${psSt?esc(psDay(psSt))+" \u00b7 "+tpPlural(Math.floor((Date.now()-psSt)/DAY),"day")+" ago":psrOpen(u)?"Not started yet":"After onboarding"}</b></div>${C&&C.known?`<div><span>Ready by</span><b class="${!psCleared(u)&&C.left<0?"tf-red":""}">${esc(psDay(C.ready))}${!psCleared(u)&&C.left<0?" \u00b7 passed":""}</b></div><div><span>Center opens</span><b>${esc(psDay(C.opens))}${C.openIn>=0?" \u00b7 in "+tpPlural(C.openIn,"day"):""}</b></div>`:`<div><span>Center opens</span><b class="muted">Not confirmed yet</b></div>`}</div>`:"";
   const head=`<section class="tp-hcard"><div class="row" style="align-items:flex-start;gap:16px;flex-wrap:wrap"><button class="backpill" data-act="unsel"><span aria-hidden="true">\u2190</span> Back</button></div>
@@ -203,37 +225,44 @@ function tpHeadCard(u){
    ${N?`<div class="tp-next"><span><b>Your next step:</b> ${esc(N.w)}</span><button class="btn btn-y" data-act="tpt" data-v="${N.d.v}" data-mark="${esc(N.d.mark||"")}" data-trev="${esc(N.d.trev||"")}">${esc(N.b)}</button></div>`:""}
    ${f.length&&!CV?`<div class="tp-alert">${f.map(esc).join("<br>")}</div>`:""}</section>`;
   return head}
+/* names of views from before phase 5: links and addresses with them still work, and jump to the right part */
+const TP_OLD={refl:"learn",q:"learn",ready:"overview"};
+const tpJump=k=>{if(TP_OLD[k])setTimeout(()=>document.getElementById("tp-"+k)?.scrollIntoView({block:"start"}),40)};
 const tpMain=u=>{const ps=isPresale(u);return !tcSee("onb")?(myCourses(u).find(c=>c!=="onb")||"onb"):ps&&onbDone(u)?"psr":"onb"};
 function trainerDetail(u){
   const user=UBY[u];if(!user)return `<p class="muted">This teacher was not found.</p>`;
   if(UI.ptab!=="all"&&UI.ptabU!==u){UI.ptabU=u;UI.ptab="overview"}
+  UI.ptab=TP_OLD[UI.ptab]||UI.ptab;
   const ps=isPresale(u),me=meT(),f=flags(u),[sc,sl]=status(u),N=tpNext(u),k=typeof chkSum==="function"?chkSum(u):null;
   const main=tpMain(u);
   const C=ps?psCenter(user.center):null,psSt=ps?psStarted(u):null;
-  const tabs=[["overview","Overview"],["tasks","Tasks"],["refl","Reflections"],["q",`Questions${(DB.questions[u]||[]).filter(x=>x.status!=="discussed").length?" ("+(DB.questions[u]||[]).filter(x=>x.status!=="discussed").length+")":""}`],...(k?[["chk","Checklist"]]:[]),...(ps?[["presale","Presale"]]:[]),...(tcSee("onb")?[["ready","Readiness"]]:[]),["act","Details & activity"]];
-  const tab=UI.ptab==="all"?"all":tabs.some(x=>x[0]===UI.ptab)?UI.ptab:"overview";
+  const nq=(DB.questions[u]||[]).filter(x=>x.status!=="discussed").length;
+  /* five views (27 Dec 2026, phase 5, owner): Reflections and Questions are in Learning, Readiness in Overview, Details under More */
+  const tabs=[["overview","Overview"],["learn","Learning"+(nq?` (${nq})`:"")],["tasks","Tasks"],...(k?[["chk","Checklist"]]:[]),...(ps?[["presale","Presale"]]:[])];
+  const tab=UI.ptab==="all"||UI.ptab==="act"?UI.ptab:tabs.some(x=>x[0]===UI.ptab)?UI.ptab:"overview";
   const head=tpHeadCard(u);
   const tabsH=`<div class="tp-sub" role="tablist" aria-label="Teacher views">${tabs.map(([kk,l])=>`<button type="button" role="tab" aria-selected="${tab===kk}" data-act="tpt" data-v="${kk}">${l}</button>`).join("")}</div>`;
-  return tab==="all"?`<div class="tp">${head}${tabs.map(([kk])=>tpTab(u,kk,main,true)).join("")}</div>`:`<div class="tp">${head}${tabsH}${tpTab(u,tab,main)}</div>`}
-function tpTab(u,tab,main,one){
-  const user=UBY[u],d=doneCount(u,"onb"),tot=lmsItems("onb",u).length,pd=doneCount(u,"psr"),ptot=lmsItems("psr",u).length,r=DB.readiness[u],sims=DB.sim[u]||[];
-  if(tab==="overview"){
+  return tab==="all"?`<div class="tp">${head}${[...tabs,["act"]].map(([kk])=>tpTab(u,kk,main,true)).join("")}</div>`:`<div class="tp">${head}${tabsH}${tpTab(u,tab,main)}</div>`}
+/* the four numbers of one teacher (trainer Overview and the center's teacher page) */
+function tpTiles(u,main){
     const k=typeof chkSum==="function"?chkSum(u):null,c=main,q=cItems(c).filter(i=>i.type==="check"||i.type==="post_test"),T=REVTASKS(c),ts=T.filter(t=>taskSub(u,t.id)),wt=ts.filter(x=>revWaiting(taskSub(u,x.id))).length;
-    const tiles=`<section class="tp-tiles"><div class="tp-tile"><span class="eyebrow">Progress</span><b>${coursePct(u,c)}%</b><small>${esc(COURSE[c])} \u00b7 ${doneCount(u,c)} of ${lmsItems(c,u).length} items</small></div>
+    return `<section class="tp-tiles"><div class="tp-tile"><span class="eyebrow">Progress</span><b>${coursePct(u,c)}%</b><small>${esc(COURSE[c])} \u00b7 ${doneCount(u,c)} of ${lmsItems(c,u).length} items</small></div>
      <div class="tp-tile"><span class="eyebrow">Quizzes passed</span><b>${q.filter(i=>isDone(u,i)).length} of ${q.length}</b><small>Post-tests and checks</small></div>
      <div class="tp-tile"><span class="eyebrow">Tasks</span><b>${ts.length} of ${T.length}</b><small class="${wt?"tf-amber":""}">${wt?wt+" waiting for you":"Submitted"}</small></div>
-     ${c==="psr"?`<div class="tp-tile"><span class="eyebrow">Clearance</span><b>${psCleared(u)?"Cleared":"Not yet"}</b><small>${psCleared(u)?esc((CPMODE?{lead:"Pass",support:"Weak Pass"}[(TR(u,"PSR-5.2")||{}).o]:"")||simLab((TR(u,"PSR-5.2")||{}).o)||"Simulation passed"):CPMODE?"After Demo day":"After the presale simulation"}</small></div>`:k?`<div class="tp-tile"><span class="eyebrow">Checklist</span><b>${k.done} / ${k.req}</b><small class="${k.overdue?"tf-red":""}">${k.complete?"Complete":k.overdue?"Overdue":"Due "+esc(fmtDay(k.due))}${k.wait?" \u00b7 "+k.wait+" waiting for center":""}</small></div>`:""}</section>`;
-    return tiles+scoresCard(u,true)+tpJourney(u)}
+     ${c==="psr"?`<div class="tp-tile"><span class="eyebrow">Clearance</span><b>${psCleared(u)?"Cleared":"Not yet"}</b><small>${psCleared(u)?esc((CPMODE?{lead:"Pass",support:"Weak Pass"}[(TR(u,"PSR-5.2")||{}).o]:"")||simLab((TR(u,"PSR-5.2")||{}).o)||"Simulation passed"):CPMODE?"After Demo day":"After the presale simulation"}</small></div>`:k?`<div class="tp-tile"><span class="eyebrow">Checklist</span><b>${k.done} / ${k.req}</b><small class="${k.overdue?"tf-red":""}">${k.complete?"Complete":k.overdue?"Overdue":"Due "+esc(fmtDay(k.due))}${k.wait?" \u00b7 "+k.wait+" waiting for center":""}</small></div>`:""}</section>`}
+function tpTab(u,tab,main,one){
+  const user=UBY[u],d=doneCount(u,"onb"),tot=lmsItems("onb",u).length,pd=doneCount(u,"psr"),ptot=lmsItems("psr",u).length,r=DB.readiness[u],sims=DB.sim[u]||[];
+  if(tab==="overview")return tpTiles(u,main)+(tcSee("onb")?`<div id="tp-ready" class="tp-sec">${tpReady(u,tot,d)}</div>`:"")+tpAct(u,5);
   if(tab==="tasks")return (myCourses(u).includes("onb")?tpOnbTasks(u):"")+stepTasksCard(u);
-  if(tab==="refl")return reflectionsCard(u,true);
-  if(tab==="q"){const qs=(DB.questions[u]||[]).map(q=>({...q,u}));return `<section class="card stack"><h2>Questions (${qs.length})</h2>${qs.length?qList(qs,true):`<p class="muted" style="margin:0">No questions yet.</p>`}</section>`}
+  if(tab==="learn"){const qs=(DB.questions[u]||[]).map(q=>({...q,u})),nr=Object.keys(DB.reflections[u]||{}).filter(id=>BY[id]).length;
+    return (one?"":`<div class="filters" role="group" aria-label="Go to">${[["ses","Progress"],["score","Scores"],["refl",`Reflections<span>${nr}</span>`],["q",`Questions<span>${qs.length}</span>`]].map(([v,l])=>`<button type="button" data-act="tpj" data-v="${v}">${l}</button>`).join("")}</div>`)
+     +`<div id="tp-ses" class="tp-sec">${tpJourney(u)}</div><div id="tp-score" class="tp-sec">${scoresCard(u,true)}</div><div id="tp-refl" class="tp-sec">${reflectionsCard(u,true)}</div>
+     <section class="card stack tp-sec" id="tp-q"><h2>Questions (${qs.length})</h2>${qs.length?qList(qs,true):`<p class="muted" style="margin:0">No questions yet.</p>`}</section>`}
   if(tab==="chk")return chkTrainerCard(u)||`<p class="muted">No checklist for this teacher.</p>`;
   if(tab==="presale"&&CPMODE&&typeof cpPresaleTab==="function")return cpPresaleTab(u,one);   /* bookings and the demo score form (AppCheckpoints) */
   if(tab==="presale"){const it=BY["PSR-5.2"],tr=TR(u,"PSR-5.2"),canRec=it&&cStatus(u,"psr")[2]==="wait"&&!tr;
     return `<section class="card stack"><h2>${CPMODE?"Demo day result":"Presale clearance"}</h2>${!psrOpen(u)?`<p class="muted" style="margin:0">Presale Readiness unlocks after Academic Onboarding.</p>`:sims.length?sims.slice().reverse().map(h=>`<div class="note"><b>${esc(simLab(h.o))}</b> \u00b7 ${esc(h.by)} \u00b7 ${fmt(h.at)}<div class="muted" style="font-size:12.5px;margin-top:2px">${h.got.length}/${SIM.checks.length} behaviors observed${h.got.length<SIM.checks.length?" \u00b7 missed: "+esc(SIM.checks.filter((_,k)=>!h.got.includes(k)).map(c=>c[1]).join("; ")):""}</div>${h.notes?`<div style="margin-top:4px">${esc(h.notes)}</div>`:""}</div>`).join(""):`<p class="muted" style="margin:0">${pd}/${ptot} presale items done.${canRec?"":(CPMODE?" The result can be recorded once everything before Demo day is handed in.":" The simulation can be recorded once the PR 04 post-test is passed.")}</p>`}
      ${canRec&&!one&&UI.markOpen!==it.id?`<div><button class="btn btn-y" data-act="markopen" data-id="${it.id}">${CPMODE?"Record demo result":"Record simulation"}</button></div>`:""}${canRec&&!one&&UI.markOpen===it.id?simForm():""}</section>`}
-  if(tab==="ready"){
-    return tpReady(u,tot,d)}
   return tpDetails(u)}
 function tpReady(u,tot,d){const r=DB.readiness[u];
   return `<section class="card stack"><h2>Readiness decision</h2><p class="muted" style="margin:0">Completing Academic Onboarding doesn't make a teacher ready on its own. Record your decision separately.</p>
@@ -255,13 +284,15 @@ function tpOnbTasks(u){const due=taskDue(u);
   return `<section class="card stack"><div class="row"><h2>Onboarding tasks</h2><span class="sp muted num" style="font-size:12.5px">${TASKS.filter(t=>taskSub(u,t.id)).length}/${TASKS.length} \u00b7 due ${fmtDay(due)}</span></div>${TASKS.map(t=>{const x=taskSub(u,t.id),late=!x&&Date.now()>due;
     return `<div class="titem">${itIcon(null,!!x,"task")}<div style="min-width:0"><b style="font-weight:600">${esc(t.title)}</b><div class="muted" style="font-size:12px">${x?`Submitted ${fmt(x.at)}${x.colleague?" \u00b7 with "+esc(x.colleague):""}${x.note?" \u00b7 "+esc(x.note):""}`:`After ${esc(short(BY[t.after]))}`}</div></div>${x?`<span class="row" style="gap:6px;justify-content:flex-end"><span class="chip ${TSC(x)}">${x.status==="Approved"?"Approved":x.status==="Needs revision"?"Revision requested":"To review"}</span>${x.link?`<a class="btn btn-g" style="padding:6px 12px" href="${esc(x.link)}" target="_blank" rel="noopener">Open \u2197</a>`:""}${x.status!=="Approved"&&UI.trev!==t.id?`<button class="btn btn-n" style="padding:6px 12px" data-act="trevopen" data-id="${t.id}">Review</button>`:""}</span>`:`<span class="chip ${late?"c-bad":"c-wait"}">${late?"Overdue":"Not submitted"}</span>`}${x&&x.fb&&UI.trev!==t.id?`<div class="mform"><div class="note"><b>Your feedback${x.fbBy?" \u00b7 "+esc(x.fbBy):""}${x.fbAt?" \u00b7 "+fmt(x.fbAt):""}</b><div>${esc(x.fb)}</div></div></div>`:""}${x&&UI.trev===t.id?`<div class="mform"><label class="eyebrow" for="trv">Feedback for ${esc(UBY[u].name.split(" ")[0])}</label><textarea id="trv" rows="3" placeholder="What works, and what to change if you ask for a revision">${esc(x.fb||"")}</textarea><label class="eyebrow" for="trs">Score (0\u2013100, optional)</label><input class="inp num" id="trs" inputmode="numeric" maxlength="3" style="max-width:220px" placeholder="Empty = 100 when approved" value="${x.score??""}"><div class="row"><button class="btn btn-y" data-act="treview" data-id="${t.id}" data-v="Approved">Approve</button><button class="btn btn-g" data-act="treview" data-id="${t.id}" data-v="Needs revision">Ask for a revision</button><button class="link" data-act="trevcancel">Cancel</button></div></div>`:""}</div>`}).join("")}</section>`}
 function tpDetails(u){const user=UBY[u],d=doneCount(u,"onb"),tot=lmsItems("onb",u).length,pct=coursePct(u,"onb"),pd=doneCount(u,"psr"),ptot=lmsItems("psr",u).length,n=nextItem(u);
-  const act=(DB.log[u]||[]).slice().sort((a,b)=>b.t-a.t).slice(0,12);
-  return `<section class="card stack"><h2>Details</h2><div class="prof"><div><span class="eyebrow">Courses</span><b>${myCourses(u).map(c=>esc(COURSE[c])).join(" + ")}</b><span class="muted" style="font-size:12px">${esc(accessTxt(u))}</span></div>${tcSee("onb")?`<div><span class="eyebrow">Batch</span><b class="num">${batchLab(user.batch)}</b><span class="muted" style="font-size:12px">Joined ${fmtDay(user.enroll)}</span></div>`:`<div><span class="eyebrow">Joined Sparks</span><b class="num">${fmtDay(user.enroll)}</b></div>`}${user.ojt?`<div><span class="eyebrow">OJT</span><b>${esc(user.ojt)}</b><span class="muted" style="font-size:12px">Placement ${esc(user.center)}</span></div>`:""}<div><span class="eyebrow">Sign-in email</span><b class="num" style="word-break:break-all">${esc(user.email)}</b>${user.prevEmails.length?`<span class="muted" style="font-size:12px;word-break:break-all">Previously ${esc(user.prevEmails.join(", "))}</span>`:""}</div>${meT()?.master?`<div><span class="eyebrow">Trainer</span><b>${esc(trName(user.trainer))}</b></div>`:""}<div><span class="eyebrow">Sparks Gmail</span><b class="num" style="word-break:break-all">${DB.gmail[u]?"Submitted "+fmt(DB.gmail[u].at):"Not submitted"}</b></div><div><span class="eyebrow">First / last sign-in</span><b class="num">${user.firstLogin?fmt(user.firstLogin)+" / "+ago(user.lastLogin):"Never signed in"}</b></div><div><span class="eyebrow">Last activity</span><b>${ago(lastAct(u))}</b></div>${tcSee("onb")?`<div><span class="eyebrow">Onboarding</span><b class="num">${d}/${tot} \u00b7 ${pct}%</b></div>`:""}${!tcSee("psr")?"":`<div><span class="eyebrow">Presale Readiness</span><b class="num">${psrOpen(u)?pd+"/"+ptot:tcSee("onb")?"Locked":"Not open yet"}</b></div>`}<div><span class="eyebrow">Current</span><b>${n?sLab(n.s)+" \u00b7 "+esc(n.code):"Complete"}</b></div></div></section>
-   <section class="card"><h2>Recent activity</h2>${act.length?`<div class="stack" style="gap:6px;margin-top:10px">${act.map(x=>`<div class="row" style="font-size:13px"><span>${esc(x.ev)}${x.id&&BY[x.id]?" \u00b7 "+esc(BY[x.id].code+" "+short(BY[x.id])):""}</span><span class="sp muted num">${fmt(x.t)}</span></div>`).join("")}</div>`:`<p class="muted">No activity yet.</p>`}</section>`}
+  return `<section class="card stack"><h2>Details</h2><div class="prof"><div><span class="eyebrow">Courses</span><b>${myCourses(u).map(c=>esc(COURSE[c])).join(" + ")}</b><span class="muted" style="font-size:12px">${esc(accessTxt(u))}</span></div>${tcSee("onb")?`<div><span class="eyebrow">Batch</span><b class="num">${batchLab(user.batch)}</b><span class="muted" style="font-size:12px">Joined ${fmtDay(user.enroll)}</span></div>`:`<div><span class="eyebrow">Joined Sparks</span><b class="num">${fmtDay(user.enroll)}</b></div>`}${user.ojt?`<div><span class="eyebrow">OJT</span><b>${esc(user.ojt)}</b><span class="muted" style="font-size:12px">Placement ${esc(user.center)}</span></div>`:""}<div><span class="eyebrow">Sign-in email</span><b class="num" style="word-break:break-all">${esc(user.email)}</b>${user.prevEmails.length?`<span class="muted" style="font-size:12px;word-break:break-all">Previously ${esc(user.prevEmails.join(", "))}</span>`:""}</div>${meT()?.master?`<div><span class="eyebrow">Trainer</span><b>${esc(trName(user.trainer))}</b></div>`:""}<div><span class="eyebrow">Sparks Gmail</span><b class="num" style="word-break:break-all">${DB.gmail[u]?"Submitted "+fmt(DB.gmail[u].at):"Not submitted"}</b></div><div><span class="eyebrow">First / last sign-in</span><b class="num">${user.firstLogin?fmt(user.firstLogin)+" / "+ago(user.lastLogin):"Never signed in"}</b></div><div><span class="eyebrow">Last activity</span><b>${ago(lastAct(u))}</b></div>${tcSee("onb")?`<div><span class="eyebrow">Onboarding</span><b class="num">${d}/${tot} \u00b7 ${pct}%</b></div>`:""}${!tcSee("psr")?"":`<div><span class="eyebrow">Presale Readiness</span><b class="num">${psrOpen(u)?pd+"/"+ptot:tcSee("onb")?"Locked":"Not open yet"}</b></div>`}<div><span class="eyebrow">Current</span><b>${n?sLab(n.s)+" \u00b7 "+esc(n.code):"Complete"}</b></div></div></section>${tpAct(u)}`}
+/* what happened last; n = a short list on Overview */
+function tpAct(u,n){const all=(DB.log[u]||[]).slice().sort((a,b)=>b.t-a.t),act=all.slice(0,n||12);
+  return `<section class="card"><div class="stch"><h2>Recent activity</h2>${n?`<button class="link" data-act="tpt" data-v="act">Details and activity \u2192</button>`:""}</div>${act.length?`<div class="stack" style="gap:6px;margin-top:10px">${act.map(x=>`<div class="row" style="font-size:13px"><span>${esc(x.ev)}${x.id&&BY[x.id]?" \u00b7 "+esc(BY[x.id].code+" "+short(BY[x.id])):""}</span><span class="sp muted num">${fmt(x.t)}</span></div>`).join("")}</div>`:`<p class="muted">No activity yet.</p>`}</section>`}
 
 Object.assign(ACT,{
-  tpt:d=>{UI.ptab=d.v;if(d.mark)UI.markOpen=d.mark;if(d.trev)UI.trev=d.trev;render();if(d.trev)setTimeout(()=>document.getElementById("trv")?.focus(),30)},
-  tpgo:d=>{UI.sel=d.v;UI.ptabU=d.v;UI.ptab=d.tab||"overview";if(d.mark)UI.markOpen=d.mark;render();scrollTo(0,0)},
+  tpj:d=>{document.getElementById("tp-"+d.v)?.scrollIntoView({block:"start",behavior:"smooth"})},
+  tpt:d=>{UI.ptab=d.v;setTimeout(()=>tpJump(d.v),0);if(d.mark)UI.markOpen=d.mark;if(d.trev)UI.trev=d.trev;render();if(d.trev)setTimeout(()=>document.getElementById("trv")?.focus(),30)},
+  tpgo:d=>{UI.sel=d.v;UI.ptabU=d.v;UI.ptab=d.tab||"overview";if(d.mark)UI.markOpen=d.mark;render();scrollTo(0,0);tpJump(d.tab)},
   tprep:d=>{UI.tb=String(d.b);UI.trep=true;UI.att=null;UI.upload=false;render();scrollTo(0,0)},
   btab:d=>{UI.btab=d.v;if(d.v==="att"){UI.att={item:null,batch:String(d.b)}}else UI.att=null;UI.trep=false;render()},
   pcen:d=>{UI.pcenter=d.v;UI.sel=null;UI.tTab="courses";UI.tc="psr";UI.cc="psr";UI.ctab="batches";UI.tb=null;render();scrollTo(0,0)},

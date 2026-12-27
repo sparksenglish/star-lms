@@ -566,7 +566,7 @@ div.chksec{margin-top:10px}
 .chkw{grid-column:1/-1}.chkg{display:flex;flex-direction:column;gap:4px;min-width:0}
 .chkcard.chkbad{border-color:var(--bad)}
 .chkto{display:flex;gap:12px;align-items:center;width:100%;border:0;border-top:1px solid var(--line);background:none;cursor:pointer;font:inherit;color:inherit;padding:10px 0;text-align:left}
-.chkto:first-of-type{border-top:0}
+.chkto:first-of-type{border-top:0}.chkgo2{flex:none;background:var(--navy);color:var(--on-navy);border-radius:999px;padding:8px 14px;font-weight:600;font-size:13px}
 @media (max-width:640px){.chki{grid-template-columns:auto minmax(0,1fr)}.chka{grid-column:2;align-items:flex-start;flex-direction:row;flex-wrap:wrap}}
 /* New Hire Checklist as a table (28 Oct), same columns as the printed checklist */
 .chktbl{margin-top:6px;border:1px solid var(--line);border-radius:12px}
@@ -1059,6 +1059,10 @@ body:has(.homodal){overflow:hidden}
 .stval{font-size:11px;font-weight:600;color:var(--muted)}
 .sttabs{display:none}
 .stmore{display:none}
+#who{margin-left:auto}
+/* tables that become a list of cards on phones (27 Dec 2026, phase 5): nothing slides sideways */
+@media (max-width:700px){.tcards{overflow:visible}.tcards table{min-width:0!important}.tcards table,.tcards tbody{display:block}.tcards thead{display:none}.tcards tbody tr{display:grid;gap:4px;padding:12px 0;border-top:1px solid var(--line)}.tcards tbody tr:first-child{border-top:0}.tcards tbody td{display:block;border:0;padding:0!important}.tcards tbody td[data-l]{display:grid;grid-template-columns:104px minmax(0,1fr);gap:8px;font-size:13.5px}.tcards tbody td[data-l]::before{content:attr(data-l);color:var(--muted);font-size:12.5px}.tcards tbody td[data-l]>*{justify-self:start;grid-column:2}}
+.sbox.tqbox{display:flex;max-width:520px}.tqbox svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}.tt tr[hidden]{display:none!important}
 a.ststep{text-decoration:none}
 @media (max-width:900px){
  .sththumb{width:120px}

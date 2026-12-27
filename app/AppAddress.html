@@ -24,11 +24,12 @@ function adNow(){
     if(s==="checklist")return {p:UI.pwsec!=null?"checklist/part/"+UI.pwsec:s,t:UI.pwsec==null&&UI.pwv==="time"?"timeline":"",n:LADT[s]};
     return {p:s,t:s==="profile"&&UI.ptab&&UI.ptab!=="scores"?UI.ptab:"",n:LADT[s]}}
   if(UI.sel)return {p:"teachers/"+adE(UI.sel),t:!UI.center&&UI.ptab&&UI.ptab!=="overview"?UI.ptab:"",n:"Teacher page"};   /* no name in the browser's history */
-  if(UI.center)return {p:"home",n:"Center view"};
+  if(UI.center){const t=cvTab(mineFor(meT()));return {p:t==="approve"?"home":"teachers",n:t==="approve"?"To approve":"Teachers"}}
   const v=UI.tTab||"home";
   if(v==="users")return {p:"teachers",t:UI.uTab&&UI.uTab!=="people"?"list/"+UI.uTab:"",n:"Teachers"};
   if(v==="review")return {p:v,t:UI.rvk||"",n:"Review"};
   if(v==="centers")return {p:v,n:"Centers"};
+  if(v==="days")return {p:v,n:"Booking days"};
   if(v==="weekly")return {p:v,n:"Weekly cases"};
   if(v==="settings"){const s=isMaster()&&UI.sx&&UI.sx!=="acct"?UI.sx:"";return {p:v+(s?"/"+s:""),n:"Settings"}}
   if(v==="courses"){
@@ -87,12 +88,13 @@ function adGo(hash,bg){
     if(!known(b))return false;
     if(bg)for(const k of AD_BG)UI[k]=bg[k]??null;else if(!UI.center){UI.tTab="users"}
     if(!UI.center){UI.ptabU=b;UI.ptab=c||"overview"}
-    ACT.sel({v:b});return true}
-  if(UI.center){UI.sel=null;render();scrollTo(0,0);return !a||a==="home"}
+    ACT.sel({v:b});tpJump(c);return true}
+  if(UI.center){ACT.cvt({v:a==="teachers"?"teachers":"approve"});return !a||a==="home"||a==="teachers"}
   if(!a||a==="home"){ACT.ttab({v:"home"});return true}
   if(a==="teachers"){if(c)UI.uTab=c==="trainers"?"trainers":"people";ACT.ttab({v:"users"});return true}
   if(a==="review"){if(b)UI.rvk=b;ACT.ttab({v:a});return true}
   if(a==="centers"||a==="weekly"){if(a==="centers"?!(me&&me.master):!pwTrainerOk())return false;ACT.ttab({v:a});return true}
+  if(a==="days"){if(!trDaysOk())return false;ACT.ttab({v:a});return true}
   if(a==="settings"){if(b&&!isMaster())return false;UI.sx=b||"acct";ACT.ttab({v:a});return true}
   if(a==="edit"){if(!isMaster()||!MG_P[b])return false;
     UI.cx="content";UI.cprog=b;UI.mod=null;UI.ck=c&&c!=="item"?c:UI.ck||"modules";ACT.ttab({v:"courses"});if(c==="item"&&d)mgOpenMod(d);return true}
@@ -127,7 +129,7 @@ function unsent(refresh){
 function leaveOk(){const w=unsent();if(!w)return true;
   if(!confirm(w==="test"?"Leave this test? Your answers haven't been submitted and will be lost.":"Leave this page? What you typed hasn't been sent and will be lost."))return false;
   if(w==="test"){UI.quiz=null;clearInterval(UI.qTimer)}AD.ed.clear();return true}
-const AD_LEAVE=new Set("lnav lgo lib home back tab course session open opentask taskcancel chkgo chkcancel chkopen chkfix tlgo pwv pwsec ptab settings signout role sel unsel tpgo tpt ttab thome tcourse tbatch gobatch treport tprep ctab btab utab pcen pcenx tfc rvk rvf mgsx mgcx mgck mgnode pvback cancelquiz trevopen trevcancel cvc cvb filter fclear".split(" "));
+const AD_LEAVE=new Set("lnav lgo lib home back tab course session open opentask taskcancel chkgo chkcancel chkopen chkfix tlgo pwv pwsec ptab settings signout role sel unsel tpgo tpt ttab thome tcourse tbatch gobatch treport tprep ctab btab utab pcen pcenx tfc rvk rvf mgsx mgcx mgck mgnode pvback cancelquiz trevopen trevcancel cvc cvb cvt cvrev filter fclear".split(" "));
 document.addEventListener("click",e=>{AD.y=scrollY;const a=e.target.closest&&e.target.closest("[data-act]");
   if(!a||a.disabled||a.tagName==="A"||!AD_LEAVE.has(a.dataset.act))return;
   if(!leaveOk()){e.preventDefault();e.stopImmediatePropagation()}},true);
