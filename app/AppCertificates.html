@@ -25,7 +25,9 @@ function certDay(u,c){const xs=[];
   if(c.k==="RC"){certChkItems(u).forEach(i=>{const r=chkRec(u,i.id);if(r)xs.push(r.at||r.sub||0)});const a=certDay(u,CERT_DEF[0]);if(a)xs.push(a)}
   const t=Math.max(0,...xs.filter(Boolean));return t||Date.now()}
 const certNo=(u,c)=>"STAR-"+c.k+"-"+String(u).toUpperCase();
-const certList=u=>CERT_DEF.filter(c=>c.has(u));
+/* Waiting for the owner's approval (27 Dec 2026): on the main site only when Settings CertificatesOn = Yes; always on beta. */
+const certOn=()=>!!(window.STAR_BETA||(C0.settings&&C0.settings.CertificatesOn==="Yes"));
+const certList=u=>certOn()?CERT_DEF.filter(c=>c.has(u)):[];
 function certificatesView(u){const L=certList(u);
   const card=c=>{const ok=c.ok(u),[dn,tot]=c.k==="RC"?certChkLeft(u):[0,0];
     return `<article class="certcard ${ok?"ready":"locked"}"><div class="certseal" aria-hidden="true">${ok?lic("check",28):lic("lock",24)}</div><div class="certb">
