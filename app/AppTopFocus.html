@@ -61,12 +61,12 @@ const tfCourses=(me,mine)=>ALLC.filter(c=>trC(me).includes(c)&&enrolled(mine,c).
 /* Everything Top Focus shows, for the courses picked in the pills. Scope rules are the same as everywhere else (enrolled/canSee). */
 function tfData(){
   const me=meT(),mine=mineFor(me),cs=tfCourses(me,mine),f=cs.includes(UI.tfc)?UI.tfc:"all",use=f==="all"?cs:[f],now=Date.now();
-  const pm=new Map();for(const c of use)for(const u of enrolled(mine,c))pm.set(u.id,u);const people=[...pm.values()];
+  const pm=new Map();for(const c of use)for(const u of enrolled(mine,c))pm.set(u.id,u);const people=f==="all"?mine:[...pm.values()];   /* all courses: the same people as the Teachers page */
   const inC=(u,c)=>use.includes(c)&&myCourses(u.id).includes(c)&&canSee(me,u,c);
   const rev=[],seen=new Set();
   for(const c of use)for(const r of revRows(mine,c))if(revWaiting(r.x)){const key=r.u.id+"|"+r.t.id;if(seen.has(key))continue;seen.add(key);rev.push({u:r.u,t:r.t,x:r.x,c,key})}
   rev.sort((a,b)=>(a.x.at||0)-(b.x.at||0));
-  const att=people.filter(u=>use.some(c=>inC(u,c)&&cStatus(u.id,c)[2]==="attention")).map(u=>({u,why:flags(u.id)}));
+  const att=people.filter(u=>f==="all"?needsHelp(u.id):needsHelpIn(u.id,f)).map(u=>({u,why:flags(u.id)}));
   const wait=[];for(const u of people)for(const c of use)if(inC(u,c)&&cStatus(u.id,c)[2]==="wait"){const n=nextItem(u.id,c);if(n)wait.push({u,c,it:n})}
   const attend=[];
   if(use.includes("onb"))for(const t of trainings(mine))if(t.c==="onb"&&now>=t.b&&now<t.b+14*DAY)for(const id of ["ONB-2.4","ONB-4.4"]){const it=BY[id];if(!it)continue;
@@ -76,8 +76,8 @@ function tfData(){
   const onbP=use.includes("onb")?people.filter(u=>inC(u,"onb")):[];
   const ready=onbP.filter(u=>!aoP(u.id)&&onbDone(u.id)&&!DB.readiness[u.id]);
   const chk=typeof chkSum==="function"?onbP.map(u=>({u,s:chkSum(u.id)})).filter(x=>x.s&&x.s.waitOld):[];
-  const st=u=>use.filter(c=>inC(u,c)).map(c=>cStatus(u.id,c)[2]);
-  const inTr=people.filter(u=>st(u).some(k=>["progress","attention","wait"].includes(k))).length, notSt=people.filter(u=>{const k=st(u);return k.length&&k.every(x=>x==="new")}).length;
+  const isNew=u=>f==="all"?notStarted(u.id):cStage(u.id,f)==="new",notSt=people.filter(isNew).length;
+  const inTr=people.filter(u=>!isNew(u)&&(f==="all"?openStages(u.id):[cStage(u.id,f)]).some(x=>x==="progress"||x==="new")).length;
   const psP=use.includes("psr")?people.filter(u=>inC(u,"psr")):[];   /* Presale bookings and Weak Pass follow-ups (AppCheckpoints) */
   const bk=typeof cpBookList==="function"?cpBookList(psP):[],fu=typeof cpFuList==="function"?cpFuList(psP):[];
   return {me,mine,cs,f,use,people,rev,att,wait,bk,fu,attend,q,ready,chk,inTr,notSt}}
@@ -141,12 +141,12 @@ function tfBatches(D){
   const now=Date.now(),T=trainings(D.mine).filter(t=>D.use.includes(t.c)&&(t.c==="onb"?now>=t.b-7*DAY&&now<t.b+21*DAY:t.s.n>t.s.done+t.s.locked));
   if(!T.length)return "";
   const meet=t=>{if(t.c!=="onb"||now<t.b)return "";const day=Math.floor((now-t.b)/DAY),it=BY[day===0?"ONB-1.0":day===1?"ONB-3.0":""];return it&&it.meet?`<a class="btn btn-g" style="padding:6px 12px" href="${esc(it.meet)}" target="_blank" rel="noopener">Join ${esc(short(it))} \u2197</a>`:""};
-  const line=t=>{const bits=[t.s.n+" teacher"+(t.s.n===1?"":"s"),"average "+t.s.avg+"%"];if(t.s.attention)bits.push(`<span class="tf-red">${t.s.attention} ${t.s.attention===1?"needs":"need"} attention</span>`);if(t.s.wait)bits.push(`<span class="tf-amber">${t.s.wait} waiting for you</span>`);if(t.c==="onb"&&now<t.b)bits.unshift("starts "+esc(fmtDay(t.b)));return bits.join(" \u00b7 ")};
+  const line=t=>{const bits=[t.s.n+" teacher"+(t.s.n===1?"":"s"),"average "+t.s.avg+"%"];if(t.s.attention)bits.push(`<span class="tf-red">${t.s.attention} ${t.s.attention===1?"needs":"need"} attention</span>`);if(t.s.wait)bits.push(`<span class="tf-amber">${t.s.wait} to record</span>`);if(t.c==="onb"&&now<t.b)bits.unshift("starts "+esc(fmtDay(t.b)));return bits.join(" \u00b7 ")};
   return `<section class="tf-card"><header><h2>Batches now</h2><p>Open a batch for its teachers, attendance, questions and report.</p></header><div style="padding:0 4px">${T.map(t=>`<div class="tf-batch"><button class="tf-bt" data-act="gobatch" data-c="${t.c}" data-b="${t.b}"><b>${esc(COURSE[t.c])} \u00b7 ${esc(tfBatch(t.b))}</b><small>${line(t)}</small></button><div class="tf-bar" aria-hidden="true"><i style="width:${t.s.avg}%"></i></div>${meet(t)}</div>`).join("")}</div></section>`}
 /* Trainer Home = Dashboard (full redesign, stage 2, 24 Dec 2026): hello, tiles, Today's focus (the Top Focus lists), teachers who need attention, batches now. Same data and actions as Top Focus. */
 function trainerHome(){
   const D=tfData(),now=Date.now();
-  const waiting=D.rev.length+D.wait.length+D.bk.length+D.attend.length+D.ready.length;
+  const waiting=rvCount(D);
   const pills=D.cs.length>1?`<div class="filters" role="group" aria-label="Course"><button aria-pressed="${D.f==="all"}" data-act="tfc" data-v="all">All courses</button>${D.cs.map(c=>`<button aria-pressed="${D.f===c}" data-act="tfc" data-v="${c}">${esc(COURSE[c])}</button>`).join("")}</div>`:"";
   const tile=(l,v,cls)=>`<div class="sttile"><small>${l}</small><b class="num ${cls||""}">${v}</b></div>`;
   const first=String((D.me&&D.me.name)||"").split(" ")[0];
@@ -160,7 +160,7 @@ function trainerHome(){
 /* Trainers navigate with the left menu (trShell), same component as participants. The old top tabs are gone. */
 function navMount(){const n=document.getElementById("tnav");if(n){n.hidden=true;n.innerHTML=""}}
 function trShell(body){
-  const D=tfData(),nrev=rvKinds(D).reduce((a,r)=>a+r.n,0),cur=UI.sel?"users":(UI.tTab==="content"?"courses":UI.tTab||"home");
+  const D=tfData(),nrev=rvCount(D),cur=UI.sel?"users":(UI.tTab==="content"?"courses":UI.tTab||"home");
   const menu=[{v:"home",l:"Dashboard",ic:"home"},{v:"review",l:"Review",ic:"task",n:nrev||""},{v:"users",l:"Teachers",ic:"user"},{v:"courses",l:"Courses",ic:"book"},
     ...(D.me&&D.me.master?[{v:"centers",l:"Centers",ic:"people"}]:[]),...(pwTrainerOk()?[{v:"weekly",l:"Weekly cases",ic:"spark"}]:[])];
   const item=m=>`<button type="button" class="mgi" data-act="ttab" data-v="${m.v}" aria-current="${cur===m.v?"page":"false"}">${lic(m.ic)}<span>${esc(m.l)}</span>${m.n?`<b class="mgn">${m.n}</b>`:""}</button>`;
@@ -173,17 +173,18 @@ function trShell(body){
 /* Review: every submission waiting for you, one screen (tasks today; forms, checklist items and reflections join here). */
 /* Review (full redesign, stage 2, 24 Dec 2026): ONE place for everything waiting for you. Chips by kind: tasks (with their status filters),
    questions, attendance, readiness decisions, records, bookings, checklist follow-ups. Each list is the same one Today's focus shows. */
-const rvKinds=D=>tfLists(D).filter(r=>r.k!=="att"&&r.k!=="fu");
+const rvKinds=D=>tfLists(D).filter(r=>r.k!=="att");
+const rvCount=D=>rvKinds(D).reduce((a,r)=>a+r.n,0);   /* "Waiting for you": everything in Review, the same number on the Dashboard and the menu */
 function trReviewView(){
   const D=tfData(),pills=D.cs.length>1?`<div class="filters" role="group" aria-label="Course"><button aria-pressed="${D.f==="all"}" data-act="tfc" data-v="all">All courses</button>${D.cs.map(c=>`<button aria-pressed="${D.f===c}" data-act="tfc" data-v="${c}">${esc(COURSE[c])}</button>`).join("")}</div>`:"";
-  const K=rvKinds(D),short={rev:"Tasks",wait:"To record",bk:"Bookings",attend:"Attendance",q:"Questions",ready:"Readiness",chk:"Checklist"};
+  const K=rvKinds(D),short={rev:"Tasks",wait:"To record",bk:"Bookings",attend:"Attendance",q:"Questions",ready:"Readiness",chk:"Checklist",fu:"Follow-ups"};
   const k=K.some(r=>r.k===UI.rvk)?UI.rvk:D.rev.length||!K.length?"rev":K[0].k;
   const chips=`<div class="filters rvkinds" role="group" aria-label="What to review"><button aria-pressed="${k==="rev"}" data-act="rvk" data-v="rev">Tasks \u00b7 ${D.rev.length}</button>${K.filter(r=>r.k!=="rev").map(r=>`<button aria-pressed="${k===r.k}" data-act="rvk" data-v="${r.k}">${esc(short[r.k]||r.t)} \u00b7 ${r.n}</button>`).join("")}</div>`;
   let body;
   if(k==="rev"){const f=UI.rvf||"todo",st=`<div class="filters" role="group" aria-label="Status">${[["todo","To review"],["rev","Revision requested"],["ok","Approved"]].map(([x,l])=>`<button aria-pressed="${f===x}" data-act="rvf" data-v="${x}">${l}</button>`).join("")}</div>`;
     body=st+(f==="todo"?(D.rev.length?`<section class="tf-card stcard">${tfReview(D)}</section>`:`<section class="tf-card stcard"><p class="tf-done">You're up to date. No tasks are waiting for review.</p></section>`):D.use.map(c=>reviewView(D.me,D.mine,c)).join(""))}
   else{const r=K.find(x=>x.k===k);body=`<section class="tf-card stcard"><header><h2>${esc(r.t)}</h2><p>${esc(r.d)}</p></header><div class="tf-body">${r.body()}</div></section>`}
-  const total=K.reduce((a,r)=>a+r.n,0);
+  const total=rvCount(D);
   return `<div class="tf st2"><div class="mgtitle"><div><h1>Review</h1><p class="muted">${total?total+" waiting for you, in one place. Oldest first.":"You're up to date."}</p></div></div>${pills}${chips}
    ${body}</div>`}
 Object.assign(ACT,{rvk:d=>{UI.rvk=d.v;render()}});

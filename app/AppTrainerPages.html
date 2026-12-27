@@ -155,7 +155,7 @@ function tpBatch(me,mine,c,b){
   const all=enrolled(mine,c),bs=[...new Set(all.map(u=>u.batch))].sort((x,y)=>y-x),list=all.filter(u=>b==="all"||String(u.batch)===String(b)),s=cStats(list,c);
   const sub=UI.att&&b!=="all"?"att":UI.btab&&(UI.btab!=="att")?UI.btab:"teachers";
   const lab=b==="all"?"All batches":"Batch "+isoWeek(+b);
-  const needs=list.map(u=>[u,tpNeeds(u.id,c)]),nRev=list.filter(u=>REVTASKS(c).some(k=>revWaiting(taskSub(u.id,k.id)))).length,nBad=list.filter(u=>cStatus(u.id,c)[2]==="attention").length;
+  const needs=list.map(u=>[u,tpNeeds(u.id,c)]),nRev=list.filter(u=>REVTASKS(c).some(k=>revWaiting(taskSub(u.id,k.id)))).length,nBad=s.attention;
   const qs=list.flatMap(u=>(DB.questions[u.id]||[]).filter(q=>cOf(BY[q.item])===c).map(q=>({...q,u:u.id}))),open=qs.filter(q=>q.status!=="discussed");
   const range=b==="all"?"":`${psDay(+b)} \u2013 ${psDay(+b+6*DAY)} \u00b7 `;
   const pills=`<div class="filters" role="group" aria-label="Batch">${bs.slice(0,8).map(x=>`<button aria-pressed="${String(b)===String(x)}" data-act="tbatch" data-v="${x}">Batch ${isoWeek(+x)}</button>`).join("")}<button aria-pressed="${b==="all"}" data-act="tbatch" data-v="all">All batches</button></div>`;

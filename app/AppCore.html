@@ -467,6 +467,14 @@ function flags(u){
   if(cOf(n)==="onb"&&Date.now()>taskDue(u)) f.push("Behind: Academic Onboarding not finished by "+dayTxt(taskDue(u))+" (still on "+sLab(n.s)+")");
   return f;
 }
+/* ---------- One meaning for each count (27 Dec 2026, owner): Dashboard, Review, Teachers, Courses and centers all use these ----------
+   cStage: how far a teacher is in one course. Needs attention: at least one flag (overdue, below the pass mark, absent, no activity for 3 days).
+   Not started: nothing done in any open course. Being "in progress" and "needing attention" can both be true, so they are counted apart. */
+const cStage=(u,c)=>!cOpen(u,c)?"locked":(c==="onb"?onbDone(u):!nextItem(u,c))?"done":doneCount(u,c)||(c==="onb"&&TASKS.some(t=>taskSub(u,t.id)))?"progress":"new";
+const openStages=u=>myCourses(u).map(c=>cStage(u,c)).filter(x=>x!=="locked");
+const needsHelp=u=>flags(u).length>0;
+const needsHelpIn=(u,c)=>{const n=nextItem(u);return (n?cOf(n):tasksDone(u)?"psr":"onb")===c&&needsHelp(u)};   /* in the course the teacher is on now */
+const notStarted=u=>{const s=openStages(u);return s.length>0&&s.every(x=>x==="new")};
 const simLab=o=>(SIM.outcomes.find(x=>x[0]===o)||[,""])[1];
 function status(u){
   if(!tcSee("onb")){   /* a trainer without Academic Onboarding: the status of their own course only */
