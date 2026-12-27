@@ -15,7 +15,7 @@ const CERT_DEF=[
   {k:"RC",t:"Regular Class Readiness",d:"For finishing Academic Onboarding and every step of your New Teacher checklist.",
    has:u=>!!chkAud(u)&&chkAud(u)==="et",ok:u=>(aoP(u)||onbDone(u))&&certChkDone(u),how:"Pass Academic Onboarding and get every checklist step done."}];
 /* every required checklist step, later stages included, monthly checks left out */
-function certChkItems(u){return chkFor(u).filter(i=>i.req&&!(i.stg||[]).every(s=>s==="monthly"))}
+function certChkItems(u){return chkFor(u).filter(i=>i.req&&!chkAfter(u,i)&&!(i.stg||[]).every(s=>s==="monthly"))}
 function certChkDone(u){const L=certChkItems(u);return L.length>0&&L.every(i=>CHKCLOSED.has(chkSt(u,i)))}
 function certChkLeft(u){const L=certChkItems(u);return [L.filter(i=>CHKCLOSED.has(chkSt(u,i))).length,L.length]}
 /* the day the certificate was earned: the latest finishing time STAR knows, else today */

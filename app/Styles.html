@@ -1004,7 +1004,12 @@ a.ststep{text-decoration:none}
 @media (max-width:900px){.stbrand{display:none}}
 </style>
 <style>/* 27 Dec 2026: later checklist steps */
-.chiplater{background:var(--surface-2,#eef1ee);color:var(--muted,#5b6b66);font-weight:600}</style>
+.chiplater{background:var(--surface-2,#eef1ee);color:var(--muted,#5b6b66);font-weight:600}
+.chkgrp{display:flex;flex-direction:column;gap:14px}.chkgrp+.chkgrp{margin-top:18px}
+.chkgrp>header{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding-left:14px;border-left:4px solid var(--line)}
+.chkgrp>header h2{margin:0;font-size:20px;font-weight:700}.chkgrp>header p{margin:0;flex-basis:100%;font-size:14px}
+.chkgrp.now>header{border-left-color:var(--brand,#2b8c42)}.chkgrp.also>header{border-left-color:var(--yellow)}
+.lhgoal{display:grid;gap:10px}.lhgoal b{font-size:17px}.lhgoal p{margin:0;font-size:14px}</style>
 <style>/* 27 Dec 2026: Pathways Timeline */
 .tl{display:grid;grid-template-columns:repeat(var(--n),minmax(230px,1fr));gap:14px;overflow-x:auto;padding-bottom:6px;align-items:start}
 .tllane{background:var(--surface,#fff);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px;position:relative}

@@ -222,7 +222,8 @@ const tcSee=c=>{if(UI.center)return c==="onb";   /* center accounts: Academic On
    (PresaleTeacher = Yes for Presale) or added by a trainer (me.more). "Trainers only" courses: SE-TEST accounts only. */
 const takes=(u,c)=>{const x=UBY[u],p=CREG[c];if(!x||!p)return false;if(p.status==="trainers"&&String(x.center||"").trim().toUpperCase()!=="SE-TEST")return false;
   const w=String(p.who||"");if(w==="all")return true;if(w.startsWith("pos:"))return w.slice(4).split("|").includes(String(x.path||"").trim().toLowerCase());
-  if(w==="col:PresaleTeacher")return !!x.presale;if(w.startsWith("stage:"))return w.slice(6).split("|").includes(String(x.stage||"").trim().toLowerCase()||"mature");return (x.more||[]).includes(c)};
+  if(w==="col:PresaleTeacher")return !!x.presale;if(w.startsWith("stage:")&&x.full)return !(/^psr$/i.test(String(p.CoveredBy||"").trim())&&x.presale&&(x.chkSets||[]).some(s=>/^presale/.test(s)));   /* every topic for every new hire (server coursesFor) */
+  if(w.startsWith("stage:"))return w.slice(6).split("|").includes(String(x.stage||"").trim().toLowerCase()||"mature");return (x.more||[]).includes(c)};
 const myCourses=u=>rm("mc|"+u,()=>u==="PV"?Object.keys(COURSE):UBY[u]&&UBY[u].weeklyOnly?[]:Object.keys(CREG).filter(c=>takes(u,c)).filter(tcSee));
 const TYPE_LAB={new:"Teacher",st:"Senior Teacher",tl:"Teacher Leader",intl:"International Teacher",ta:"Teaching Assistant",ps:"Public Speaking Teacher"};
 const accessTxt=u=>{const x=UBY[u];return TYPE_LAB[x.type]+(x.emp?" \u00b7 "+x.emp:"")+(x.presale?" \u00b7 Presale":"")};
@@ -409,11 +410,18 @@ function isDone(u,it){
 const isAttIt=it=>it.rule==="trainer_marked"&&it.type!=="sim";
 /* Which batches (9 Dec 2026): Items.ForBatchesFrom / ForBatchesBefore (server: forBatch). An item that isn't for someone's batch counts like an optional step for them:
    never holds them up, not in their progress. A newer item (from) stays visible to earlier batches as "New \u00b7 optional"; a replaced item (before) is hidden from later batches. */
-const itFor=(u,it)=>{if(!it||u==null||u==="PV"||(!it.from&&!it.before))return true;const b=((UBY[u]&&UBY[u].batch)||batchStart(Date.now()))+432e5;return (!it.from||b>=it.from)&&(!it.before||b<it.before)};
-const itHidden=(u,it)=>!!(it&&it.before&&!itFor(u,it));
+const itFor=(u,it)=>{if(!it||u==null||u==="PV"||(!it.from&&!it.before))return true;if(isFull(u)&&cOf(it)!=="onb"&&!it.before)return true;const b=((UBY[u]&&UBY[u].batch)||batchStart(Date.now()))+432e5;return (!it.from||b>=it.from)&&(!it.before||b<it.before)};
+const itHidden=(u,it)=>!!(it&&(it.before&&!itFor(u,it)||isFull(u)&&(it.type==="module"||it.rule==="checklist"&&fullSkip(u,it))&&ITEMS.some(m=>m.s===it.s&&m.type==="module"&&lesMoved(m))));   /* also: a session another course already teaches (T2T, PTM, Graduation) */
+/* the sessions of a course this person sees */
+const cSessU=(u,c)=>isFull(u)?cSess(c).filter(S=>{const L=ITEMS.filter(i=>i.s===S.n);return !L.length||L.some(i=>!itHidden(u,i))}):cSess(c);
 const itNewOpt=(u,it)=>!!(it&&it.from&&!itFor(u,it));
-const isSkipIt=(it,u)=>isAttIt(it)||it.rule==="optional"||!itFor(u,it)||(it.rule==="checklist"&&u!=="PV"&&u!=null&&!chkPick(u,it));   /* a practice step needs a checklist */   /* attendance records, optional reflections, items not for their batch */
-const effPre=(it,u,seen)=>{seen=seen||new Set();if(seen.has(it.id))return [];seen.add(it.id);return it.pre.flatMap(p=>BY[p]&&p!==it.id?(isSkipIt(BY[p],u)?effPre(BY[p],u,seen):[p]):[])};   /* 27 Dec 2026: a step that waits for itself (or a circle) no longer freezes the page */
+const isSkipIt=(it,u)=>isAttIt(it)||it.rule==="optional"||!itFor(u,it)||(it.rule==="checklist"&&u!=="PV"&&u!=null&&!chkPick(u,it))||fullSkip(u,it);   /* a practice step needs a checklist */   /* attendance records, optional reflections, items not for their batch */
+/* Every topic for every new hire (server fullSkip): not in the course = a practice that needs a real class (it stays in the checklist), and a lesson another course already teaches */
+const isFull=u=>!!(u&&u!=="PV"&&UBY[u]&&UBY[u].full);
+const fullSkip=(u,it)=>{if(!isFull(u))return false;if(it.rule==="checklist"){const x=CHKBY[chkPick(u,it)];return !!x&&chkAfter(u,x)}
+  return it.type==="module"&&lesMoved(it)};
+const lesMoved=it=>rm("lm|"+it.id,()=>ITEMS.some(p=>p.rule==="checklist"&&p.s===it.s&&chkIdsOf(p.chk).some(id=>CHKBY[id]&&CHKBY[id].les&&CHKBY[id].les!==it.id)));
+const effPre=(it,u,seen)=>{seen=seen||new Set();if(seen.has(it.id))return [];seen.add(it.id);return it.pre.flatMap(p=>BY[p]&&p!==it.id?(isSkipIt(BY[p],u)||isFull(u)&&BY[p].rule==="checklist"?effPre(BY[p],u,seen):[p]):[])};   /* 27 Dec 2026: a step that waits for itself (or a circle) no longer freezes the page */
 const lmsItems=(c,u)=>cItems(c).filter(i=>!isSkipIt(i,u));
 const blockers=(u,it)=>u==="PV"||isAttIt(it)?[]:effPre(it,u).filter(p=>myCourses(u).includes(cOf(BY[p]))&&!isDone(u,BY[p]));
 const courseDone=(u,c)=>u!=="PV"&&!!UBY[u]&&cOpen(u,c)&&!nextItem(u,c)&&(c!=="onb"||tasksDone(u));
@@ -433,7 +441,9 @@ function state(u,it){
   return "new";
 }
 const CHIP={joined:["c-done","Joined"],join:["c-wait","Open to join"],attended:["c-done","Attended"],absent:["c-bad","Absent"],unmarked:["","Attendance not marked"],done:["c-done","Completed"],locked:["","Locked"],wait:["c-wait","Waiting for trainer"],retake:["c-bad","Retake needed"],progress:["c-progress","In progress"],new:["","Not started"]};
-const nextItem=(u,c)=>rm("ni|"+u+"|"+(c||""),()=>(c?cItems(c):ownItems(u)).find(it=>!isSkipIt(it,u)&&!isDone(u,it)));
+const nextItem=(u,c)=>rm("ni|"+u+"|"+(c||""),()=>{const L=(c?cItems(c):ownItems(u)),todo=it=>!isSkipIt(it,u)&&!isDone(u,it);return isFull(u)&&L.find(it=>todo(it)&&!itWaits(u,it))||L.find(todo)});
+/* a practice step that is with the center now: go on with the next lesson */
+const itWaits=(u,it)=>it.rule==="checklist"&&chkSt(u,CHKBY[chkPick(u,it)]||{})==="wait";
 const doneCount=(u,c)=>rm("dc|"+u+"|"+(c||""),()=>(c?cItems(c):ownItems(u)).filter(it=>!isSkipIt(it,u)&&isDone(u,it)).length);
 const onbDone=u=>tcSee("onb")?!nextItem(u,"onb")&&tasksDone(u):!!(DB.onbOK&&DB.onbOK[u]);   /* without onboarding records: the server's yes/no */
 const psrDone=u=>!nextItem(u,"psr");

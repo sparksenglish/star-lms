@@ -28,7 +28,7 @@ const ACT={
   course:d=>{if(!cOpen(UI.uid,d.v))return;UI.lsec=null;UI.task=null;UI.course=d.v;UI.tab="journey";UI.session=null;UI.open=null;UI.quiz=null;UI.result=null;render();scrollTo(0,0)},
   home:()=>{UI.lsec=null;UI.task=null;UI.course=null;UI.tab="journey";UI.open=null;UI.quiz=null;UI.result=null;render();scrollTo(0,0)},
   session:d=>{UI.mapOpen=false;UI.tab="journey";UI.session=+d.v;if(UI.role==="teacher")UI.course=SB(+d.v).c;UI.open=null;UI.quiz=null;UI.result=null;render()},
-  open:d=>{const it=BY[d.id];if(blockers(UI.uid,it).length||timeLock(UI.uid,it))return;UI.mapOpen=false;UI.tab="journey";if(UI.role==="teacher")UI.course=cOf(it);else UI.cc=cOf(it);UI.open=d.id;UI.task=null;UI.lsec=null;UI.session=it.s;if(matchMedia("(max-width:900px)").matches){UI.lsOut=false;UI.lsAsk=false}UI.quiz=null;UI.result=null;UI.seekMsg="";
+  open:d=>{const it=BY[d.id];if(!it)return;if(blockers(UI.uid,it).length||timeLock(UI.uid,it)){const w=UI.role==="teacher"&&openWhy(UI.uid,it);if(w)toast(w);return}UI.mapOpen=false;UI.tab="journey";if(UI.role==="teacher")UI.course=cOf(it);else UI.cc=cOf(it);UI.open=d.id;UI.task=null;UI.lsec=null;UI.session=it.s;if(matchMedia("(max-width:900px)").matches){UI.lsOut=false;UI.lsAsk=false}UI.quiz=null;UI.result=null;UI.seekMsg="";
     if(it.type==="module"&&!P(UI.uid,it.id).started&&UI.uid!=="PV"){P(UI.uid,it.id).started=Date.now();log(UI.uid,"Started module",it.id);SRV.progress(it.id)}
     render();if(it.type==="module")loadPart(false);document.getElementById("app").scrollIntoView({block:"start"})},
   back:()=>{UI.open=null;UI.task=null;UI.quiz=null;UI.result=null;render()},
