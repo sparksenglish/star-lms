@@ -116,7 +116,7 @@ const ACT={
     const got=[...document.querySelectorAll('input[name="simc"]:checked')].map(x=>+x.value),notes=document.getElementById("simnote").value.trim(),u=UI.sel;
     srvDo("sim",{u,o:o.value,got,notes},r=>{(DB.sim[u]??=[]).push(r.run);if(r.trainer)(DB.trainer[u]??={})["PSR-5.2"]=r.trainer;
       toast(r.trainer?"Presale clearance saved.":"Saved. The simulation stays open for a re-run.");UI.markOpen=null;render()})},
-  ttab:d=>{stopAudio();UI.tTab=d.v;if(d.v==="content")UI.cc=null;if(d.v==="home"||d.v==="courses"){UI.tc=null;UI.tb=null;UI.trep=false}UI.ctab="batches";UI.uform=null;UI.upload=false;UI.csv=null;UI.att=null;UI.open=null;UI.sel=null;UI.quiz=null;UI.result=null;if(d.v==="content")UI.uid="PV";render();scrollTo(0,0)},
+  ttab:(d,e)=>{stopAudio();UI.tTab=d.v;if(d.v==="content")UI.cc=null;if(d.v==="home"||d.v==="courses"){UI.tc=null;UI.tb=null;UI.trep=false}UI.ctab="batches";UI.uform=null;UI.upload=false;UI.csv=null;UI.att=null;UI.open=null;UI.sel=null;UI.quiz=null;UI.result=null;if(d.v==="content")UI.uid="PV";if(e)renderSoon("ttab",d.v,()=>scrollTo(0,0));else{render();scrollTo(0,0)}},
   ask:()=>{const c=ctx();const el=document.getElementById("askq");const v=(el&&el.value||"").trim();if(!c)return;if(!v){toast("Type your question first.");return}
     srvDo("ask",{item:c.it.id,slide:c.part.n,text:v},r=>{(DB.questions[UI.uid]??=[]).push({id:r.id,item:c.it.id,slide:c.part.n,text:v,at:r.at,status:"open"});
     log(UI.uid,"Asked a question (slide "+c.part.n+")",c.it.id);UI.askDraft="";UI.askOpen=true;toast("Question sent to your trainer.");render();paintPlayer()})},
@@ -215,7 +215,7 @@ const ACT={
   thome:()=>{stopAudio();UI.tc=null;UI.tb=null;UI.att=null;UI.upload=false;UI.tTab="courses";UI.open=null;render();scrollTo(0,0)},
   attclose:()=>{UI.att=null;render()},
   gobatch:d=>{stopAudio();UI.tTab="courses";UI.tc=d.c;UI.cc=d.c;UI.tb=d.b;UI.ctab="batches";UI.sel=null;UI.trep=false;UI.open=null;UI.upload=false;UI.att=d.att?{item:d.att==="1"?null:d.att,batch:String(d.b)}:null;render();scrollTo(0,0)},
-  rvf:d=>{UI.rvf=d.v;UI.rvo=null;render()},
+  rvf:d=>{UI.rvf=d.v;UI.rvo=null;renderSoon("rvf",d.v)},
   rvopen:d=>{UI.rvo=d.v;render();setTimeout(()=>document.getElementById("rvt")?.focus(),30)},
   rvcancel:()=>{UI.rvo=null;render()},
   rvsave:d=>{const st=(document.getElementById("rvs")||{}).value||"Approved",sc=((document.getElementById("rvsc")||{}).value||"").trim(),tx=((document.getElementById("rvt")||{}).value||"").trim();

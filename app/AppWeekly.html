@@ -6,7 +6,7 @@
 const PW_BETA=true;   // on the main site since 11 Dec 2026 (it was beta only); teachers see it only when a master trainer switches it on
 LH_IC.spark="M12 2l2.2 6.6L21 11l-6.8 2.4L12 20l-2.2-6.6L3 11l6.8-2.4z";
 const PW_TZ={timeZone:"Asia/Jakarta"};
-const pwDay=t=>t?new Date(t).toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short",...PW_TZ}):"";
+const pwDay=t=>t?dl(t,{weekday:"short",day:"numeric",month:"short",...PW_TZ}):"";
 const pwDT=t=>t?pwDay(t)+", "+new Date(t).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit",...PW_TZ}):"";
 const pwWords=s=>(String(s||"").toLowerCase().match(/[\p{L}\p{N}]+(?:'[\p{L}]+)?/gu)||[]).length;
 const pwBand=b=>`<span class="pwband pw-${String(b||"").toLowerCase().replace(/\s+/g,"")}">${esc(b||"")}</span>`;

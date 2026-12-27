@@ -351,7 +351,7 @@ const bkWhat=b=>b.kind==="demo"?"Demo":b.for==="C5"?"Hands-on session (Checkpoin
 const BK_STEP={handson:"PSR-C4-B",demo:"PSR-S5-B"};
 const BK_SLOTS=[["0900","09:00","10:30"],["1030","10:30","12:00"],["1300","13:00","14:30"],["1430","14:30","16:00"],["1600","16:00","17:30"]];
 const bkSlotLab=k=>{const s=BK_SLOTS.find(x=>x[0]===k);return s?s[1]+"\u2013"+s[2]:""};
-const bkDayLab=t=>new Date(t).toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short",year:"numeric"});
+const bkDayLab=t=>dl(t,{weekday:"short",day:"numeric",month:"short",year:"numeric"});
 /* when a booked slot starts (ms); old whole-day bookings: the start of the day */
 const bkStart=b=>{if(!b.date)return 0;const d=new Date(b.date);if(b.slot)d.setHours(+b.slot.slice(0,2),+b.slot.slice(2),0,0);return d.getTime()};
 const bkMeet=b=>b.meet||((/https:\/\/\S+/.exec(b.place||"")||[])[0]||"");

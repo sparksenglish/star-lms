@@ -170,10 +170,16 @@ const REPQ={keys:{},timer:null,
 addEventListener("pagehide",()=>{try{REPQ.flush()}catch(e){}});
 
 /* BY comes from the adapter */
-const SB=n=>SESSIONS.find(S=>S.n===n);
+/* 27 Dec 2026 (speed): while one page is drawn, the same question about the same teacher is worked out once. render() empties it before and after. */
+let RMEMO=null;
+const rm=(k,f)=>{if(!RMEMO)return f();if(RMEMO.has(k))return RMEMO.get(k);const v=f();RMEMO.set(k,v);return v};
+/* one date formatter per format: making a new one for every date was the slowest part of the trainer pages */
+const DLF=new Map();
+const dl=(t,o)=>{const d=new Date(t);if(isNaN(d))return "Invalid Date";const k=JSON.stringify(o);let f=DLF.get(k);if(!f)DLF.set(k,f=new Intl.DateTimeFormat("en-GB",o));return f.format(d)};
+const SB=n=>rm("sb|"+n,()=>SESSIONS.find(S=>S.n===n));
 const cOf=it=>{const S=it&&SB(it.s);return S?S.c:""};   /* "" for an item or session that no longer exists (e.g. an activity-log entry with no item, a question on a hidden item) */
 const cSess=c=>SESSIONS.filter(S=>S.c===c);
-const cItems=c=>ITEMS.filter(i=>cOf(i)===c);
+const cItems=c=>rm("ci|"+c,()=>ITEMS.filter(i=>cOf(i)===c));
 const sNo=n=>cSess(SB(n).c).indexOf(SB(n))+1;
 const sFull=n=>sLab(n)+": "+SB(n).title;
 const sLab=n=>SB(n).c==="psr"&&CPMODE?(sNo(n)===cSess("psr").length?"Last checkpoint":"Checkpoint "+sNo(n)):({psr:"Presale "}[SB(n).c]||"")+"Session "+sNo(n);
@@ -217,10 +223,10 @@ const tcSee=c=>{if(UI.center)return c==="onb";   /* center accounts: Academic On
 const takes=(u,c)=>{const x=UBY[u],p=CREG[c];if(!x||!p)return false;if(p.status==="trainers"&&String(x.center||"").trim().toUpperCase()!=="SE-TEST")return false;
   const w=String(p.who||"");if(w==="all")return true;if(w.startsWith("pos:"))return w.slice(4).split("|").includes(String(x.path||"").trim().toLowerCase());
   if(w==="col:PresaleTeacher")return !!x.presale;if(w.startsWith("stage:"))return w.slice(6).split("|").includes(String(x.stage||"").trim().toLowerCase()||"mature");return (x.more||[]).includes(c)};
-const myCourses=u=>u==="PV"?Object.keys(COURSE):UBY[u]&&UBY[u].weeklyOnly?[]:Object.keys(CREG).filter(c=>takes(u,c)).filter(tcSee);
+const myCourses=u=>rm("mc|"+u,()=>u==="PV"?Object.keys(COURSE):UBY[u]&&UBY[u].weeklyOnly?[]:Object.keys(CREG).filter(c=>takes(u,c)).filter(tcSee));
 const TYPE_LAB={new:"Teacher",st:"Senior Teacher",tl:"Teacher Leader",intl:"International Teacher",ta:"Teaching Assistant",ps:"Public Speaking Teacher"};
 const accessTxt=u=>{const x=UBY[u];return TYPE_LAB[x.type]+(x.emp?" \u00b7 "+x.emp:"")+(x.presale?" \u00b7 Presale":"")};
-const ownItems=u=>myCourses(u).flatMap(c=>cItems(c));
+const ownItems=u=>rm("oi|"+u,()=>myCourses(u).flatMap(c=>cItems(c)));
 UBY.PV={id:"PV",name:"Trainer preview",center:"",path:"Preview",email:"",prevEmails:[],enroll:NOW,batch:NOW};
 const TRAINER="L&D Team";
 /* ---------- Accounts, sign-in and batch upload ---------- */
@@ -296,13 +302,13 @@ function parseDate0(s){
   if(m=s.match(/^\d{5}$/)) return new Date(Date.UTC(1899,11,30)+(+s)*DAY).getTime();
   return null;
 }
-const fmtDay=t=>new Date(t).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"});
+const fmtDay=t=>dl(t,{day:"numeric",month:"short",year:"numeric"});
 /* Batches are weekly and start on Monday. */
 function weekStart(t){const d=new Date(t);d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getTime()}
 function isoWeek(t){const d=new Date(t);d.setHours(0,0,0,0);d.setDate(d.getDate()+3-((d.getDay()+6)%7));const w1=new Date(d.getFullYear(),0,4);return 1+Math.round(((d-w1)/864e5-3+((w1.getDay()+6)%7))/7)}
 /* Joined Monday or Tuesday: this week's batch. Joined Wednesday to Sunday: next week's batch (next Monday). */
 function batchStart(t){const d=new Date(t).getDay(),w=weekStart(t);return d===1||d===2?w:w+7*864e5}
-function batchLab(b){return `Batch ${isoWeek(+b)} - ${new Date(+b).toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric"})}`}
+function batchLab(b){return `Batch ${isoWeek(+b)} - ${dl(+b,{day:"numeric",month:"long",year:"numeric"})}`}
 const COLS=[["batchjoindate","Batch Join Date"],["teachername","Teacher Name"],["position","Position"],["placement","Placement"],["email","Email"],["teachertype","Teacher Type"],["presaleteacher","Presale Teacher"]];
 const readType=v=>{v=v.toLowerCase().replace(/[^a-z]/g,"");return {teacher:"new",newteacher:"new",seniorteacher:"st",teacherleader:"tl",internationalteacher:"intl",teachingassistant:"ta",publicspeakingteacher:"ps"}[v]||null};
 const POS_LAB={new:"Teacher",st:"Senior Teacher",tl:"Teacher Leader",intl:"International Teacher",ta:"Teaching Assistant",ps:"Public Speaking Teacher"};
@@ -427,8 +433,8 @@ function state(u,it){
   return "new";
 }
 const CHIP={joined:["c-done","Joined"],join:["c-wait","Open to join"],attended:["c-done","Attended"],absent:["c-bad","Absent"],unmarked:["","Attendance not marked"],done:["c-done","Completed"],locked:["","Locked"],wait:["c-wait","Waiting for trainer"],retake:["c-bad","Retake needed"],progress:["c-progress","In progress"],new:["","Not started"]};
-const nextItem=(u,c)=>(c?cItems(c):ownItems(u)).find(it=>!isSkipIt(it,u)&&!isDone(u,it));
-const doneCount=(u,c)=>(c?cItems(c):ownItems(u)).filter(it=>!isSkipIt(it,u)&&isDone(u,it)).length;
+const nextItem=(u,c)=>rm("ni|"+u+"|"+(c||""),()=>(c?cItems(c):ownItems(u)).find(it=>!isSkipIt(it,u)&&!isDone(u,it)));
+const doneCount=(u,c)=>rm("dc|"+u+"|"+(c||""),()=>(c?cItems(c):ownItems(u)).filter(it=>!isSkipIt(it,u)&&isDone(u,it)).length);
 const onbDone=u=>tcSee("onb")?!nextItem(u,"onb")&&tasksDone(u):!!(DB.onbOK&&DB.onbOK[u]);   /* without onboarding records: the server's yes/no */
 const psrDone=u=>!nextItem(u,"psr");
 const psrOpen=u=>u==="PV"||(isPresale(u)&&onbDone(u));
@@ -437,7 +443,7 @@ const psrOpen=u=>u==="PV"||(isPresale(u)&&onbDone(u));
 const needNames=b=>[...new Set(b.map(x=>short(BY[x])))];   /* steps to finish first, each name once */
 const openAt=(u,it)=>u==="PV"||cOf(it)!=="onb"?0:UBY[u].batch+(it.s>=3?DAY:0);
 const timeLock=(u,it)=>Date.now()<openAt(u,it);
-const dayTxt=t=>new Date(t).toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"short"});
+const dayTxt=t=>dl(t,{weekday:"long",day:"numeric",month:"short"});
 const onbStarted=u=>u==="PV"||aoP(u)||Date.now()>=UBY[u].batch;
 /* A course opens when the course in its OpensAfter is complete (Presale: after Academic Onboarding), or on the batch Monday. */
 const cDone=(u,c)=>c==="onb"?onbDone(u):!nextItem(u,c);
@@ -450,7 +456,8 @@ const REQ={reflection:"Write a short reflection",task:"Hand in your work",sim:"R
 const KN=x=>x&&x.reading?"Reading slides":KIND[x&&x.type];
 const KIND={task:"Task",reflection:"Reflection",sim:"Simulation",live:"Live session",discussion:"Trainer discussion",module:"Slides with audio",practice:"Practice in your center",pre_test:"Pre-test",post_test:"Post-test",check:"Quiz"};
 
-function flags(u){
+const flags=u=>rm("fl|"+u,()=>flags0(u));
+function flags0(u){
   const f=[], n=nextItem(u), user=UBY[u];
   if(u!=="PV"&&tcSee("onb")&&!aoP(u)&&Date.now()>taskDue(u)) for(const t of TASKS) if(!taskSub(u,t.id)) f.push("Onboarding task overdue: "+t.title);
   if(u!=="PV"&&typeof cpFlags==="function") f.push(...cpFlags(u));   /* Presale checkpoint hand-ins past their due date */
@@ -499,7 +506,7 @@ function status(u){
 /* ---------- Helpers ---------- */
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const short=it=>it.title.replace(/ & Readiness (Discussion|Check)$/,"");
-const fmt=t=>t?new Date(t).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):"\u2014";
+const fmt=t=>t?dl(t,{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):"\u2014";
 const ago=t=>{if(!t)return "Never";const d=Math.floor((NOW-t)/DAY);return d<=0?"Today":d===1?"Yesterday":d+" days ago"};
 const mmss=s=>{s=Math.max(0,Math.floor(s));return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0")};
 function toast(m){const el=document.getElementById("toast");el.classList.remove("err");el.textContent=m;el.hidden=false;clearTimeout(toast.t);

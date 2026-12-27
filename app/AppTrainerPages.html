@@ -98,7 +98,7 @@ const psStatus=(C,list)=>{const n=list.filter(u=>!psCleared(u.id)).length;if(!C.
   if(C.left<=7)return [`Ready by in ${C.left} day${C.left===1?"":"s"} \u00b7 ${n} not cleared`,"tf-red"];
   if(C.left<=14)return [`Ready by in ${C.left} days \u00b7 ${n} not cleared`,"tf-amber"];
   return [`On track \u00b7 ${C.left} days to the ready-by date`,""]};
-const psDay=t=>new Date(t).toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short",timeZone:"Asia/Jakarta"});
+const psDay=t=>dl(t,{weekday:"short",day:"numeric",month:"short",timeZone:"Asia/Jakarta"});
 function psGroups(mine){const list=enrolled(mine,"psr"),m=new Map();for(const u of list){const k=tpKey(u.center);if(!m.has(k))m.set(k,{name:u.center||"No placement",list:[]});m.get(k).list.push(u)}
   return [...m.values()].map(g=>({...g,C:psCenter(g.name)})).sort((a,b)=>(a.C.known?0:1)-(b.C.known?0:1)||(a.C.opens||0)-(b.C.opens||0)||a.name.localeCompare(b.name))}
 function psTopFocus(me,mine,G){

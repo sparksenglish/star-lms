@@ -21,7 +21,7 @@ const pts=r=>r?{s:r.score*10,m:r.max*10,p:r.score/r.max*100}:null;
 const preRec=(u,id)=>{const a=ATT(u,id);return a.length?a[0]:null};
 const bestRec=(u,id)=>{const a=ATT(u,id);return a.length?a.reduce((x,y)=>y.pct>x.pct?y:x):null};
 const f1=x=>(Math.round(x*10)/10).toFixed(1);
-const longDay=t=>new Date(t).toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric"});
+const longDay=t=>dl(t,{day:"numeric",month:"long",year:"numeric"});
 const repNote=(k,def)=>(DB.repNotes||{})[k]??def;
 /* Test accounts (placement or OJT SE-TEST) never appear in a batch report: page, PDF, Word, Google Doc, email (owner, 18 Dec 2026). */
 const repTestAcc=u=>[u.center,u.ojt].some(x=>/^se-?\s*test$/i.test(String(x||"").trim()));
@@ -167,7 +167,8 @@ async function buildDocx(D,R){
 }
 document.addEventListener("input",e=>{const k=e.target&&e.target.dataset&&e.target.dataset.repnote;if(k){(DB.repNotes??={})[k]=e.target.innerText;REPQ.add(k);
   if(/:notes$/.test(k)){const t=e.target.innerText.trim(),on=!!t&&t!==REP_NOTES_HINT,sec=e.target.closest("section");if(sec){sec.classList.toggle("noprint",!on);const h=sec.querySelector(".repnh");if(h)h.hidden=on}}}});
-function cStatus(u,c){
+const cStatus=(u,c)=>rm("cs|"+u+"|"+c,()=>cStatus0(u,c));
+function cStatus0(u,c){
   if(!cOpen(u,c)) return ["",c==="onb"?"Batch starts "+fmtDay(UBY[u].batch):"Opens after onboarding","locked"];
   const n=nextItem(u,c);
   if(!n&&c==="onb"&&!tasksDone(u)) return flags(u).length?["c-bad","Needs attention","attention"]:["c-progress","Tasks to submit","progress"];

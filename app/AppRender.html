@@ -111,8 +111,17 @@ function srchMount(){let s=document.getElementById("srch");const show=!!UI.auth&
 const KEEP_SCROLL=".lsout,.lsout .lsoi,.stside,.trside,.cpout";
 function scrollKeep(){const m=[];try{document.querySelectorAll(KEEP_SCROLL).forEach((el,i)=>{if(el.scrollTop)m.push([el.className+"|"+i,el.scrollTop])})}catch(e){}return m}
 function scrollPut(m){if(!m.length)return;try{const els=[...document.querySelectorAll(KEEP_SCROLL)];m.forEach(([k,t])=>{const i=+k.split("|").pop(),el=els[i];if(el&&el.className+"|"+i===k)el.scrollTop=t})}catch(e){}}
-function render(){const _sk=scrollKeep();try{render1()}finally{scrollPut(_sk)}}
-function render1(){UI.navOpen=false;try{if(UI.rem&&!UI.rem._k)remKeep()}catch(e){}try{AEL._wp=!AEL.paused&&AEL.isConnected}catch(e){}render0();try{viewMark()}catch(e){}try{vAttach()}catch(e){}try{const c=ctx();if(c&&document.getElementById("ptime"))ccPaint(c,Math.min(c.p.pos||0,pdur(c)),pdur(c))}catch(e){}fillMedia();navMount();srchMount();try{if(AD.start)adSync()}catch(e){}try{hlApply()}catch(e){}try{tqRun()}catch(e){}try{mgAfter()}catch(e){}}
+function render(){const _sk=scrollKeep();try{render1()}finally{RMEMO=null;scrollPut(_sk)}}
+/* 27 Dec 2026 (owner): a filter or menu button reacts at once. The pressed button changes first, then the page is drawn; "Loading" shows only when that takes a moment. */
+let RSOON=0;
+function renderSoon(act,v,after){
+  const me=++RSOON,pick=()=>[...document.querySelectorAll('#app [data-act="'+act+'"]')],had=document.activeElement&&document.activeElement.dataset&&document.activeElement.dataset.act===act;
+  pick().forEach(b=>{const on=b.dataset.v===v;if(b.hasAttribute("aria-pressed"))b.setAttribute("aria-pressed",on);if(b.hasAttribute("aria-current"))b.setAttribute("aria-current",on?"page":"false")});
+  if(!document.getElementById("pgload")){const l=document.createElement("div");l.id="pgload";l.setAttribute("role","status");l.textContent="Loading\u2026";document.body.appendChild(l)}
+  let ran=false;const go=()=>{if(ran)return;ran=true;if(me!==RSOON)return;
+    try{render();if(after)after();if(had){const b=pick().find(x=>x.dataset.v===v&&x.offsetParent);if(b)b.focus({preventScroll:true})}}finally{document.getElementById("pgload")?.remove()}};
+  requestAnimationFrame(()=>setTimeout(go,0));setTimeout(go,250)}
+function render1(){RMEMO=null;UI.navOpen=false;try{if(UI.rem&&!UI.rem._k)remKeep()}catch(e){}try{AEL._wp=!AEL.paused&&AEL.isConnected}catch(e){}RMEMO=new Map();try{render0()}finally{RMEMO=null}try{viewMark()}catch(e){}try{vAttach()}catch(e){}try{const c=ctx();if(c&&document.getElementById("ptime"))ccPaint(c,Math.min(c.p.pos||0,pdur(c)),pdur(c))}catch(e){}fillMedia();navMount();srchMount();try{if(AD.start)adSync()}catch(e){}try{hlApply()}catch(e){}try{tqRun()}catch(e){}try{mgAfter()}catch(e){}}
 function render0(){
   if(document.body)document.body.dataset.course=courseCtx();
   document.getElementById("who").innerHTML=whoChip();

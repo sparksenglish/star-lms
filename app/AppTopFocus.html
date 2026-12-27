@@ -59,7 +59,8 @@ const tfAgo=t=>{if(!t)return "";const d=Math.floor((Date.now()-t)/DAY);return d<
 const tfBatch=b=>"Batch "+isoWeek(+b);
 const tfCourses=(me,mine)=>ALLC.filter(c=>trC(me).includes(c)&&enrolled(mine,c).length);
 /* Everything Top Focus shows, for the courses picked in the pills. Scope rules are the same as everywhere else (enrolled/canSee). */
-function tfData(){
+const tfData=()=>rm("tf|"+(UI.tfc||""),tfData0);   /* per course: the Presale page asks for its own list */
+function tfData0(){
   const me=meT(),mine=mineFor(me),cs=tfCourses(me,mine),f=cs.includes(UI.tfc)?UI.tfc:"all",use=f==="all"?cs:[f],now=Date.now();
   const pm=new Map();for(const c of use)for(const u of enrolled(mine,c))pm.set(u.id,u);const people=f==="all"?mine:[...pm.values()];   /* all courses: the same people as the Teachers page */
   const inC=(u,c)=>use.includes(c)&&myCourses(u.id).includes(c)&&canSee(me,u,c);
@@ -196,7 +197,7 @@ function trReviewView(){
   const total=rvCount(D);
   return `<div class="tf st2"><div class="mgtitle"><div><h1>Review</h1><p class="muted">${total?total+" waiting for you, in one place. Oldest first.":"You're up to date."}</p></div></div>${pills}${chips}
    ${body}</div>`}
-Object.assign(ACT,{rvk:d=>{UI.rvk=d.v;render()}});
+Object.assign(ACT,{rvk:d=>{UI.rvk=d.v;renderSoon("rvk",d.v)}});
 /* Centers (master trainers): New Hire Checklist reminder, one email per center. The email is built in Apps Script (CenterRemind.gs); Preview shows exactly what goes out.
    The list is loaded once; choosing batches and centers is done here without asking Google again. */
 function crKeep(){const c=UI.cr;if(!c)return;const g=id=>document.getElementById(id),o=[c.dl,c.msg,c.urgent];if(g("crld"))c.ld=g("crld").value;if(g("crdl"))c.dl=g("crdl").value;if(g("crmsg"))c.msg=g("crmsg").value;if(g("crurg"))c.urgent=g("crurg").checked;if(o[0]!==c.dl||o[1]!==c.msg||o[2]!==c.urgent)c.pvd=null}
@@ -257,7 +258,7 @@ function tfBusy(on,b){UI.tfBusy=!!on;const p=document.getElementById("tfpanel");
 addEventListener("beforeunload",e=>{if(UI.tfBusy){e.preventDefault();e.returnValue=""}});
 Object.assign(ACT,{
   tfx:d=>{UI.tfOpen=Object.assign({rev:true},UI.tfOpen||{});UI.tfOpen[d.v]=!UI.tfOpen[d.v];render()},
-  tfc:d=>{UI.tfc=d.v;UI.tfo=null;render()},
+  tfc:d=>{UI.tfc=d.v;UI.tfo=null;renderSoon("tfc",d.v)},
   tfpick:d=>{if(UI.tfBusy)return;UI.tfo=d.v;render();setTimeout(()=>{const t=document.getElementById("tfrt");if(t)t.focus({preventScroll:true})},30)},
   tfrev:(d,e)=>{if(UI.tfBusy)return;const k=String(d.v||"").split("|"),u=k[0],id=k[1],st=d.st==="Needs revision"?"Needs revision":"Approved";
     const tx=((document.getElementById("tfrt")||{}).value||"").trim(),sc=((document.getElementById("tfrsc")||{}).value||"").trim();
