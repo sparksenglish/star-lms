@@ -1,4 +1,8 @@
 /* STAR app file AppCore */
+/* 27 Dec 2026: STAR Library trainings named on a step (Items / ChecklistItems LibraryIDs) open in the Library. */
+const libIdsOf=v=>Array.isArray(v)?v:String(v||"").split(/[|,;\s]+/).map(x=>x.trim()).filter(x=>/^[A-Za-z0-9][A-Za-z0-9._-]{0,30}$/.test(x)).slice(0,5);
+const libBase=()=>String((C0.settings&&C0.settings.LibraryLink)||"https://starlibrary.pages.dev/").replace(/#.*$/,"").replace(/\/?$/,"/");
+const libLinks=(ids,lead)=>{ids=libIdsOf(ids);return ids.length?`<div class="liblinks">${lead?`<span class="muted">${esc(lead)}</span>`:""}${ids.map(id=>`<a class="libpill" href="${esc(libBase()+"#/t/"+encodeURIComponent(id))}" target="_blank" rel="noopener">Read ${esc(id)} in STAR Library <span aria-hidden="true">\u2197</span></a>`).join("")}</div>`:""};
 
 /* ---------- Course content from the backend Sheet (built by the server from the yellow tabs) ---------- */
 const C0=B.content;
@@ -24,7 +28,7 @@ const ITEMS=C0.items.filter(r=>SN[r.SessionID]).sort((a,b)=>SN[a.SessionID]-SN[b
 function mkItem(r){
   let code=String(r.Code==null?"":r.Code);if(/^\d+$/.test(code))code+=".0";
   const it={id:r.ItemID,s:SN[r.SessionID],code,title:String(r.Title||""),type:r.Type,dur:num(r.DurationMin,0),pre:sp(r.Prerequisites,/[,\s]+/),desc:String(r.Description||""),slides:r.SlidesURL||"",
-    rule:RULE_OF[r.CompletionRule]||r.CompletionRule,retake:r.RetakeRule||"",pass:num(r.PassPct,null),fmt:String(r.Format||""),from:num(r.BatchFrom,0),before:num(r.BatchBefore,0),rep:String(r.Replaces||""),chk:String(r.ChecklistItem||"").trim(),sid:String(r.SessionID||"")};
+    rule:RULE_OF[r.CompletionRule]||r.CompletionRule,retake:r.RetakeRule||"",pass:num(r.PassPct,null),fmt:String(r.Format||""),from:num(r.BatchFrom,0),before:num(r.BatchBefore,0),rep:String(r.Replaces||""),chk:String(r.ChecklistItem||"").trim(),lib:libIdsOf(r.LibraryIDs),sid:String(r.SessionID||"")};
   if(CPMODE&&r.Type==="reflection"&&PMAP[r.ProgramID]==="psr"&&it.title==="Session reflection")it.title="Checkpoint reflection";
   if(r.MeetURL)it.meet=String(r.MeetURL);
   return it}

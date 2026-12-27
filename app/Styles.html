@@ -1113,4 +1113,18 @@ a.ststep{text-decoration:none}
 @media (max-width:760px){.tl{grid-template-columns:1fr}.tllane.now{order:-1}}
 /* 27 Dec 2026 (states audit 8): one look for every button that can't be used yet; the reason sits in its label or title. */
 button:disabled:not(.isbusy){opacity:.5;cursor:not-allowed;box-shadow:none;transform:none;filter:none}
+/* 27 Dec 2026: long chips wrap inside their card instead of spilling over the next one */
+.chip{max-width:100%}
+.stcb .chip,.lhct .chip,.tlstep .chip,.card .chip,article .chip{white-space:normal;overflow-wrap:anywhere}
+.certs{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:18px}
+.certcard{display:flex;gap:18px;padding:22px;border-radius:20px;background:var(--glass,var(--surface));backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);border:1px solid var(--glass-line,var(--line));box-shadow:var(--glass-shadow,none)}
+.certb{flex:1;min-width:0;display:grid;gap:8px;align-content:start}.certb h2{margin:0;font-size:18px;font-weight:700}.certb p{margin:0}
+.certseal{flex:0 0 56px;height:56px;border-radius:50%;display:grid;place-items:center;background:var(--surface-2);color:var(--muted)}
+.certcard.ready .certseal{background:#1f5a3c;color:#f2b705;box-shadow:0 0 0 4px rgba(242,183,5,.35)}
+.certseal svg{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.certcard.locked{opacity:.85}
+@media (max-width:600px){.certs{grid-template-columns:1fr}.certcard{padding:18px}}
+.liblinks{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}.libpill{display:inline-flex;gap:6px;align-items:center;padding:7px 14px;border-radius:999px;background:var(--surface-2);color:var(--ink,inherit);font-size:13px;font-weight:600;text-decoration:none;min-height:36px}.libpill:hover{filter:brightness(.96)}
+.libgrowic{flex:0 0 46px;height:46px;border-radius:14px;display:grid;place-items:center;background:var(--surface-2);color:#1f5a3c}
+.actcard .actn{font-size:26px}.actcard .actn small{font-size:14px;color:var(--muted);font-weight:600}
 </style>

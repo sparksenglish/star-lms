@@ -24,7 +24,7 @@ function tkBlock(b){
 function itemHead(u,it){
   const st=state(u,it),[c,l]=CHIP[st];
   return `<div class="row"><div style="min-width:0"><div class="eyebrow">${esc(sFull(it.s))} \u00b7 ${KN(it)} \u00b7 ${durTxt(it)}</div><h2 style="margin-top:4px">${esc(it.title)}</h2></div>${st==="join"?"":`<span class="chip ${c} sp">${l}</span>`}</div>
-  <p class="muted" style="margin:6px 0 0;max-width:62ch">${esc(it.desc)}</p>`;
+  <p class="muted" style="margin:6px 0 0;max-width:62ch">${esc(it.desc)}</p>${libLinks(it.lib,"Read more:")}`;
 }
 function nextBtn(u,it){return ""}
 /* "Up next": a line under a finished step, pointing at the next one in the same course. */
@@ -139,7 +139,7 @@ function questionsCard(u){
 function previewHead(it){
   return `${UI.pvBack&&UI.pvBack.mod===it.id?`<button class="backpill" data-act="pvback"><span aria-hidden="true">\u2190</span> Back to the editor</button>`:`<button class="backpill" data-act="back"><span aria-hidden="true">\u2190</span> Back to ${COURSE[cOf(it)]}</button>`}
   <div class="row" style="margin-top:8px"><div style="min-width:0"><div class="eyebrow">${sLab(it.s)} \u00b7 ${it.code} \u00b7 ${KN(it)} \u00b7 ${durTxt(it)}</div><h2 style="margin-top:4px">${esc(it.title)}</h2></div><span class="chip c-wait sp">Trainer preview</span></div>
-  <p class="muted" style="margin:6px 0 0;max-width:62ch">${esc(it.desc)}</p>`;
+  <p class="muted" style="margin:6px 0 0;max-width:62ch">${esc(it.desc)}</p>${libLinks(it.lib,"Read more:")}`;
 }
 function previewCheck(q,i){
   if(!q) return "";

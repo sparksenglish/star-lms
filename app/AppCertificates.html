@@ -1,0 +1,87 @@
+/* STAR app file AppCertificates */
+/* ---------- Certificates (owner 24 Dec + 27 Dec 2026): Academic Onboarding, Presale Readiness, Regular Class Readiness ----------
+   Signed "L&D Team". Nothing is saved: the certificate is drawn on the phone (jsPDF, kept with the app in /vendor and loaded only when downloading) from records
+   STAR already has, so it costs no database writes. The number is fixed per teacher and certificate (e.g. STAR-AO-U0412),
+   so downloading again gives the same certificate.
+   - Academic Onboarding: onboarding passed (also "passed before STAR").
+   - Presale Readiness: every Presale Readiness step done (only for presale teachers).
+   - Regular Class Readiness: Academic Onboarding passed AND every checklist step done (the New Hire Checklist across the
+     center's stages, Presale lists included; the monthly checks don't count). */
+const CERT_DEF=[
+  {k:"AO",t:"Academic Onboarding",d:"For finishing the Academic Onboarding course.",
+   has:u=>myCourses(u).includes("onb")||aoP(u),ok:u=>aoP(u)||onbDone(u),how:"Finish every step of Academic Onboarding."},
+  {k:"PR",t:"Presale Readiness",d:"For finishing the Presale Readiness course.",
+   has:u=>myCourses(u).includes("psr"),ok:u=>psrDone(u),how:"Finish every step of Presale Readiness."},
+  {k:"RC",t:"Regular Class Readiness",d:"For finishing Academic Onboarding and every step of your New Teacher checklist.",
+   has:u=>!!chkAud(u)&&chkAud(u)==="et",ok:u=>(aoP(u)||onbDone(u))&&certChkDone(u),how:"Pass Academic Onboarding and get every checklist step done."}];
+/* every required checklist step, later stages included, monthly checks left out */
+function certChkItems(u){return chkFor(u).filter(i=>i.req&&!(i.stg||[]).every(s=>s==="monthly"))}
+function certChkDone(u){const L=certChkItems(u);return L.length>0&&L.every(i=>CHKCLOSED.has(chkSt(u,i)))}
+function certChkLeft(u){const L=certChkItems(u);return [L.filter(i=>CHKCLOSED.has(chkSt(u,i))).length,L.length]}
+/* the day the certificate was earned: the latest finishing time STAR knows, else today */
+function certDay(u,c){const xs=[];
+  if(c.k==="AO"){const a=UBY[u].aoPassed;if(a>1e11)xs.push(a);lmsItems("onb",u).forEach(i=>{const p=P(u,i.id);if(p.done)xs.push(p.done);(ATT(u,i.id)||[]).forEach(x=>x.passed&&x.at&&xs.push(x.at))})}
+  if(c.k==="PR")lmsItems("psr",u).forEach(i=>{const p=P(u,i.id);if(p.done)xs.push(p.done);const tr=TR(u,i.id);if(tr&&tr.at)xs.push(tr.at)});
+  if(c.k==="RC"){certChkItems(u).forEach(i=>{const r=chkRec(u,i.id);if(r)xs.push(r.at||r.sub||0)});const a=certDay(u,CERT_DEF[0]);if(a)xs.push(a)}
+  const t=Math.max(0,...xs.filter(Boolean));return t||Date.now()}
+const certNo=(u,c)=>"STAR-"+c.k+"-"+String(u).toUpperCase();
+const certList=u=>CERT_DEF.filter(c=>c.has(u));
+function certificatesView(u){const L=certList(u);
+  const card=c=>{const ok=c.ok(u),[dn,tot]=c.k==="RC"?certChkLeft(u):[0,0];
+    return `<article class="certcard ${ok?"ready":"locked"}"><div class="certseal" aria-hidden="true">${ok?lic("check",28):lic("lock",24)}</div><div class="certb">
+      <div class="row" style="gap:6px;flex-wrap:wrap"><span class="chip ${ok?"c-done":""}">${ok?"Ready to download":"Not yet"}</span></div>
+      <h2>${esc(c.t)}</h2><p class="muted">${esc(c.d)}</p>
+      ${ok?`<p class="muted num" style="font-size:12.5px">${esc(fmtDay(certDay(u,c)))} \u00b7 No. ${esc(certNo(u,c))}</p><div><button class="btn btn-y" data-act="certpdf" data-v="${c.k}">${lic("down",16)} Download PDF</button></div>`
+        :`<p class="muted" style="font-size:13px">${esc(c.how)}${c.k==="RC"&&tot?` (${dn} of ${tot} checklist steps done)`:""}</p>`}</div></article>`};
+  return `<div class="mgtitle"><div><h1>Certificates</h1><p class="muted">Your STAR certificates. Each one is ready to download as soon as you finish what it asks for.</p></div></div>
+   ${L.length?`<div class="certs">${L.map(card).join("")}</div>`:`<section class="card stack"><h2>No certificates yet</h2><p class="muted" style="margin:0">Your certificates show here once you start a STAR course.</p></section>`}`}
+function loadPdf(){return window.jspdf?Promise.resolve(window.jspdf):new Promise((ok,no)=>{const s=document.createElement("script");s.src="/vendor/jspdf.umd.min.js";s.onload=()=>window.jspdf?ok(window.jspdf):no(new Error("load"));s.onerror=()=>no(new Error("load"));document.head.appendChild(s)})}
+async function certPdf(u,k){const c=CERT_DEF.find(x=>x.k===k);if(!c||!c.ok(u))return;
+  const {jsPDF}=await loadPdf(),d=new jsPDF({orientation:"landscape",unit:"mm",format:"a4"}),W=297,H=210,G=[31,90,60],Y=[242,183,5];
+  d.setFillColor(250,252,248);d.rect(0,0,W,H,"F");
+  d.setDrawColor(...G);d.setLineWidth(2.2);d.rect(10,10,W-20,H-20);d.setDrawColor(...Y);d.setLineWidth(.8);d.rect(14,14,W-28,H-28);
+  d.setFillColor(...G);d.rect(14,14,W-28,10,"F");
+  d.setTextColor(255,255,255);d.setFont("helvetica","bold");d.setFontSize(10);d.text("SPARKS ENGLISH  \u00b7  STAR LMS",W/2,20.6,{align:"center"});
+  d.setTextColor(...G);d.setFontSize(32);d.text("Certificate of Completion",W/2,52,{align:"center"});
+  d.setDrawColor(...Y);d.setLineWidth(1.2);d.line(W/2-40,58,W/2+40,58);
+  d.setTextColor(90,100,95);d.setFont("helvetica","normal");d.setFontSize(13);d.text("This certifies that",W/2,74,{align:"center"});
+  d.setTextColor(20,40,29);d.setFont("helvetica","bold");let fs=30;d.setFontSize(fs);const nm=UBY[u].name;while(d.getTextWidth(nm)>W-60&&fs>16){fs-=1;d.setFontSize(fs)}d.text(nm,W/2,92,{align:"center"});
+  d.setTextColor(90,100,95);d.setFont("helvetica","normal");d.setFontSize(13);d.text("has successfully completed",W/2,108,{align:"center"});
+  d.setTextColor(...G);d.setFont("helvetica","bold");d.setFontSize(22);d.text(c.t,W/2,124,{align:"center"});
+  d.setTextColor(90,100,95);d.setFont("helvetica","normal");d.setFontSize(11);const sub=[UBY[u].path,UBY[u].center].filter(Boolean).join("  \u00b7  ");if(sub)d.text(sub,W/2,134,{align:"center"});
+  const day=fmtDay(certDay(u,c));
+  d.setDrawColor(150,160,155);d.setLineWidth(.4);d.line(40,170,110,170);d.line(W-110,170,W-40,170);
+  d.setTextColor(20,40,29);d.setFont("helvetica","bold");d.setFontSize(13);d.text(day,75,166,{align:"center"});d.text("L&D Team",W-75,166,{align:"center"});
+  d.setTextColor(110,120,115);d.setFont("helvetica","normal");d.setFontSize(10);d.text("Date",75,176,{align:"center"});d.text("Sparks English Learning & Development",W-75,176,{align:"center"});
+  d.setFillColor(...Y);d.circle(W/2,168,11,"F");d.setFillColor(...G);d.circle(W/2,168,8.5,"F");d.setTextColor(255,255,255);d.setFont("helvetica","bold");d.setFontSize(9);d.text("STAR",W/2,169.5,{align:"center"});
+  d.setTextColor(140,150,145);d.setFont("helvetica","normal");d.setFontSize(8.5);d.text("Certificate No. "+certNo(u,c),W/2,H-18,{align:"center"});
+  d.save(("STAR certificate - "+c.t+" - "+nm).replace(/[^A-Za-z0-9 \-.]/g,"")+".pdf")}
+Object.assign(ACT,{certpdf:d=>{const k=d.v,b=btnBusy();certPdf(UI.uid,k).then(()=>{btnFree(b);toast("Certificate downloaded.")}).catch(()=>{btnFree(b);errToast("The certificate couldn't be made. Check your connection and try again.",()=>ACT.certpdf(d))})}});
+/* ---------- Grow in STAR Library (27 Dec 2026; connection plan step 1): after Academic Onboarding, a Home card, and once per
+   device a pop-up (not when the ST Hub / SLSA pop-up is due, which comes first). Remembered on this device only. ---------- */
+const libGrowDue=u=>!!UBY[u]&&!UBY[u].weeklyOnly&&(aoP(u)||onbDone(u));
+const libSeenKey=u=>"star-libgrow-"+u;
+function libSeen(u){try{return localStorage.getItem(libSeenKey(u))==="1"}catch(e){return true}}
+const libGrowShow=u=>UI.lsec!=="profile"&&!UI.open&&libGrowDue(u)&&!libSeen(u)&&!(typeof hoShow==="function"&&hoShow(u))&&!(typeof hoDue==="function"&&hoDue(u)&&!UBY[u].slsaSeen&&!UBY[u].slsa);
+function libGrowCard(u){if(!libGrowDue(u))return "";
+  return `<section class="mgcard stcard libgrow"><div class="row" style="gap:14px;align-items:center"><span class="libgrowic" aria-hidden="true">${lic("lib",22)}</span><div style="flex:1;min-width:200px"><h2 style="margin:0">Grow in STAR Library</h2><p class="muted" style="margin:4px 0 0">Academic Onboarding done. Keep growing with trainings for your stage in the Library's Year map.</p></div><a class="btn btn-g" href="${esc(libBase()+"#/year")}" target="_blank" rel="noopener">Open the Year map \u2197</a></div></section>`}
+function libGrowModal(u){return `<div class="homodal" role="dialog" aria-modal="true" aria-labelledby="lgtitle"><section class="card stack hobox">
+  <div class="eyebrow">Academic Onboarding complete</div><h1 id="lgtitle">Well done, ${esc(UBY[u].name.split(" ")[0])}! Keep growing in STAR Library</h1>
+  <p style="margin:0">STAR Library has trainings for every stage of your first year. The <b>Year map</b> shows what to read next. Your courses and checklist stay here in STAR LMS.</p>
+  <div class="row" style="gap:10px"><a class="btn btn-y" href="${esc(libBase()+"#/year")}" target="_blank" rel="noopener" data-libseen="1">Open the Year map \u2197</a><button class="btn btn-n" data-act="libseen">Back to STAR LMS</button></div>
+  <p class="muted" style="margin:0;font-size:13px">The link stays on your Home page.</p></section></div>`}
+Object.assign(ACT,{libseen:()=>{try{localStorage.setItem(libSeenKey(UI.uid),"1")}catch(e){}render()}});
+document.addEventListener("click",e=>{if(e.target.closest("a[data-libseen]"))setTimeout(()=>ACT.libseen(),200)});   /* links skip the action handler */
+/* ---------- Active this week (27 Dec 2026, owner: all teachers; trainers and center accounts) ----------
+   Active = anything STAR saw in the last 7 days (lesson, test, task, checklist step: the same "Last active" as the teacher table).
+   Quiet = nothing for 7+ days; the list opens the teacher page. Reads only, no new writes. */
+function activeCard(list,openAct){const now=Date.now(),W=7*864e5,ppl=(list||[]).filter((u,i,a)=>u&&a.findIndex(x=>x.id===u.id)===i);
+  if(!ppl.length)return "";
+  const la=u=>lastAct(u.id)||0,act=ppl.filter(u=>now-la(u)<W),quiet=ppl.filter(u=>now-la(u)>=W).sort((a,b)=>la(a)-la(b));
+  const key="actq",open=!!UI[key],show=open?quiet:quiet.slice(0,5);
+  const row=u=>`<button type="button" class="ststep" data-act="${openAct}" data-v="${esc(u.id)}"><span class="stav" aria-hidden="true">${esc(String(u.name||"?").split(/\s+/).map(w=>w[0]).slice(0,2).join("").toUpperCase())}</span><span class="sttx"><b>${esc(u.name)}</b><small class="muted">${la(u)?"Last active "+esc(fmtDay(la(u))):"Not active in STAR yet"}${u.center?" \u00b7 "+esc(u.center):""}</small></span></button>`;
+  return `<section class="mgcard stcard actcard"><div class="stch"><h2>Active this week</h2><b class="num actn">${act.length}<small> of ${ppl.length}</small></b></div>
+   <div class="stprog lt" aria-hidden="true"><i style="width:${Math.round(act.length/ppl.length*100)}%"></i></div>
+   ${quiet.length?`<p class="muted" style="margin:0;font-size:13px">Quiet for 7 days or more (${quiet.length}):</p>${show.map(row).join("")}${quiet.length>5?`<button class="link" data-act="actqt">${open?"Show fewer":"Show all "+quiet.length}</button>`:""}`:`<p class="muted" style="margin:0">Everyone was active in the last 7 days.</p>`}</section>`}
+Object.assign(ACT,{actqt:()=>{UI.actq=!UI.actq;render()}});
+/* end of AppCertificates */

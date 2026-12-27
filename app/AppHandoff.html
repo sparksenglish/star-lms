@@ -8,6 +8,7 @@ const SLSA_AFTER="ONB-4.3";
 const HANDOFF={
   ps:{name:"SLSA Teacher LMS",the:"the SLSA Teacher LMS",role:"Public Speaking Teacher",after:"NH 04 Post-Test passed",when:"after the NH 04 Post-Test",due:u=>BY[SLSA_AFTER]&&(aoP(u)||isDone(u,BY[SLSA_AFTER]))},
   st:{name:"ST Hub",the:"ST Hub",role:"Senior Teacher",after:"Academic Onboarding complete",when:"after Academic Onboarding",due:u=>aoP(u)||onbDone(u)}};
+HANDOFF.tl=Object.assign({},HANDOFF.st,{role:"Teacher Leader"});   /* 27 Dec 2026 (owner): Teacher Leaders also go to ST Hub, and both still do the New Teacher Pathway here */
 const hoOf=u=>HANDOFF[(UBY[u]||{}).type]||null;
 const hoDue=u=>{const H=hoOf(u);return !!(H&&H.due(u))};
 const hoUrl=u=>String((UBY[u]&&UBY[u].nextLink)||"");
@@ -24,7 +25,7 @@ function hoModal(u){const H=hoOf(u),left=hoLeft(u);
   return `<div class="homodal" role="dialog" aria-modal="true" aria-labelledby="hotitle"><section class="card stack hobox">
   <div class="eyebrow">${esc(H.after)}</div>
   <h1 id="hotitle">Well done, ${esc(UBY[u].name.split(" ")[0])}! Your next step is ${esc(H.the)}</h1>
-  <p style="margin:0">As a <b>${esc(H.role)}</b>, you continue your training in <b>${esc(H.the)}</b>. Press the button to open it in a new tab.</p>
+  <p style="margin:0">As a <b>${esc(H.role)}</b>, you continue your training in <b>${esc(H.the)}</b>. Press the button to open it in a new tab.${(UBY[u].type==="st"||UBY[u].type==="tl")?" Your <b>New Teacher Pathway</b> courses stay here in STAR: keep going with them too.":""}</p>
   <div class="row" style="gap:10px">${hoBtn(u,"Go to "+H.name)}<button class="btn btn-n" data-act="slsalater">Back to STAR LMS</button></div>
   ${left.length?`<div class="note"><b>Still to finish in STAR LMS</b><ul style="margin:6px 0 0 18px">${left.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`:""}
   <p class="muted" style="margin:0;font-size:13px">The link stays on your STAR LMS Home page.</p></section></div>`}
