@@ -517,7 +517,7 @@ function dmResTxt(a,rem){a=(a||[]).map(x=>String(x).replace(",","."));if(!aspOk(
 function cpPresaleTab(u,one){
   if(!psrOpen(u))return `<section class="card stack"><h2>Demo day</h2><p class="muted" style="margin:0">Presale Readiness unlocks after Academic Onboarding.</p></section>`;
   const L=bkList(u).slice().reverse(),it=BY["PSR-5.2"],tr=TR(u,"PSR-5.2"),H=((DB.sim||{})[u]||[]).slice().reverse(),can=!!it&&!blockers(u,it).length,form=UI.dmForm&&UI.dmForm.u===u&&!one;
-  return `<section class="card stack"><h2>Hands-on session and demo bookings</h2>${L.length?L.map(b=>bkStaffRow(u,b,one)).join(""):`<p class="muted" style="margin:0">No requests yet. ${esc(UBY[u].name.split(" ")[0])} books a hands-on session after Checkpoint 3 and a demo after Checkpoint 5, from the slots you open in Top Focus.</p>`}</section>
+  return `<section class="card stack"><h2>Hands-on session and demo bookings</h2>${L.length?L.map(b=>bkStaffRow(u,b,one)).join(""):`<p class="muted" style="margin:0">No requests yet. ${esc(UBY[u].name.split(" ")[0])} books a hands-on session after Checkpoint 3 and a demo after Checkpoint 5, from the slots you open in Booking days.</p>`}</section>
    <section class="card stack"><div class="row"><h2>Demo results</h2>${it&&!tr&&!form&&!one&&ovLD()?`<button class="btn ${can?"btn-y":"btn-g"} sp" data-act="dmopen">Score the demo</button>`:""}</div>${form?demoForm(u):""}
    ${H.length?H.map(h=>demoCard(u,h,!one)).join(""):`<p class="muted" style="margin:0">${can?"No demo scored yet.":"Not every step before Demo day is done yet. L&D can still score the demo (you'll be asked why)."}</p>`}</section>
    ${one||!ovLD()?"":ovPanel(u)}`}

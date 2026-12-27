@@ -114,7 +114,7 @@ function psTopFocus(me,mine,G){
      body:()=>D.q.slice(0,30).map(x=>`<div class="tf-q"><div><div>${esc(x.text)}</div><div class="muted" style="font-size:12.5px">${esc(UBY[x.u].name)} \u00b7 ${esc(qWhere(x))} \u00b7 ${esc(fmt(x.at))}</div></div><button class="btn btn-g" style="padding:6px 12px" data-act="qdone" data-u="${esc(x.u)}" data-v="${esc(x.id)}">Mark discussed</button></div>`).join("")}
   ].filter(r=>r.n);
   const O=Object.assign({risk:true},UI.ptfOpen||{});
-  return `<section class="tf-card" aria-labelledby="ptfh"><header><h2 id="ptfh">Top Focus \u00b7 Presale</h2><p>What Presale needs from you now, most urgent first. Each list opens with +.</p></header>
+  return `<section class="tf-card" aria-labelledby="ptfh"><header><h2 id="ptfh">Waiting for you \u00b7 Presale</h2><p>What Presale needs from you now, most urgent first. Each list opens with +.</p></header>
    ${L.length?L.map(r=>`<div class="tf-row"><button type="button" class="tf-rowbtn" data-act="ptx" data-v="${r.k}" aria-expanded="${!!O[r.k]}"><span class="tf-plus" aria-hidden="true">${O[r.k]?"\u2212":"+"}</span><span class="tf-rowt"><b>${esc(r.t)}</b><span>${esc(r.d)}</span></span><span class="tf-n ${r.cls||""}">${r.n}</span></button>${O[r.k]?`<div class="tf-body">${r.body()}</div>`:""}</div>`).join(""):`<p class="tf-done">You're up to date. Nothing in Presale needs you right now.</p>`}</section>`}
 function psCourse(me,mine){
   const G=psGroups(mine),all=G.flatMap(g=>g.list),cl=all.filter(u=>psCleared(u.id)).length,risk=G.filter(g=>psRisk(g.C,g.list)).reduce((a,g)=>a+g.list.filter(u=>!psCleared(u.id)).length,0),P=PS();
