@@ -266,7 +266,7 @@ function moduleView(u,it){
   <div class="player${part.read?" read":""}">
     <div class="row"><button class="pbtn" id="pbtn" data-act="play" aria-label="Play or pause">${playIco}</button>
       <div style="min-width:0"><b>Slide ${i+1} of ${N}</b><div class="ptime num" id="ptime">00:00 / ${mmss(part.est)}</div></div>
-      ${ccOk(part)?`<button class="btn sp ccbtn" style="background:rgba(255,255,255,${ccOn()?".28":".12"});color:var(--on-navy)" data-act="cc" aria-pressed="${ccOn()}" title="Subtitles">CC</button>`:""}<button class="btn ${ccOk(part)?"":"sp"}" style="background:rgba(255,255,255,.12);color:var(--on-navy)" data-act="rew">\u21ba Back 10s</button></div>
+      ${ccOk(part)?`<button class="btn sp ccbtn" style="background:rgba(255,255,255,${ccOn()?".20":".08"});color:var(--on-navy)" data-act="cc" aria-pressed="${ccOn()}" title="Subtitles">CC</button>`:""}<button class="btn ${ccOk(part)?"":"sp"}" style="background:rgba(255,255,255,.12);color:var(--on-navy)" data-act="rew">\u21ba Back 10s</button></div>
     <div class="track" id="track" data-act="seek" role="slider" aria-label="Position in this slide's audio">
       <div class="heard" id="heard"></div><div class="pos" id="ppos"></div><div class="knob" id="knob"></div></div>
     <div class="pmsg" id="pmsg"></div>

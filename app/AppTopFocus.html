@@ -87,7 +87,7 @@ function tfReview(D){
   const list=D.rev.map(r=>{const a=r.x.at?Math.floor((Date.now()-r.x.at)/DAY):0;return `<button type="button" class="tf-pick" aria-current="${r.key===cur.key}" data-act="tfpick" data-v="${esc(r.key)}"><span><b>${esc(r.u.name)}</b><small>${esc(r.t.title)} \u00b7 ${esc(COURSE[r.c])} \u00b7 ${esc(tfBatch(r.u.batch))}</small></span><small class="${a>=3?"tf-amber":""}">${esc(tfAgo(r.x.at))}</small></button>`}).join("");
   const resub=x.status==="Resubmitted"||(!!x.fb&&revWaiting(x));
   const hid=rvListHidden(),lb=`<button type="button" class="btn btn-g tf-lbtn" data-act="rvlist" aria-pressed="${hid}">${hid?"Show list ("+D.rev.length+")":"Hide list"}</button>`;
-  return `<div class="tf-rev${hid?" nolist":""}">${hid?"":`<div class="tf-list" role="list" aria-label="Tasks waiting">${list}</div>`}
+  return `<div class="tf-rev${hid?" nolist":""}">${hid?"":`<div class="tf-list" role="group" aria-label="Tasks waiting">${list}</div>`}
    <div class="tf-panel" id="tfpanel"><div class="row" style="align-items:flex-start;gap:12px;flex-wrap:wrap">${lb}<div style="flex:1 1 260px;min-width:0"><div class="eyebrow">${esc(COURSE[cur.c])} \u00b7 Task</div><h3>${esc(cur.t.title)}</h3>
      <p class="muted" style="margin:2px 0 0;font-size:13px"><button class="link" style="font-size:13px;color:var(--navy)" data-act="sel" data-v="${esc(u.id)}">${esc(u.name)}</button> \u00b7 ${esc(u.path||"")}${u.center?" \u00b7 "+esc(u.center):""} \u00b7 ${esc(tfBatch(u.batch))} \u00b7 submitted ${esc(fmt(x.at))}${age>=3?` <span class="tf-amber">(${age} days ago)</span>`:""}</p></div>
      ${x.link?`<a class="btn btn-g" href="${esc(x.link)}" target="_blank" rel="noopener">Open in new tab \u2197</a>`:""}</div>

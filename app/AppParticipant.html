@@ -58,10 +58,13 @@ const COURSE_INFO={
 if(CPMODE)COURSE_INFO.psr.blurb="Learn presale, observe it live, co-teach and practise at your OJT center, then pass Demo day with the L&D team.";
 /* Any other course in the registry (Manage \u203a Courses): its card text from the Programs row, its colour from Colour (default Sparks green). */
 const WHO_TAG=p=>{const w=String(p.who||"");if(w==="all")return "Everyone";if(w.startsWith("pos:"))return String(p.WhoTakesIt||"").replace(/^positions?\s*:?\s*/i,"").split(/[,;]\s*/).join(" \u00b7 ")||"Selected positions";if(w.startsWith("stage:"))return w.slice(6).split("|").map(s=>({presale:"Presale",opening:"Opening",new:"New",mature:"Mature"}[s]||s)).join(" \u00b7 ")+" centers";return w==="hand"?"Added by your trainer":"Selected teachers"};
+/* white text sits on the course colour: make a pale colour darker until the text is easy to read (5.6:1, room for the light stripes) */
+function dkCol(h){let c=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));const lum=()=>{const [r,g,b]=c.map(v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4});return .2126*r+.7152*g+.0722*b};
+  for(let i=0;i<30&&1.05/(lum()+.05)<5.6;i++)c=c.map(v=>v*.95);return "#"+c.map(v=>Math.round(v).toString(16).padStart(2,"0")).join("")}
 (function(){let css="";Object.entries(CREG).forEach(([c,p])=>{if(COURSE_INFO[c])return;
-  const ini=String(p.short||p.Name||c).split(/\s+/).map(w=>w[0]).join("").slice(0,2).toUpperCase(),col=/^#[0-9a-f]{6}$/i.test(p.colour||"")?p.colour:"#2E7D55";
+  const ini=String(p.short||p.Name||c).split(/\s+/).map(w=>w[0]).join("").slice(0,2).toUpperCase(),base=/^#[0-9a-f]{6}$/i.test(p.colour||"")?p.colour:"#2E7D55",col=dkCol(base);
   COURSE_INFO[c]={tag:WHO_TAG(p)+(p.after?" \u00b7 after "+CSHORT(p.after):""),who:"L&D Team",blurb:String(p.Description||""),ini,cls:"cb-"+c};
-  css+=`.cb-${c}:not(.lhcourse){background:radial-gradient(circle at 92% 18%,rgba(245,197,24,.9) 0 34px,transparent 35px),radial-gradient(circle at 78% 120%,rgba(255,255,255,.10) 0 70px,transparent 71px),linear-gradient(135deg,${col},${col}cc)}.cbanner.cb-${c}{background:radial-gradient(circle at 92% 14%,rgba(245,197,24,.55),transparent 42%),repeating-linear-gradient(90deg,rgba(255,255,255,.10) 0 3px,transparent 3px 8px),${col}}.lhcourse.cb-${c} .lhband{background:${col}}`});
+  css+=`.cb-${c}:not(.lhcourse){background:radial-gradient(circle at 92% 18%,rgba(245,197,24,.9) 0 34px,transparent 35px),radial-gradient(circle at 78% 120%,rgba(255,255,255,.10) 0 70px,transparent 71px),linear-gradient(135deg,${col},${col})}.cbanner.cb-${c}{background:radial-gradient(circle at 92% 14%,rgba(245,197,24,.55),transparent 42%),repeating-linear-gradient(90deg,rgba(255,255,255,.10) 0 3px,transparent 3px 8px),${col}}.lhcourse.cb-${c} .lhband{background:${col}}`});
   if(css){const st=document.createElement("style");st.id="course-colours";st.textContent=css;document.head.appendChild(st)}})();
 function homeView(){
   const u=UI.uid, user=UBY[u];

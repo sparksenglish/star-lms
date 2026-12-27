@@ -193,7 +193,6 @@ function coursesHome(me,mine,batches){
   return `<section class="row" style="align-items:flex-end"><div class="stack" style="gap:6px"><div class="eyebrow">Trainer \u00b7 ${esc(me.name)}</div><h1>Courses</h1><p class="muted" style="margin:0">${mine.length} teachers across ${batches.length} batch${batches.length===1?"":"es"}. Open a course to see its batches, content and toolkit.</p></div></section>
   <div class="cgrid">${Object.keys(COURSE).filter(c=>trC(me).includes(c)).map(card).join("")}</div>`;
 }
-const qPassed=(u,c)=>{const q=cItems(c).filter(i=>i.type==="check"||i.type==="post_test");return q.filter(i=>isDone(u,i)).length+" of "+q.length};
 function teachersView(me,mine,batches){
   const ut=me.master?(UI.uTab||"people"):"people";
   const utabs=me.master?`<div class="filters" role="group" aria-label="Users">${[["people","Participants",USERS.length],["trainers","Trainers",TRAINERS.length]].map(([k,l,n])=>`<button aria-pressed="${ut===k}" data-act="utab" data-v="${k}">${l}<span>${n}</span></button>`).join("")}</div>`:"";
