@@ -1,6 +1,8 @@
 /* STAR app file AppActions */
 const ACT={
   chkopen:d=>{UI.chkF={u:d.u,id:d.v,m:d.m};render();setTimeout(()=>{const x=document.querySelector(".chkf .inp");if(x)x.focus()},0)},
+  fold:(d,e)=>{const b=e.target.closest(".chkfold");UI.chkAt=null;foldSet(b,b.getAttribute("aria-expanded")!=="true");foldSync()},
+  foldall:(d,e)=>{const w=e.target.closest(".foldwrap"),H=[...w.querySelectorAll(".chkfold")],o=H.some(x=>x.getAttribute("aria-expanded")!=="true");UI.chkAt=null;H.forEach(b=>foldSet(b,o));foldSync()},
   chkcancel:()=>{UI.chkF=null;render()},
   chkshow:d=>{UI.chkShow=d.v;render()},
   chksub:d=>{const g=id=>((document.getElementById(id)||{}).value||"").trim(),u=UI.uid,id=d.v;
@@ -306,7 +308,7 @@ const ACT={
   feedback:d=>{const el=document.getElementById("fb-"+d.id),v=el.value.trim();if(!v){toast("Write feedback first.");return}const u=UI.sel;
     srvDo("feedback",{u,item:d.id,text:v},r=>{const x=DB.reflections[u][d.id];x.fb=v;x.fbBy=r.by;x.fbAt=r.at;toast("Feedback saved.");render()})},
 };
-const CENTER_ACTS=new Set(["sel","unsel","actqt","signout","cvt","cvrev","cvc","cvb","pwlater","chkopen","chkcancel","chkrev","chkseen"]);
+const CENTER_ACTS=new Set(["sel","unsel","actqt","signout","cvt","cvrev","cvc","cvb","pwlater","chkopen","chkcancel","chkrev","chkseen","fold","foldall"]);
 document.addEventListener("click",e=>{const a=e.target.closest("[data-act]");if(!a||a.disabled)return;if(a.tagName==="A")return;if(UI.center&&!CENTER_ACTS.has(a.dataset.act))return;if(viewOnly()&&VIEW_BLOCK.has(a.dataset.act)){e.preventDefault();toast(VIEW_MSG);return}ACT[a.dataset.act]?.(a.dataset,e)});
 document.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.matches("tr[data-act]")){e.preventDefault();e.target.click()}});   /* the click handler above keeps its own checks (center, view only) */
 document.addEventListener("click",e=>{

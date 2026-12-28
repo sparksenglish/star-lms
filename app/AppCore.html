@@ -123,7 +123,7 @@ const BUSY={};
 let LASTBTN=null;
 document.addEventListener("click",e=>{const b=e.target.closest("button,[role=button]");if(b)LASTBTN={el:b,t:Date.now()}},true);
 document.addEventListener("submit",e=>{const b=e.submitter||e.target.querySelector("button[type=submit],button:not([type])");if(b)LASTBTN={el:b,t:Date.now()}},true);
-const NOBUSY=/^(lnav|ttab|open|lgo|tab|ptab|pwv|pwsec|utab|ctab|btab|rvk|rvf|filter|sel|tpgo|course|home|back|session|jtoggle|jall|mapopen|mapclose|chkopen|chkcancel)$/;
+const NOBUSY=/^(lnav|ttab|open|lgo|tab|ptab|pwv|pwsec|utab|ctab|btab|rvk|rvf|filter|sel|tpgo|course|home|back|session|jtoggle|jall|mapopen|mapclose|chkopen|chkcancel|fold|foldall)$/;
 function btnBusy(){const L=LASTBTN;if(!L||Date.now()-L.t>1500||!L.el.isConnected||L.el.disabled||NOBUSY.test(L.el.dataset.act||"")||L.el.closest("nav,[role=tablist]"))return null;const b=L.el;b.disabled=true;b.setAttribute("aria-busy","true");b.classList.add("isbusy");return b}
 function btnFree(b){if(b&&b.isConnected){b.disabled=false;b.removeAttribute("aria-busy");b.classList.remove("isbusy")}}
 function srvDo(action,data,ok,fail){if(BUSY[action])return;BUSY[action]=true;const btn=btnBusy();

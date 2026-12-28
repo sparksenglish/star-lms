@@ -203,7 +203,7 @@ function pathCourseOf(u,sec,k){if(k===0&&/onboarding/i.test(sec))return myCourse
   const ids=new Set(chkFor(u).filter(i=>i.sec===sec).map(i=>i.id)),full=isFull(u),nm=pathName(sec,k).toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
   return myCourses(u).find(c=>c!=="onb"&&c!=="psr"&&(cItems(c).some(i=>full?i.chk&&ids.has(chkPick(u,i)):chkIdsOf(i.chk).some(x=>ids.has(x)))||String(COURSE[c]||"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim()===nm))||""}
 /* By course: each course of the New Teacher Pathway; a section with its own STAR course opens that course (lessons, reflections, practice steps) */
-Object.assign(ACT,{chkfix:d=>{UI.lsec="chk";UI.course=null;UI.pwsec=null;ACT.tlgo(d)},tlgo:d=>{UI.pwv="list";UI.chkF=null;const it=CHKBY[d.v],u=UI.uid,st=it?chkSt(u,it):"";if(it&&(st==="todo"||st==="ret")&&!(it.appr==="auto"&&chkAutoOn(u,it))&&!chkLocked(u,it))UI.chkF={u,id:it.id,m:"sub"};render();setTimeout(()=>{const r=document.querySelector(".chkopen")||document.querySelector(`[data-v="${d.v}"]`);if(r)r.scrollIntoView({block:"center"})},0)},pwv:d=>{UI.pwv=d.v;UI.pwsec=null;render();scrollTo(0,0)},pwsec:d=>{UI.pwsec=d.v===""?null:+d.v;if(UI.pwsec!=null)UI.pwv="course";UI.lsec="chk";UI.course=null;render();scrollTo(0,0)}});
+Object.assign(ACT,{chkfix:d=>{UI.lsec="chk";UI.course=null;UI.pwsec=null;ACT.tlgo(d)},tlgo:d=>{UI.pwv="list";UI.chkF=null;UI.chkAt=d.v;const it=CHKBY[d.v],u=UI.uid,st=it?chkSt(u,it):"";if(it&&(st==="todo"||st==="ret")&&!(it.appr==="auto"&&chkAutoOn(u,it))&&!chkLocked(u,it))UI.chkF={u,id:it.id,m:"sub"};render();setTimeout(()=>{const r=document.querySelector(".chkopen")||document.querySelector(`[data-row="${d.v}"]`);if(r)r.scrollIntoView({block:"center"})},0)},pwv:d=>{UI.pwv=d.v;UI.pwsec=null;render();scrollTo(0,0)},pwsec:d=>{UI.pwsec=d.v===""?null:+d.v;if(UI.pwsec!=null)UI.pwv="course";UI.lsec="chk";UI.course=null;render();scrollTo(0,0)}});
 /* "New" notice (9 Dec 2026): items published for later batches that this person can still look at (optional for them), for 60 days after their first batch.
    Dismissed per item on this device. */
 const NEWS_KEY="starlms.newseen";
@@ -221,7 +221,7 @@ function lhNews(u){const seen=newsSeen(),cs=myCourses(u);
 Object.assign(ACT,{
   renok:()=>{try{localStorage.setItem(REN_KEY,"1")}catch(e){}document.querySelector('[data-act="renok"]')?.closest("section").remove()},
   newseen:d=>{const s=newsSeen();if(!s.includes(d.v))s.push(d.v);try{localStorage.setItem(NEWS_KEY,JSON.stringify(s.slice(-200)))}catch(e){}render()},
-  lnav:d=>{const v=/^(tasks|sessions)$/.test(d.v)?"todo":d.v;stopAudio();UI.open=null;UI.task=null;UI.quiz=null;UI.result=null;UI.lsec=/^(chk|profile|weekly|courses|todo|certs)$/.test(v)?v:null;if(v==="weekly")pwLoad(true);
+  lnav:d=>{UI.chkAt=null;UI.foldV=null;const v=/^(tasks|sessions)$/.test(d.v)?"todo":d.v;stopAudio();UI.open=null;UI.task=null;UI.quiz=null;UI.result=null;UI.lsec=/^(chk|profile|weekly|courses|todo|certs)$/.test(v)?v:null;if(v==="weekly")pwLoad(true);
     if(v.startsWith("c:")){const c=v.slice(2);if(!cOpen(UI.uid,c))return;UI.course=c;UI.tab="journey";UI.session=null}else UI.course=null;render();scrollTo(0,0)},
   ptab:d=>{UI.ptab=d.v;render()},
   lgo:d=>{const it=BY[d.id],why=it&&openWhy(UI.uid,it);if(why){if(cOpen(UI.uid,cOf(it)))ACT.lnav({v:"c:"+cOf(it)});toast(why);return}   /* a locked lesson: its course page, and the reason */
