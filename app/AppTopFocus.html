@@ -198,14 +198,14 @@ function trReviewView(){
   return `<div class="tf st2"><div class="mgtitle"><div><h1>Review</h1><p class="muted">${total?total+" waiting for you, in one place. Oldest first.":"You're up to date."}</p></div></div>${pills}${chips}
    ${body}</div>`}
 Object.assign(ACT,{rvk:d=>{UI.rvk=d.v;renderSoon("rvk",d.v)}});
-/* Centers (master trainers): New Hire Checklist reminder, one email per center. The email is built in Apps Script (CenterRemind.gs); Preview shows exactly what goes out.
+/* Centers (master trainers): New Hire Checklist reminder, one email per center. Who is in it comes from the server (reminder.js); the email is built in Apps Script (CenterRemind.gs); Preview shows exactly what goes out.
    The list is loaded once; choosing batches and centers is done here without asking Google again. */
 function crKeep(){const c=UI.cr;if(!c)return;const g=id=>document.getElementById(id),o=[c.dl,c.msg,c.urgent];if(g("crld"))c.ld=g("crld").value;if(g("crdl"))c.dl=g("crdl").value;if(g("crmsg"))c.msg=g("crmsg").value;if(g("crurg"))c.urgent=g("crurg").checked;if(o[0]!==c.dl||o[1]!==c.msg||o[2]!==c.urgent)c.pvd=null}
 function crLoad(){const c=UI.cr||(UI.cr={});c.busy="load";c.err="";
   srvDo("chkCenterRemind",{do:"preview",list:true},r=>{c.busy="";c.data=r;if(!c.dl)c.dl=r.deadline;const L=(r.batches||[]).map(b=>b.label);c.bsel=c.bsel?c.bsel.filter(x=>L.includes(x)):L;if(!c.bsel.length)c.bsel=L;c.sel=null;render()},
     e=>{c.busy="";c.err=(e&&e.message)||"Couldn't load the centers.";render()});render()}
 function crView(){const C=UI.cr,D=C.data;if(!D)return[];const bs=new Set(C.bsel||[]),ok=r=>r.notSub||r.ret;
-  return(D.centers||[]).map(x=>{const rows=x.rows.filter(r=>bs.has(r.batch));return{...x,rows,n:rows.length,batches:[...new Set(rows.map(r=>r.batch))].sort(),bcc:[...new Set(rows.filter(r=>ok(r)&&!r.ojt&&r.email&&!(x.tos||[]).includes(r.email)).map(r=>r.email))]}}).filter(x=>x.n)}
+  return(D.centers||[]).map(x=>{const rows=x.rows.filter(r=>bs.has(r.batch)&&(C.nodue||!r.nd));return{...x,rows,n:rows.length,batches:[...new Set(rows.map(r=>r.batch))].sort(),bcc:[...new Set(rows.filter(r=>ok(r)&&!r.ojt&&r.email&&!(x.tos||[]).includes(r.email)).map(r=>r.email))]}}).filter(x=>x.n)}
 function trCentersView(){
   const c=UI.cr;if(!c){UI.cr={urgent:true};setTimeout(()=>crLoad(),0)}
   const C=UI.cr,D=C.data,st=D&&D.state||{},list=crView();if(D&&!C.sel)C.sel=list.filter(x=>!x.sentToday).map(x=>x.center);
@@ -217,35 +217,38 @@ function trCentersView(){
     <td><b>${esc(x.center)}</b>${x.sentToday?`<br><span class="muted">Already emailed today</span>`:""}</td><td>${x.n}</td><td>${esc(x.batches.join(", "))}</td>
     <td>${esc(x.to||"No email")}${x.toNote?`<br><span class="muted">${esc(x.toNote)}</span>`:""}</td><td>${x.bcc.length}</td>
     <td><button type="button" class="btn" data-act="crpv" data-v="${esc(x.center)}" ${w?"disabled":""}>${C.busy==="pv:"+x.center?"Loading…":"Preview"}</button></td></tr>`).join("");
-  const table=!D?`<p class="muted" role="status">${C.err?esc(C.err):"Loading the centers… this takes a few seconds."}</p>`:list.length?`<div class="tbl"><table class="mgtable"><thead><tr><th></th><th>Center</th><th>New hires</th><th>Batches</th><th>To</th><th>BCC</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`:`<p class="tf-done">Nothing to send for these batches: every new hire has completed the checklist, or none is open yet.</p>`;
+  const table=!D?`<p class="muted" role="status">${C.err?esc(C.err):"Loading the centers…"}</p>`:list.length?`<div class="tbl"><table class="mgtable"><thead><tr><th></th><th>Center</th><th>New hires</th><th>Batches</th><th>To</th><th>BCC</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`:`<p class="tf-done">Nothing to send for these choices: every new hire has completed the checklist, or none is open yet.</p>`;
   const preview=pv?`<section class="tf-card"><header><h2>Preview: ${esc(pv.center)}</h2><p><b>Subject:</b> ${esc(pv.subject)}<br><b>To:</b> ${esc(pv.to||"-")}${pv.toNote?` (${esc(pv.toNote)})`:""}<br><b>BCC (${pv.bcc.length}):</b> ${esc(pv.bcc.join(", ")||"nobody")}</p></header>
     <iframe sandbox title="Email preview" style="width:100%;height:460px;border:1px solid var(--line);border-radius:12px;background:#fff" srcdoc="${esc(pv.html)}"></iframe></section>`:"";
   const ld=`<section class="tf-card"><header><h2>Center emails and teacher leaders</h2><p>Add or change center accounts and their teacher leaders in Manage \u2192 Center accounts.</p></header><button type="button" class="btn" data-act="crgoca">Open Center accounts</button></section>`;
   const res=C.res?`<section class="tf-card"><header><h2>Sent</h2></header><ul>${C.res.map(r=>`<li><b>${esc(r.center)}</b>: ${r.ok?`emailed ${esc(r.to)} + ${r.bcc} BCC`:`<span style="color:var(--bad,#b00020)">not sent. ${esc(r.why)}</span>`}</li>`).join("")}</ul></section>`:"";
-  const chips=(D&&D.batches||[]).length?`<div role="group" aria-label="Batches to include"><span class="eyebrow">Batches to include</span><div class="filters" style="margin-top:6px">${D.batches.map(b=>`<button type="button" data-act="crb" data-v="${esc(b.label)}" aria-pressed="${(C.bsel||[]).includes(b.label)}" ${w?"disabled":""}>${esc(b.label)} · started ${esc(new Date(b.start).toLocaleDateString("en-GB",{day:"numeric",month:"short"}))} · ${b.n}</button>`).join("")}</div><p class="muted" style="margin:6px 0 0;font-size:13px">Untick a batch to leave it out, for example one that just started.</p></div>`:"";
+  const bl=(D&&D.batches||[]).map(b=>({...b,n:C.nodue||b.due==null?b.n:b.due})).filter(b=>b.n),ndN=(D&&D.batches||[]).reduce((a,b)=>a+(b.due==null?0:b.n-b.due),0);
+  const chips=bl.length?`<div role="group" aria-label="Batches to include"><span class="eyebrow">Batches to include</span><div class="filters" style="margin-top:6px">${bl.map(b=>`<button type="button" data-act="crb" data-v="${esc(b.label)}" aria-pressed="${(C.bsel||[]).includes(b.label)}" ${w?"disabled":""}>${esc(b.label)} · started ${esc(new Date(b.start).toLocaleDateString("en-GB",{day:"numeric",month:"short"}))} · ${b.n}</button>`).join("")}</div><p class="muted" style="margin:6px 0 0;font-size:13px">Untick a batch to leave it out, for example one that just started.</p></div>`:"";
   return `<div class="tf"><section class="tf-head"><div class="eyebrow">Master trainer</div><h1>Centers</h1><p class="muted" style="margin:6px 0 0">New hires who have not finished their checklist, one email per center. The center gets the email and the new hires with something open are in BCC.</p></section>
     ${C.err&&D?`<p class="err" role="alert">${esc(C.err)}</p>`:""}${sw}
     <section class="tf-card"><header><h2>Send a reminder now</h2><p>Pick the deadline and batches, check the preview, then send. A center can be emailed once per day.</p></header>
       <div class="stack"><label class="eyebrow" for="crdl">Deadline</label><input class="inp" type="date" id="crdl" value="${esc(C.dl||"")}" style="max-width:220px">
       <label class="eyebrow" for="crmsg">Extra message (optional)</label><textarea class="inp" id="crmsg" rows="3" maxlength="1000">${esc(C.msg||"")}</textarea>
       ${chips}
-      <label class="opt"><input type="checkbox" id="crurg" ${C.urgent!==false?"checked":""}><span>Mark as URGENT in the subject</span></label></div>
+      <label class="opt"><input type="checkbox" id="crurg" ${C.urgent!==false?"checked":""}><span>Mark as URGENT in the subject</span></label>
+      ${ndN?`<label class="opt"><input type="checkbox" data-act="crnd" ${C.nodue?"checked":""} ${w?"disabled":""}><span>Also include teachers with no due date (${ndN})<br><small class="muted">Teachers at Presale centers, and earlier batches whose checklist has no deadline.</small></span></label>`:""}</div>
       ${table}
       ${list.length?`<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="button" class="btn primary" data-act="crsend" ${!nSel.length||w?"disabled":""}>${C.busy==="send"?"Sending…":`Send to ${nSel.length} center${nSel.length===1?"":"s"}`}</button><span class="muted">${rcp} recipients in total (BCC counts toward the daily email limit)</span></div>`:""}</section>${preview}${res}${ld}</div>`}
 Object.assign(ACT,{
   rvlist:()=>{const h=!rvListHidden();try{localStorage.setItem(RVL_KEY,h?"hide":"show")}catch(e){}render()},
   crsw:d=>{crKeep();const on=d.v==="1",c=UI.cr;c.busy="sw";render();srvDo("reminders",{key:"center",on},()=>{c.busy="";toast(on?"Center reminders are on.":"Center reminders are off.");crLoad()},e=>{c.busy="";toast((e&&e.message)||"Couldn't change it.");render()})},
+  crnd:()=>{crKeep();const c=UI.cr;c.nodue=!c.nodue;c.sel=null;c.pvd=null;render()},
   crb:d=>{crKeep();const c=UI.cr,s=new Set(c.bsel||[]);s.has(d.v)?s.delete(d.v):s.add(d.v);if(!s.size){toast("Keep at least one batch.");return}c.bsel=[...s];c.sel=null;c.pvd=null;render()},
   crgoca:()=>{UI.tTab="settings";UI.sx="centers";UI.sel=null;render();scrollTo(0,0)},
   crldsave:()=>{crKeep();const c=UI.cr;c.busy="ld";c.err="";c.ldmsg="";render();
     srvDo("chkCenterLeaders",{text:c.ld!=null?c.ld:(c.data&&c.data.leaders)||""},r=>{c.busy="";c.ld=r.text;c.data.leaders=r.text;c.ldmsg="Saved "+r.n+" centers."+(r.unknown&&r.unknown.length?" Not found among the centers: "+r.unknown.join(", ")+".":"");c.sel=null;crLoad()},e=>{c.busy="";c.err=(e&&e.message)||"Couldn't save the list.";render()})},
   crpick:d=>{crKeep();const c=UI.cr,s=new Set(c.sel||[]);s.has(d.v)?s.delete(d.v):s.add(d.v);c.sel=[...s];render()},
   crpv:d=>{crKeep();const c=UI.cr;c.busy="pv:"+d.v;c.err="";render();
-    srvDo("chkCenterRemind",{do:"preview",deadline:c.dl||"",msg:c.msg||"",urgent:c.urgent!==false,batches:c.bsel||[],centers:[d.v]},r=>{c.busy="";c.pvd=(r.centers||[])[0]||null;render()},e=>{c.busy="";c.err=(e&&e.message)||"Couldn't build the preview.";render()})},
+    srvDo("chkCenterRemind",{do:"preview",deadline:c.dl||"",msg:c.msg||"",urgent:c.urgent!==false,nodue:!!c.nodue,batches:c.bsel||[],centers:[d.v]},r=>{c.busy="";c.pvd=(r.centers||[])[0]||null;render()},e=>{c.busy="";c.err=(e&&e.message)||"Couldn't build the preview.";render()})},
   crsend:()=>{crKeep();const c=UI.cr,ns=c.sel||[];if(!c.dl){toast("Pick the deadline date first.");return}
     if(!confirm("Send the reminder to "+ns.length+" center"+(ns.length===1?"":"s")+" now? The new hires with open items will get it in BCC."))return;
     c.busy="send";c.err="";c.res=null;render();
-    srvDo("chkCenterRemind",{do:"send",batches:c.bsel||[],deadline:c.dl,msg:c.msg||"",urgent:c.urgent!==false,centers:ns},r=>{c.res=r.result||[];toast("Done.");crLoad()},e=>{c.busy="";c.err=(e&&e.message)||"Couldn't send.";render()})}
+    srvDo("chkCenterRemind",{do:"send",batches:c.bsel||[],deadline:c.dl,msg:c.msg||"",urgent:c.urgent!==false,nodue:!!c.nodue,centers:ns},r=>{c.res=r.result||[];toast("Done.");crLoad()},e=>{c.busy="";c.err=(e&&e.message)||"Couldn't send.";render()})}
 });
 /* Saving a review: one click on Approve or Ask for a revision; the next task opens in place. */
 function tfBusy(on,b){UI.tfBusy=!!on;const p=document.getElementById("tfpanel");if(!p)return;
