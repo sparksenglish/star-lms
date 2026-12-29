@@ -61,7 +61,7 @@ const CSP = [
   "font-src 'self' data: https://fonts.gstatic.com",
   "img-src 'self' data: blob: https:",
   "media-src 'self' blob: https:",
-  "frame-src https:",
+  "frame-src 'self' https:",
   `connect-src 'self' ${apiOrigin} https://www.googleapis.com https://*.googleusercontent.com https://drive.google.com https://cdn.jsdelivr.net`,
   "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'self'"
 ].join('; ');

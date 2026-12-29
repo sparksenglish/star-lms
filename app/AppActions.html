@@ -71,6 +71,7 @@ const ACT={
      .finally(()=>{UI.quizBusy=false;render()})},
   reflect:d=>{const v=document.getElementById("refl").value.trim();if(!v){toast("Write your reflection first.");return}
     srvDo("reflect",{item:d.id,text:v},r=>{(DB.reflections[UI.uid]??={})[d.id]={text:v,at:r.at,fb:"",fbBy:"",fbAt:0};log(UI.uid,"Submitted reflection",d.id);toast("Reflection submitted.");render()})},
+  prac:d=>pracOpen(d.v),
   joined:d=>{const jb=document.querySelector('[data-act="joined"]');if(jb){if(jb.disabled)return;jb.disabled=true;jb.setAttribute("aria-busy","true");jb.innerHTML='<span class="spin" aria-hidden="true"></span> Saving\u2026 unlocking the next item'}
     srvDo("join",{item:d.id},r=>{const t=r.at||Date.now();((DB.joined??={})[UI.uid]??={})[d.id]=t;if(!TR(UI.uid,d.id))(DB.trainer[UI.uid]??={})[d.id]={att:"Joined (self-reported)",self:true,part:"",notes:"",by:UBY[UI.uid].name,at:t};log(UI.uid,"Confirmed joining",d.id);
     toast("Thanks for joining. The next item is unlocked.");const nx=nextItem(UI.uid);if(nx)ACT.open({id:nx.id});else render()},

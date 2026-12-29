@@ -33,7 +33,7 @@ const ITEMS=C0.items.filter(r=>SN[r.SessionID]).sort((a,b)=>SN[a.SessionID]-SN[b
 function mkItem(r){
   let code=String(r.Code==null?"":r.Code);if(/^\d+$/.test(code))code+=".0";
   const it={id:r.ItemID,s:SN[r.SessionID],code,title:String(r.Title||""),type:r.Type,dur:num(r.DurationMin,0),pre:sp(r.Prerequisites,/[,\s]+/),desc:String(r.Description||""),slides:r.SlidesURL||"",
-    rule:RULE_OF[r.CompletionRule]||r.CompletionRule,retake:r.RetakeRule||"",pass:num(r.PassPct,null),fmt:String(r.Format||""),from:num(r.BatchFrom,0),before:num(r.BatchBefore,0),rep:String(r.Replaces||""),chk:String(r.ChecklistItem||"").trim(),lib:libIdsOf(r.LibraryIDs),sid:String(r.SessionID||""),sv:SVER[r.SessionID]||false,time:String(r.Time||"").trim()};
+    rule:RULE_OF[r.CompletionRule]||r.CompletionRule,retake:r.RetakeRule||"",pass:num(r.PassPct,null),fmt:String(r.Format||""),from:num(r.BatchFrom,0),before:num(r.BatchBefore,0),rep:String(r.Replaces||""),chk:String(r.ChecklistItem||"").trim(),lib:libIdsOf(r.LibraryIDs),sid:String(r.SessionID||""),sv:SVER[r.SessionID]||false,time:String(r.Time||"").trim(),prac:(m=>m?(m[1]||"home"):"")(String(r.Format||"").trim().match(/^practice(?::\s*(\w+))?$/i)),film:/^video$/i.test(String(r.Format||"").trim())};
   if(CPMODE&&r.Type==="reflection"&&PMAP[r.ProgramID]==="psr"&&it.title==="Session reflection")it.title="Checkpoint reflection";
   if(r.MeetURL)it.meet=String(r.MeetURL);
   return it}
@@ -200,6 +200,8 @@ const durTxt=it=>fmtDur(itSecs(it));
 /* a step with a place in the timetable (Items.Time "09.00-09.10"): its time instead of its length */
 const whenTxt=it=>it.time||durTxt(it);
 const tmin=(it,end)=>{const m=/^\s*(\d{1,2})[.:](\d{2})\s*[-\u2013]\s*(\d{1,2})[.:](\d{2})/.exec(it&&it.time||"");return m?end?+m[3]*60+ +m[4]:+m[1]*60+ +m[2]:null};
+/* Settings OnboardingVenue "Name - full address": the name on the timetable, the address and a map link on each training page */
+const venue=()=>{const v=String((C0.settings||{}).OnboardingVenue||"").trim(),i=v.search(/\s+-\s+/);return {name:i<0?v:v.slice(0,i),addr:i<0?"":v.slice(i).replace(/^\s+-\s+/,""),map:v?"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(v):""}};
 const thm=n=>String(Math.floor(n/60)).padStart(2,"0")+"."+String(n%60).padStart(2,"0");
 const sessDur=n=>fmtDur(ITEMS.filter(i=>i.s===n).reduce((a,i)=>a+itSecs(i),0));
 const discBlock=id=>DISC[id]?`<div class="stack" style="gap:10px"><div class="eyebrow">Part 1 \u00b7 Safeguarding discussion (NH 03) \u00b7 think about your answers before the Meet</div>${DISC[id].map(g=>`<div class="case"><b>${esc(g.h)}</b><ol class="prompts" style="margin-top:6px">${g.items.map(q=>`<li>${esc(q)}</li>`).join("")}</ol></div>`).join("")}</div>`:"";
@@ -474,10 +476,14 @@ const psrOpen=u=>u==="PV"||(isPresale(u)&&onbDone(u));
 /* Academic Onboarding opens on the batch's Monday: Sessions 1\u20132 on Monday, Sessions 3\u20134 on Tuesday.
    Presale Readiness opens once Academic Onboarding is complete. */
 const needNames=b=>[...new Set(b.map(x=>short(BY[x])))];   /* steps to finish first, each name once */
-const openAt=(u,it)=>u==="PV"||cOf(it)!=="onb"?0:UBY[u].batch+(SB(it.s).day-1)*DAY;
+/* Settings OnboardingDates, one line per batch: batch Monday | Day 2 date | Day 1 Meet | Day 2 Meet. No line: Day 2 is Tuesday and the links are the steps' own. (onbDayAt in the server's util.js) */
+const onbLine=b=>{const mon=new Date(+b+7*36e5).toISOString().slice(0,10);return String((C0.settings||{}).OnboardingDates||"").split("\n").map(l=>l.split("|").map(s=>s.trim())).find(p=>p[0]===mon)||[]};
+const onbDayAt=(b,day)=>{const p=onbLine(b),d=day>1&&day<3&&/^\d{4}-\d{2}-\d{2}$/.test(p[1]||"")?Date.parse(p[1])-Date.parse(p[0]):(day-1)*DAY;return +b+d};
+const meetOf=(b,it)=>{const l=b&&it.time?onbLine(b)[SB(it.s).day+1]:"";return /^https:\/\/meet\.google\.com\//.test(l||"")?l:it.meet||""};
+const openAt=(u,it)=>u==="PV"||cOf(it)!=="onb"?0:onbDayAt(UBY[u].batch,SB(it.s).day);
 const timeLock=(u,it)=>Date.now()<openAt(u,it);
 const onbV2=u=>{const L=cSessU(u,"onb");return L.length>0&&L.every(S=>S.days)};
-const onbWhen=u=>onbV2(u)?"Day 1 opens on your batch's Monday and Day 2 on Tuesday.":"Sessions 1\u20132 open on your batch's Monday and Sessions 3\u20134 on Tuesday.";
+const onbWhen=u=>onbV2(u)?`Day 1 opens on ${dayTxt(UBY[u].batch)} and Day 2 on ${dayTxt(onbDayAt(UBY[u].batch,2))}.`:"Sessions 1\u20132 open on your batch's Monday and Sessions 3\u20134 on Tuesday.";
 const dayTxt=t=>dl(t,{weekday:"long",day:"numeric",month:"short"});
 const onbStarted=u=>u==="PV"||aoP(u)||Date.now()>=UBY[u].batch;
 /* A course opens when the course in its OpensAfter is complete (Presale: after Academic Onboarding), or on the batch Monday. */
@@ -486,9 +492,9 @@ const cOpen=(u,c)=>{if(c==="onb")return onbStarted(u);if(c==="psr")return psrOpe
 const best=(u,id)=>{const a=ATT(u,id);return a.length?Math.max(...a.map(x=>x.pct)):null};
 const latest=(u,id)=>{const a=ATT(u,id);return a.length?a[a.length-1]:null};
 const lastAct=u=>{const l=DB.log[u];return l&&l.length?Math.max(...l.map(x=>x.t)):null};
-const req=it=>it.type==="module"&&it.time?"Read every slide":it.rule==="passed_later"?"Pass "+pmLab(it)+" \u00b7 you can retake it later":it.rule==="self_confirmed"&&it.time?"In person or Google Meet":it.rule==="self_confirmed"?"Google Meet \u00b7 open it to join, then confirm":REQ[it.type];
+const req=it=>it.type==="module"&&it.film?"Watch to the end":it.type==="module"&&it.time?"Read every slide":it.rule==="passed_later"?"Pass "+pmLab(it)+" \u00b7 you can retake it later":it.rule==="self_confirmed"&&it.time?"In person or Google Meet":it.rule==="self_confirmed"?"Google Meet \u00b7 open it to join, then confirm":REQ[it.type];
 const REQ={reflection:"Write a short reflection",task:"Hand in your work",sim:"Role-play \u00b7 outcome recorded by trainer",live:"Google Meet \u00b7 attendance recorded, doesn't lock the LMS",discussion:"Google Meet \u00b7 attendance recorded, doesn't lock the LMS",module:"Listen to the end",pre_test:"One attempt \u00b7 no pass mark",post_test:"Pass 80% \u00b7 retake only if below",check:"Pass 80% \u00b7 unlimited retakes"};
-const KN=x=>x&&x.reading?"Reading slides":KIND[x&&x.type];
+const KN=x=>x&&x.film?"Video":x&&x.reading?"Reading slides":KIND[x&&x.type];
 const KIND={task:"Task",reflection:"Reflection",sim:"Simulation",live:"Live session",discussion:"Trainer discussion",module:"Slides with audio",practice:"Practice in your center",pre_test:"Pre-test",post_test:"Post-test",check:"Quiz"};
 
 const flags=u=>rm("fl|"+u,()=>flags0(u));

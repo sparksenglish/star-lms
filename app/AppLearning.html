@@ -373,6 +373,27 @@ function finishModule(){
    .catch(e=>toast(e.message||"Couldn't save. Check your connection and try again."))
    .finally(()=>{UI.finBusy=false;UI.finishing=null;render()});
 }
+/* The practice system (static/practice): a full-screen frame over STAR. Items.Format "Practice" or "Practice: lesson" (the part to open).
+   Finished parts are kept once, on the first practice step: Progress TrackIndex = one bit per part, SlidesCompleted = how many. */
+const PRAC_N=8,pracItem=u=>ITEMS.find(i=>i.prac&&i.type==="live"&&itFor(u,i)),pracRec=u=>{const it=pracItem(u),p=it&&(DB.progress[u]||{})[it.id];return {n:p&&p.heard||0,mask:p&&p.part||0}};
+const pracLinks=()=>{const o={};String((C0.settings||{}).PracticeLinks||"").split("\n").forEach(l=>{const m=l.match(/^\s*(\w+)\s*\|\s*(https:\/\/\S+)\s*$/);if(m)o[m[1]]=m[2]});return o};
+let PRAC=null;
+function pracSave(){const P=PRAC;if(!P||P.busy||P.u==="PV"||P.want===P.saved)return;P.busy=true;const m=P.want;
+  SRV.call("practice",{parts:m}).then(r=>{P.saved=m;P.tries=0;const it=pracItem(P.u);(DB.progress[P.u]??={})[it.id]=Object.assign({},(DB.progress[P.u]||{})[it.id],{part:r.parts,heard:r.n,done:r.done})})
+   .catch(e=>{P.tries=(P.tries||0)+1;if(P.tries===1)toast("Your finished part isn\u2019t saved yet. STAR tries again.");if(P.tries<6)setTimeout(()=>{P.busy=false;pracSave()},4000*P.tries);P.wait=P.tries<6})
+   .finally(()=>{if(!P.wait)P.busy=false;P.wait=false;if(P.want!==P.saved&&!P.busy&&!P.tries)pracSave();if(!P.el)render()})}
+function pracOpen(part){if(PRAC&&PRAC.el)return;const u=UI.uid||"PV",rec=u==="PV"?{mask:0}:pracRec(u),keep=PRAC&&PRAC.u===u?PRAC:null,mask=rec.mask|(keep?keep.want:0);
+  const el=document.createElement("div");el.className="pracbox";el.setAttribute("role","dialog");el.setAttribute("aria-modal","true");el.setAttribute("aria-label","Teacher practice system");
+  const P=PRAC=keep||{u,saved:rec.mask,want:rec.mask};P.el=el;P.from=document.activeElement;
+  window.STAR_PRACTICE={uid:u,part:part==="home"?"":part,mask,links:pracLinks(),done:m=>{P.want|=m;pracSave()},close:()=>pracClose()};
+  el.innerHTML='<iframe src="/practice/" title="Teacher practice system"></iframe>';document.body.append(el);document.documentElement.classList.add("pracon");
+  el.firstChild.onload=e=>e.target.contentWindow.focus();
+  try{history.pushState(history.state,"",location.href)}catch(e){}}
+function pracClose(back){const P=PRAC;if(!P||!P.el)return;P.el.remove();P.el=null;document.documentElement.classList.remove("pracon");if(!back)try{P.skip=true;history.back()}catch(e){}render()}
+/* Back closes the practice only: STAR's own page under it stays (before the listener in AppAddress) */
+addEventListener("popstate",e=>{const P=PRAC;if(!P)return;if(P.skip){P.skip=false;e.stopImmediatePropagation();return}if(P.el){e.stopImmediatePropagation();pracClose(true)}});
+function pracCard(u,it){if(!it.prac||!window.STAR_API)return "";const n=u==="PV"?0:pracRec(u).n,ls=it.prac==="lesson";
+  return `<div class="pracard"><div><b>${ls?"Practise writing a lesson plan":"Practise the systems yourself"}</b><span>${ls?"Follow the steps in a practice copy of the lesson plan template.":"SIS, CMCU, HashMicro, ClassDojo, pre-test and progress report. All students are made up, so mistakes are fine."}</span><span class="muted">${u==="PV"?"Teachers see their finished parts here.":n>=PRAC_N?"All "+PRAC_N+" parts done":n+" of "+PRAC_N+" parts done"}${n<PRAC_N?" \u00b7 you can continue after the training":""}</span></div><button class="btn ${n?"btn-g":"btn-y"}" data-act="prac" data-v="${it.prac}">${n&&!ls?"Continue the practice":"Open the practice"}</button></div>`}
 function meetView(u,it){
   if(it.type==="sim") return CPMODE&&cOf(it)==="psr"&&typeof demoView==="function"?demoView(u,it):simView(u,it);
   const r=TR(u,it.id), prompts=PROMPTS[it.id], refl=(DB.reflections[u]||{})[it.id];
@@ -380,12 +401,13 @@ function meetView(u,it){
     const p1=prompts?`<div><div class="eyebrow" style="margin-bottom:6px">${cs?"Part 1 \u00b7 Reflection on Session 1":"Discussion questions"}</div><ol class="prompts">${prompts.map(p=>`<li>${esc(p)}</li>`).join("")}</ol></div>`:"";
     const p2=discBlock(it.id)+(cs?`<div class="stack" style="gap:12px"><div class="eyebrow">${prompts||DISC[it.id]?"Part 2 \u00b7 ":""}${esc(CASE_LAB[it.id]||"Case studies")}</div>${cs.map((x,k)=>`<details class="case" ${k===0?"open":""}><summary><b>Scenario ${k+1}: ${esc(x.who)}</b></summary><div class="stack" style="gap:10px;margin-top:10px">${x.img?`<img class="slideimg" ${mimg(x.img)} alt="Scenario ${k+1}">`:""}<p style="margin:0;max-width:65ch">${esc(x.text)}</p><ol class="prompts">${x.qs.map(q=>`<li>${esc(q)}</li>`).join("")}</ol>${x.key?`<div class="note"><b>Answer key (trainer only)</b><div style="margin-top:4px">${esc(x.key)}</div></div>`:""}</div></details>`).join("")}</div>`:"");
     const how=it.time?`${esc(it.time)}, in person and on Google Meet. Participants click \u201cI\u2019m here\u201d to open the next step. Check them against the room and the Meet from Mark attendance.`:it.rule==="self_confirmed"?"Participants join the Meet and click \u201cI have joined\u201d to unlock the next item. Check them against the Meet afterwards from Mark attendance; your attendance record never re-locks anything.":"Mark the whole batch from Mark attendance, or one person on their page. Attendance is a record only and never locks the LMS; you can edit it any time.";
-    return `<section class="card stack">${previewHead(it)}<div class="note">${how}${it.meet?`<div style="margin-top:6px">Meet: <a href="${it.meet}" target="_blank" rel="noopener" class="num">${esc(it.meet.replace("https://",""))}</a></div>`:""}</div>${p1}${p2}${!p1&&!p2&&it.type==="discussion"?`<div class="note muted">Case study instructions will appear here once they\u2019re added.</div>`:""}${it.type==="discussion"?`<div class="note muted">Participants also see their own questions here. You can see everyone\u2019s questions on the Participants tab.</div>`:""}</section>`;}
+    return `<section class="card stack">${previewHead(it)}${pracCard(u,it)}<div class="note">${how}${it.meet?`<div style="margin-top:6px">Meet: <a href="${it.meet}" target="_blank" rel="noopener" class="num">${esc(it.meet.replace("https://",""))}</a></div>`:""}</div>${p1}${p2}${!p1&&!p2&&it.type==="discussion"?`<div class="note muted">Case study instructions will appear here once they\u2019re added.</div>`:""}${it.type==="discussion"?`<div class="note muted">Participants also see their own questions here. You can see everyone\u2019s questions on the Participants tab.</div>`:""}</section>`;}
   const join=it.meet?`<a class="btn btn-y" href="${it.meet}" target="_blank" rel="noopener">Join Google Meet \u2197</a>`:"";
   if(it.rule==="self_confirmed"&&it.time){   /* Onboarding version 2: an in-person training, with a Google Meet for participants outside Jabodetabek */
-    const ab=(DB.absent[u]||{})[it.id],at=(r&&r.at)||((DB.joined||{})[u]||{})[it.id],v=String((C0.settings||{}).OnboardingVenue||"");
+    const ab=(DB.absent[u]||{})[it.id],at=(r&&r.at)||((DB.joined||{})[u]||{})[it.id],v=venue(),mt=meetOf(UBY[u].batch,it);
     return `<section class="card stack">${itemHead(u,it)}
-     <div class="lvways"><div><b>In person</b><span>${v?esc(v):"The training room. Your trainer tells you the address."}</span></div><div><b>Outside Jabodetabek</b><span>Join on Google Meet.</span>${it.meet?`<a class="btn btn-g" href="${esc(it.meet)}" target="_blank" rel="noopener">Join Google Meet \u2197</a>`:`<span class="muted">The link comes soon.</span>`}</div></div>
+     <div class="lvways"><div><b>In person</b>${v.name?`<span><b>${esc(v.name)}</b>${v.addr?"<br>"+esc(v.addr):""}</span><a class="btn btn-g" href="${esc(v.map)}" target="_blank" rel="noopener">Open in Google Maps \u2197</a>`:`<span>The training room. Your trainer tells you the address.</span>`}</div><div><b>Outside Jabodetabek</b><span>Join on Google Meet.</span>${mt?`<a class="btn btn-g" href="${esc(mt)}" target="_blank" rel="noopener">Join Google Meet \u2197</a>`:`<span class="muted">The link comes soon.</span>`}</div></div>
+     ${pracCard(u,it)}
      ${at?`<div class="note"><b>You\u2019re checked in</b> \u00b7 ${fmt(at)}${r&&r.verified&&!ab?" \u00b7 confirmed by your trainer":""}</div>`:`<div class="note">When the training starts, press <b>I\u2019m here</b>. This opens the next step. Your trainer checks the attendance.</div>`}
      ${ab?`<div class="note" style="color:var(--bad)">Your trainer marked you absent. Please talk to your trainer.</div>`:""}
      ${at?"":`<div class="row"><button class="btn btn-y" data-act="joined" data-id="${it.id}">I\u2019m here</button></div>`}</section>`;
