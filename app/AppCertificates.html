@@ -9,11 +9,11 @@
      center's stages, Presale lists included; the monthly checks don't count). */
 const CERT_DEF=[
   {k:"AO",t:"Academic Onboarding",d:"For finishing the Academic Onboarding course.",
-   has:u=>myCourses(u).includes("onb")||aoP(u),ok:u=>aoP(u)||onbDone(u),how:"Finish every step of Academic Onboarding."},
+   has:u=>myCourses(u).includes("onb")||aoP(u),ok:u=>aoP(u)||onbAll(u),how:"Finish every step of Academic Onboarding and pass every post-test."},
   {k:"PR",t:"Presale Readiness",d:"For finishing the Presale Readiness course.",
    has:u=>myCourses(u).includes("psr"),ok:u=>psrDone(u),how:"Finish every step of Presale Readiness."},
   {k:"RC",t:"Regular Class Readiness",d:"For finishing Academic Onboarding and every step of your New Teacher checklist.",
-   has:u=>!!chkAud(u)&&chkAud(u)==="et",ok:u=>(aoP(u)||onbDone(u))&&certChkDone(u),how:"Pass Academic Onboarding and get every checklist step done."}];
+   has:u=>!!chkAud(u)&&chkAud(u)==="et",ok:u=>(aoP(u)||onbAll(u))&&certChkDone(u),how:"Pass Academic Onboarding and get every checklist step done."}];
 /* every required checklist step, later stages included, monthly checks left out */
 function certChkItems(u){return chkFor(u).filter(i=>i.req&&!chkAfter(u,i)&&!(i.stg||[]).every(s=>s==="monthly"))}
 function certChkDone(u){const L=certChkItems(u);return L.length>0&&L.every(i=>CHKCLOSED.has(chkSt(u,i)))}
@@ -61,7 +61,7 @@ async function certPdf(u,k){const c=CERT_DEF.find(x=>x.k===k);if(!c||!c.ok(u))re
 Object.assign(ACT,{certpdf:d=>{const k=d.v,b=btnBusy();certPdf(UI.uid,k).then(()=>{btnFree(b);toast("Certificate downloaded.")}).catch(()=>{btnFree(b);errToast("The certificate couldn't be made. Check your connection and try again.",()=>ACT.certpdf(d))})}});
 /* ---------- Grow in STAR Library (27 Dec 2026; connection plan step 1): after Academic Onboarding, a Home card, and once per
    device a pop-up (not when the ST Hub / SLSA pop-up is due, which comes first). Remembered on this device only. ---------- */
-const libGrowDue=u=>!!UBY[u]&&!UBY[u].weeklyOnly&&(aoP(u)||onbDone(u));
+const libGrowDue=u=>!!UBY[u]&&!UBY[u].weeklyOnly&&(aoP(u)||onbAll(u));
 const libSeenKey=u=>"star-libgrow-"+u;
 function libSeen(u){try{return localStorage.getItem(libSeenKey(u))==="1"}catch(e){return true}}
 const libGrowShow=u=>UI.lsec!=="profile"&&!UI.open&&libGrowDue(u)&&!libSeen(u)&&!(typeof hoShow==="function"&&hoShow(u))&&!(typeof hoDue==="function"&&hoDue(u)&&!UBY[u].slsaSeen&&!UBY[u].slsa);

@@ -7,7 +7,7 @@
 const SLSA_AFTER="ONB-4.3";
 const HANDOFF={
   ps:{name:"SLSA Teacher LMS",the:"the SLSA Teacher LMS",role:"Public Speaking Teacher",after:"NH 04 Post-Test passed",when:"after the NH 04 Post-Test",due:u=>BY[SLSA_AFTER]&&(aoP(u)||isDone(u,BY[SLSA_AFTER]))},
-  st:{name:"ST Hub",the:"ST Hub",role:"Senior Teacher",after:"Academic Onboarding complete",when:"after Academic Onboarding",due:u=>aoP(u)||onbDone(u)}};
+  st:{name:"ST Hub",the:"ST Hub",role:"Senior Teacher",after:"Academic Onboarding complete",when:"after Academic Onboarding",due:u=>aoP(u)||onbAll(u)}};
 HANDOFF.tl=Object.assign({},HANDOFF.st,{role:"Teacher Leader"});   /* 27 Dec 2026 (owner): Teacher Leaders also go to ST Hub, and both still do the New Teacher Pathway here */
 const hoOf=u=>HANDOFF[(UBY[u]||{}).type]||null;
 const hoDue=u=>{const H=hoOf(u);return !!(H&&H.due(u))};
@@ -17,7 +17,7 @@ const hoChip=u=>{const x=UBY[u],H=hoOf(u);return x&&H&&x.slsa?`<span class="chip
 const hoBtn=(u,lab)=>hoUrl(u)?`<a class="btn btn-y" href="${esc(hoUrl(u))}" target="_blank" rel="noopener" data-handoff="1">${esc(lab)} ↗</a>`:`<span class="muted">The link to ${esc((hoOf(u)||{}).the||"")} isn't set yet. Ask your trainer.</span>`;
 /* What is still open in STAR LMS when the pop-up shows. */
 function hoLeft(u){if(aoP(u))return [];
-  const its=lmsItems("onb",u).filter(i=>!isDone(u,i)&&i.rule!=="optional").map(i=>i.title),tk=TASKS.filter(t=>!taskSub(u,t.id)).map(t=>"Onboarding task: "+t.title);
+  const its=lmsItems("onb",u).filter(i=>!isDone(u,i)&&i.rule!=="optional").map(i=>i.title),tk=tasksOf(u).filter(t=>!taskSub(u,t.id)).map(t=>"Onboarding task: "+t.title);
   const k=typeof chkSum==="function"?chkSum(u):null;
   return its.concat(tk).concat(k&&!k.complete?[`Checklist (${k.done} of ${k.req} done)`]:[]).concat(myCourses(u).includes("psr")&&!psrDone(u)?["Presale Readiness"]:[])}
 /* Shown once, over the Home page, until the teacher presses one of the two buttons. */

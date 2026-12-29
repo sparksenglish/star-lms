@@ -24,7 +24,7 @@ function tkBlock(b){
 /* item views */
 function itemHead(u,it){
   const st=state(u,it),[c,l]=CHIP[st];
-  return `<div class="row"><div style="min-width:0"><div class="eyebrow">${esc(sFull(it.s))} \u00b7 ${KN(it)} \u00b7 ${durTxt(it)}</div><h2 style="margin-top:4px">${esc(it.title)}</h2></div>${st==="join"?"":`<span class="chip ${c} sp">${l}</span>`}</div>
+  return `<div class="row"><div style="min-width:0"><div class="eyebrow">${esc(sFull(it.s))} \u00b7 ${KN(it)} \u00b7 ${whenTxt(it)}</div><h2 style="margin-top:4px">${esc(it.title)}</h2></div>${st==="join"?"":`<span class="chip ${c} sp">${l}</span>`}</div>
   <p class="muted" style="margin:6px 0 0;max-width:62ch">${esc(it.desc)}</p>${libLinks(it.lib,"Read more:")}`;
 }
 function nextBtn(u,it){return ""}
@@ -34,7 +34,7 @@ function upNext(u,it){
   const nx=nextItem(u,cOf(it));if(!nx||nx.id===it.id)return "";   /* up next stays in the same course (11 Nov) */
   const lock=timeLock(u,nx),blk=blockers(u,nx).length;
   const go=lock?`<span class="upwhen">Opens ${esc(dayTxt(openAt(u,nx)))}</span>`:blk?"":`<button class="btn btn-y" data-act="open" data-id="${nx.id}">Continue <span aria-hidden="true">\u2192</span></button>`;
-  if(!isDone(u,it))return "";
+  if(!tried(u,it))return "";
   return `<nav class="upline" aria-label="Up next"><div class="uptxt"><small class="muted">Up next \u00b7 ${esc(sLab(nx.s))}</small><b>${esc(short(nx))}</b></div>${go}</nav>`;
 }
 /* Activity icons: Google Meet / trainer discussion = video camera, slides + audio = monitor with play, quiz = question mark. */
@@ -153,7 +153,7 @@ function previewCheck(q,i){
   return box(q.ta?"Quick check \u00b7 Teachers":"Quick check",`<b>${esc(q.q)}</b><div class="stack" style="gap:6px">${q.o.map((o,j)=>`<div class="opt" style="${j===q.a?"border-color:var(--ok);background:var(--ok-bg)":""}"><span>${j===q.a?"\u2713 ":""}${esc(o)}${q.fb&&q.fb[j]?`<span class="muted" style="display:block;font-size:12px;margin-top:2px">If chosen: ${esc(q.fb[j])}</span>`:""}</span></div>`).join("")}</div><div class="muted" style="font-size:12.5px">${esc(q.why)}</div>`)+taBox;
 }
 function quizPreview(it){
-  const qs=questions(it.id), rule={none:"One attempt, no pass mark.",until_pass:`Pass mark ${pmLab(it)}. Retake only while the latest score is below it.`,unlimited:`Pass mark ${pmLab(it)}. Unlimited retakes.`}[it.retake];
+  const qs=questions(it.id), rule={none:"One attempt, no pass mark.",until_pass:`Pass mark ${pmLab(it)}. Retake only while the latest score is below it.`,unlimited:`Pass mark ${pmLab(it)}. Unlimited retakes.`}[it.retake]+(it.rule==="passed_later"?" If you don't pass, you can go on and retake it later. Pass it before you claim your certificate.":"");
   return `<section class="card stack">${previewHead(it)}<div class="note">${rule} ${qs.length} questions.${qs[0].ph?" These are placeholders until the real questions are added.":""}</div>
    ${qs.map((q,k)=>`<div class="q"><b><span class="muted num">${k+1}.</span> ${esc(q.text)}</b><div class="stack" style="gap:6px">${q.opts.map((o,j)=>`<div class="opt" style="${j===q.ans?"border-color:var(--ok);background:var(--ok-bg)":""}"><span>${"ABCD"[j]}. ${esc(o)}${j===q.ans?" \u2713":""}</span></div>`).join("")}</div></div>`).join("")}</section>`;
 }
@@ -180,8 +180,8 @@ function contentView(embed){
   const c=UI.cc, ci=cItems(c);
   return (embed?`<p class="muted" style="margin:0">Trainer preview: everything is unlocked and nothing you do is recorded. Open any item to check it.</p>`:`<nav class="crumb"><button class="backpill" data-act="chome"><span aria-hidden="true">\u2190</span> Course content</button><span class="muted">/</span><b>${COURSE[c]}</b></nav>
   <section class="stack" style="gap:6px"><div class="eyebrow">${COURSE_INFO[c].tag} \u00b7 Trainer preview</div><h1>${COURSE[c]}</h1><p class="muted" style="margin:0">${cSess(c).length} sessions \u00b7 ${ci.length} items \u00b7 ${hm(secs(c))}. ${esc(ACCESS[c])} Everything is unlocked here and nothing you do is recorded.</p></section>`)+`
-  ${cSess(c).map(S=>{const its=ITEMS.filter(i=>i.s===S.n);return `<section class="card"><div class="eyebrow">Session ${sNo(S.n)} \u00b7 ${sessDur(S.n)}</div><h2 style="margin-top:4px">${esc(S.title)}</h2>${S.goal?`<p class="muted" style="margin:6px 0 0;max-width:70ch">${esc(S.goal)}</p>`:""}
-   <div class="items">${its.map(it=>`<button class="item" data-act="open" data-id="${it.id}">${itIcon(it,false)}<span style="min-width:0"><b>${esc(it.title)}</b><small>${KN(it)} \u00b7 ${durTxt(it)} \u00b7 ${esc(info(it))}${it.from?" \u00b7 required from the "+esc(fmtDay(it.from))+" batch":""}${it.before?" \u00b7 replaced from the "+esc(fmtDay(it.before))+" batch":""}</small></span><span class="chip">Preview</span></button>`).join("")}</div></section>`}).join("")}`;
+  ${cSess(c).slice().sort((a,b)=>b.from-a.from||a.n-b.n).map((S,k,L)=>{const its=ITEMS.filter(i=>i.s===S.n),vh=(S.from||S.before)&&(!k||L[k-1].from!==S.from||L[k-1].before!==S.before)?`<h2 class="cpver">${S.from?"From the batch of "+esc(longDay(S.from)):"Batches before "+esc(longDay(S.before))}</h2>`:"";return vh+`<section class="card"><div class="eyebrow">Session ${sNo(S.n)} \u00b7 ${sessDur(S.n)}</div><h2 style="margin-top:4px">${esc(S.title)}</h2>${S.goal?`<p class="muted" style="margin:6px 0 0;max-width:70ch">${esc(S.goal)}</p>`:""}
+   <div class="items">${its.map(it=>`<button class="item" data-act="open" data-id="${it.id}">${itIcon(it,false)}<span style="min-width:0"><b>${esc(it.title)}</b><small>${KN(it)} \u00b7 ${durTxt(it)} \u00b7 ${esc(info(it))}${it.time?" \u00b7 "+esc(it.time):""}${it.from&&!it.sv?" \u00b7 required from the "+esc(fmtDay(it.from))+" batch":""}${it.before&&!it.sv?" \u00b7 replaced from the "+esc(fmtDay(it.before))+" batch":""}</small></span><span class="chip">Preview</span></button>`).join("")}</div></section>`}).join("")}`;
 }
 /* built-in slide for modules without slide images */
 function pslide(part,i,N){
@@ -379,9 +379,17 @@ function meetView(u,it){
   if(u==="PV"){const cs=CASES[it.id];
     const p1=prompts?`<div><div class="eyebrow" style="margin-bottom:6px">${cs?"Part 1 \u00b7 Reflection on Session 1":"Discussion questions"}</div><ol class="prompts">${prompts.map(p=>`<li>${esc(p)}</li>`).join("")}</ol></div>`:"";
     const p2=discBlock(it.id)+(cs?`<div class="stack" style="gap:12px"><div class="eyebrow">${prompts||DISC[it.id]?"Part 2 \u00b7 ":""}${esc(CASE_LAB[it.id]||"Case studies")}</div>${cs.map((x,k)=>`<details class="case" ${k===0?"open":""}><summary><b>Scenario ${k+1}: ${esc(x.who)}</b></summary><div class="stack" style="gap:10px;margin-top:10px">${x.img?`<img class="slideimg" ${mimg(x.img)} alt="Scenario ${k+1}">`:""}<p style="margin:0;max-width:65ch">${esc(x.text)}</p><ol class="prompts">${x.qs.map(q=>`<li>${esc(q)}</li>`).join("")}</ol>${x.key?`<div class="note"><b>Answer key (trainer only)</b><div style="margin-top:4px">${esc(x.key)}</div></div>`:""}</div></details>`).join("")}</div>`:"");
-    const how=it.rule==="self_confirmed"?"Participants join the Meet and click \u201cI have joined\u201d to unlock the next item. Check them against the Meet afterwards from Mark attendance; your attendance record never re-locks anything.":"Mark the whole batch from Mark attendance, or one person on their page. Attendance is a record only and never locks the LMS; you can edit it any time.";
+    const how=it.time?`${esc(it.time)}, in person and on Google Meet. Participants click \u201cI\u2019m here\u201d to open the next step. Check them against the room and the Meet from Mark attendance.`:it.rule==="self_confirmed"?"Participants join the Meet and click \u201cI have joined\u201d to unlock the next item. Check them against the Meet afterwards from Mark attendance; your attendance record never re-locks anything.":"Mark the whole batch from Mark attendance, or one person on their page. Attendance is a record only and never locks the LMS; you can edit it any time.";
     return `<section class="card stack">${previewHead(it)}<div class="note">${how}${it.meet?`<div style="margin-top:6px">Meet: <a href="${it.meet}" target="_blank" rel="noopener" class="num">${esc(it.meet.replace("https://",""))}</a></div>`:""}</div>${p1}${p2}${!p1&&!p2&&it.type==="discussion"?`<div class="note muted">Case study instructions will appear here once they\u2019re added.</div>`:""}${it.type==="discussion"?`<div class="note muted">Participants also see their own questions here. You can see everyone\u2019s questions on the Participants tab.</div>`:""}</section>`;}
   const join=it.meet?`<a class="btn btn-y" href="${it.meet}" target="_blank" rel="noopener">Join Google Meet \u2197</a>`:"";
+  if(it.rule==="self_confirmed"&&it.time){   /* Onboarding version 2: an in-person training, with a Google Meet for participants outside Jabodetabek */
+    const ab=(DB.absent[u]||{})[it.id],at=(r&&r.at)||((DB.joined||{})[u]||{})[it.id],v=String((C0.settings||{}).OnboardingVenue||"");
+    return `<section class="card stack">${itemHead(u,it)}
+     <div class="lvways"><div><b>In person</b><span>${v?esc(v):"The training room. Your trainer tells you the address."}</span></div><div><b>Outside Jabodetabek</b><span>Join on Google Meet.</span>${it.meet?`<a class="btn btn-g" href="${esc(it.meet)}" target="_blank" rel="noopener">Join Google Meet \u2197</a>`:`<span class="muted">The link comes soon.</span>`}</div></div>
+     ${at?`<div class="note"><b>You\u2019re checked in</b> \u00b7 ${fmt(at)}${r&&r.verified&&!ab?" \u00b7 confirmed by your trainer":""}</div>`:`<div class="note">When the training starts, press <b>I\u2019m here</b>. This opens the next step. Your trainer checks the attendance.</div>`}
+     ${ab?`<div class="note" style="color:var(--bad)">Your trainer marked you absent. Please talk to your trainer.</div>`:""}
+     ${at?"":`<div class="row"><button class="btn btn-y" data-act="joined" data-id="${it.id}">I\u2019m here</button></div>`}</section>`;
+  }
   if(it.rule==="self_confirmed"){
     const ab=(DB.absent[u]||{})[it.id], jn=((DB.joined||{})[u]||{})[it.id];
     const b2=r?`<div class="note"><b>Joined</b> \u00b7 you confirmed on ${fmt(r.at)}${r.verified&&!ab?" \u00b7 verified by your trainer":""}${ab?`<div style="margin-top:6px;color:var(--bad)">Your trainer didn\u2019t see you in the Meet. Please check with your trainer.</div>`:""}</div><div class="row">${join}${nextBtn(u,it)}</div>`

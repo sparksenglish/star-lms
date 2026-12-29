@@ -283,7 +283,7 @@ const ACT={
     if(!on&&d.c==="onb"&&USERS.some(u=>u.trainer===t.id)){const k=USERS.filter(u=>u.trainer===t.id).length;if(!confirm(t.name+" has "+k+" onboarding participant"+(k>1?"s":"")+". Remove Academic Onboarding anyway? Reassign them in Participants afterwards.")){e.target.checked=true;return}}
     const next=on?ALLC.filter(c=>cs.includes(c)||c===d.c):cs.filter(c=>c!==d.c);
     srvDo("trainerUpdate",{id:t.id,courses:next},r=>{mergeTrainer(r.trainer);toast(t.name+": "+r.trainer.courses.map(c=>COURSE[c]).join(", ")+".");render()},x=>{toast(x.message||"Couldn't save.");render()})},
-  stmeet:()=>{let bad=0;const links={};for(const it of ITEMS.filter(i=>i.meet)){const el=document.getElementById("mt-"+it.id);if(!el)continue;const v=el.value.trim();if(!/^https:\/\/meet\.google\.com\/\S+$/.test(v)){bad++;continue}if(v!==it.meet)links[it.id]=v}
+  stmeet:()=>{let bad=0;const links={};for(const it of ITEMS.filter(i=>i.meet||i.time&&i.type==="live")){const el=document.getElementById("mt-"+it.id);if(!el)continue;const v=el.value.trim();if(!v&&!it.meet)continue;if(!/^https:\/\/meet\.google\.com\/\S+$/.test(v)){bad++;continue}if(v!==it.meet)links[it.id]=v}
     if(bad){toast(bad+" link"+(bad>1?"s are":" is")+" not a Google Meet link. Nothing was saved.");return}
     if(!Object.keys(links).length){toast("No changes.");return}
     srvDo("meetLinks",{links},r=>{for(const id in r.saved)BY[id].meet=r.saved[id];toast("Saved "+r.n+" link"+(r.n>1?"s":"")+". Participants see them from their next sign-in.");render()})},

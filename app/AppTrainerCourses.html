@@ -15,7 +15,8 @@ const enrolled=(mine,c)=>{const me=meT();return mine.filter(u=>myCourses(u.id).i
 const REP_PAIRS={onb:[["NH 01 Sparks Ecosystem","ONB-1.4","ONB-1.6"],["NH 02 Persona & Culture Awareness","ONB-2.1","ONB-2.3"],["NH 03 Sparks Conduct & Safeguarding","ONB-3.1","ONB-3.3"],["NH 04 Sparks Way of Teaching","ONB-4.1","ONB-4.3"]],psr:[["Presale Readiness","PSR-1.1","PSR-5.1"]]};
 const REP_TITLE={onb:["Onboarding Training Report","Onboarding Program"],psr:["Presale Readiness Training Report","Presale Readiness Program"]};
 /* Any other course: one row per session (its pre-test and its post-test or check), titles from the course name. */
-const repPairs=c=>REP_PAIRS[c]||cSess(c).map(S=>{const its=ITEMS.filter(i=>i.s===S.n),pre=its.find(i=>i.type==="pre_test"),post=its.find(i=>i.type==="post_test")||its.find(i=>i.retake&&i.type!=="pre_test");return [S.title,pre?pre.id:"",post?post.id:""]}).filter(p=>p[1]||p[2]);
+/* Onboarding version 2: one row per pre-test and the post-test after it */
+const repPairs=(c,b)=>c==="onb"&&cSessB(c,b).some(S=>S.days)?cItems(c).filter(i=>i.type==="pre_test"&&inB(i,b)).map(p=>{const L=cItems(c).filter(i=>i.s===p.s),x=L.slice(L.indexOf(p)+1).find(i=>i.type==="post_test");return [p.title.replace(/ Pre-Test/i,""),p.id,x?x.id:""]}):REP_PAIRS[c]||cSess(c).map(S=>{const its=ITEMS.filter(i=>i.s===S.n),pre=its.find(i=>i.type==="pre_test"),post=its.find(i=>i.type==="post_test")||its.find(i=>i.retake&&i.type!=="pre_test");return [S.title,pre?pre.id:"",post?post.id:""]}).filter(p=>p[1]||p[2]);
 const repTitle=c=>REP_TITLE[c]||[COURSE[c]+" Training Report",COURSE[c]+" Program"];
 const pts=r=>r?{s:r.score*10,m:r.max*10,p:r.score/r.max*100}:null;
 const preRec=(u,id)=>{const a=ATT(u,id);return a.length?a[0]:null};
@@ -28,19 +29,20 @@ const repTestAcc=u=>[u.center,u.ojt].some(x=>/^se-?\s*test$/i.test(String(x||"")
 function repData(me,mine,c,b){
   const list=enrolled(mine,c).filter(u=>String(u.batch)===String(b)&&!repTestAcc(u)).sort((x,y)=>x.name.localeCompare(y.name)), n=list.length, pc=x=>n?Math.round(x/n*100):0, key=c+":"+b;
   const wk=isoWeek(+b), [title,prog]=repTitle(c);
-  const sessions=cSess(c).map(S=>{const d=c==="onb"?dayTxt(+b+(S.n>=3?DAY:0)):"";return repNote(`rep:${key}:sess${S.n}`,`Session ${sNo(S.n)} \u2014 ${S.title}${d?" \u2022 "+d:""}`)});
-  const meets=cItems(c).filter(i=>(i.rule==="trainer_marked"||i.rule==="self_confirmed")&&i.type!=="sim");
-  const pres=repPairs(c).map(p=>p[1]), posts=repPairs(c).map(p=>p[2]);
+  const SL=cSessB(c,b),TK=tasksB(b),v2=c==="onb"&&SL.some(S=>S.days);
+  const sessions=SL.map(S=>{const d=c==="onb"?dayTxt(+b+(S.day-1)*DAY):"";return repNote(`rep:${key}:sess${S.n}`,`Session ${sNo(S.n)} \u2014 ${S.title}${d?" \u2022 "+d:""}`)});
+  const meets=cItems(c).filter(i=>(i.rule==="trainer_marked"||i.rule==="self_confirmed")&&i.type!=="sim"&&inB(i,b));
+  const pres=repPairs(c,b).map(p=>p[1]), posts=repPairs(c,b).map(p=>p[2]);
   const preDone=list.filter(u=>pres.every(id=>ATT(u.id,id).length)).length, postDone=list.filter(u=>posts.every(id=>ATT(u.id,id).some(x=>x.passed))).length;
-  const done=list.filter(u=>c==="onb"?onbDone(u.id):!nextItem(u.id,c)).length, tk=list.filter(u=>tasksDone(u.id)).length;
+  const done=list.filter(u=>c==="onb"?onbAll(u.id):!nextItem(u.id,c)).length, tk=list.filter(u=>tasksDone(u.id)).length;
   /* Academic Onboarding: the report goes out mid-week, before the Sunday task deadline, so the first tile counts the 4 online sessions attended (owner, 18 Dec 2026). */
   const online=list.filter(u=>meets.length&&meets.every(it=>isDone(u.id,it))).length;
-  const tiles=c==="onb"?[[`${online}/${n}`,`Completed Online Onboarding Training (${pc(online)}%)`],[`${preDone}/${n}`,`All pre-tests done (${pc(preDone)}%)`],[`${postDone}/${n}`,`All post-tests passed (${pc(postDone)}%)`],[`${tk}/${n}`,`All onboarding tasks submitted (${pc(tk)}%)`]]
+  const tiles=c==="onb"?[[`${online}/${n}`,`${v2?"Attended every training":"Completed Online Onboarding Training"} (${pc(online)}%)`],[`${preDone}/${n}`,`All pre-tests done (${pc(preDone)}%)`],[`${postDone}/${n}`,`All post-tests passed (${pc(postDone)}%)`],...(TK.length?[[`${tk}/${n}`,`All onboarding tasks submitted (${pc(tk)}%)`]]:[])]
     :c==="psr"?[[`${done}/${n}`,`Cleared for presale (${pc(done)}%)`],[`${preDone}/${n}`,`Pre-test done (${pc(preDone)}%)`],[`${postDone}/${n}`,`Post-test passed (${pc(postDone)}%)`]]
     :[[`${done}/${n}`,`Completed (${pc(done)}%)`],[`${list.filter(u=>doneCount(u.id,c)>0).length}/${n}`,"Started"]];
   const meetRows=meets.map(it=>{const att=list.filter(u=>isDone(u.id,it)).length, act=list.filter(u=>TR(u.id,it.id)?.part==="Active").length, ab=list.filter(u=>(DB.absent[u.id]||{})[it.id]).length;
     return [it.code+" "+it.title,`${att}/${n} (${pc(att)}%)`,it.rule==="self_confirmed"&&!act?"\u2014":`${act}/${n} (${pc(act)}%)`,String(ab)]});
-  const modules=repPairs(c).map(([name,pre,post],i)=>{
+  const modules=repPairs(c,b).map(([name,pre,post],i)=>{
     const rows=list.map(u=>({u,a:pts(preRec(u.id,pre)),b:pts(bestRec(u.id,post))}));
     const A=rows.filter(r=>r.a),B=rows.filter(r=>r.b),P=rows.filter(r=>r.a&&r.b), f0=A[0]?A[0].a:B[0]?B[0].b:null, max=f0?f0.m:questions(pre).length*10;
     const avg=(xs,f)=>xs.length?xs.reduce((s,x)=>s+f(x),0)/xs.length:null, st=(xs,f)=>xs.length?{avg:avg(xs,f),hi:Math.max(...xs.map(f)),lo:Math.min(...xs.map(f))}:null;
@@ -51,10 +53,10 @@ function repData(me,mine,c,b){
     return {name,max,nk:`rep:${key}:${i}`,text:repNote(`rep:${key}:${i}`,auto),summary:[sum("Pre-test",sa),sum("Post-test",sb)],
       improve:P.length?`Average improvement: ${gain>=0?"+":""}${f1(gain)} points (${gp>=0?"+":""}${f1(gp)} percentage points)`:"",
       rows:rows.map((r,k)=>[String(k+1),r.u.name,r.u.path+(r.u.emp?" \u2014 "+r.u.emp:""),r.u.center,r.a?String(r.a.s):"\u2014",r.b?String(r.b.s):"\u2014",r.a&&r.b?(r.b.s-r.a.s>=0?"+":"")+(r.b.s-r.a.s):"\u2014"])}});
-  const checks=cItems(c).filter(i=>i.type==="check").map(it=>{const sc=list.map(u=>best(u.id,it.id)).filter(x=>x!=null);return [it.title,`${sc.length}/${n}`,sc.length?f1(sc.reduce((a,b)=>a+b,0)/sc.length)+"%":"\u2014",sc.length?Math.max(...sc)+"%":"\u2014",sc.length?Math.min(...sc)+"%":"\u2014"]});
-  const tasks=c==="onb"?list.map((u,i)=>[String(i+1),u.name,...TASKS.map(t=>{const x=taskSub(u.id,t.id);return x?`\u2713 ${fmtDay(x.at)}${x.at>taskDue(u.id)?" (late)":""}`:Date.now()>taskDue(u.id)?"Overdue":"Not yet"})]):[];
+  const checks=cItems(c).filter(i=>i.type==="check"&&inB(i,b)).map(it=>{const sc=list.map(u=>best(u.id,it.id)).filter(x=>x!=null);return [it.title,`${sc.length}/${n}`,sc.length?f1(sc.reduce((a,b)=>a+b,0)/sc.length)+"%":"\u2014",sc.length?Math.max(...sc)+"%":"\u2014",sc.length?Math.min(...sc)+"%":"\u2014"]});
+  const tasks=c==="onb"&&TK.length?list.map((u,i)=>[String(i+1),u.name,...TK.map(t=>{const x=taskSub(u.id,t.id);return x?`\u2713 ${fmtDay(x.at)}${x.at>taskDue(u.id)?" (late)":""}`:Date.now()>taskDue(u.id)?"Overdue":"Not yet"})]):[];
   const notes=repNote(`rep:${key}:notes`,REP_NOTES_HINT);
-  return {c,b,key,n,me,title,prog,wk,date:longDay(+b),sessions,tiles,meetRows,modules,checks,tasks,due:n?fmtDay(taskDue(list[0].id)):"\u2014",
+  return {c,b,key,n,me,title,prog,wk,date:longDay(+b),sessions,TK,sesN:SL.map(S=>S.n),tiles,meetRows,modules,checks,tasks,due:n?fmtDay(taskDue(list[0].id)):"\u2014",
     header:`Sparks English \u00b7 ${title.replace(" Training Report","").replace(" Report","")} Report \u00b7 Batch ${wk}`,notesKey:`rep:${key}:notes`,notes,hasNotes:!!notes.trim()&&notes.trim()!==REP_NOTES_HINT};
 }
 const rtab=(head,rows,cls)=>`<div class="tbl"><table class="rtbl ${cls||""}"><thead><tr>${head.map(h=>`<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
@@ -65,16 +67,16 @@ function reportView(me,mine,c,b){
   <section class="card stack noprint"><div class="row" style="align-items:flex-start"><div><div class="eyebrow">Batch report</div><h2 style="margin-top:4px">${esc(COURSE[c])} \u00b7 ${esc(batchLab(b))}</h2><p class="muted" style="margin:4px 0 0;font-size:13px">Numbers fill in from the batch's records. Click the session lines, any summary paragraph or the notes box to edit them. <b>Create Google Doc</b> saves the report straight into the Batch Reports folder in the onboarding Drive, ready to edit.</p></div>
    <div class="row sp"><button class="btn btn-y" data-act="remopen" data-c="${c}" data-b="${b}" ${UI.rem&&UI.rem.key===R.key?"disabled":""}>Email the report</button><button class="btn btn-g" data-act="repgdoc" data-c="${c}" data-b="${b}" ${UI.repBusy?"disabled":""}>${UI.repBusy?"Creating Google Doc\u2026":(DB.repDocs||{})[R.key]?"Create a new Google Doc":"Create Google Doc"}</button><button class="btn btn-g" data-act="repdocx" data-c="${c}" data-b="${b}">Download Word (.docx)</button><button class="btn btn-g" data-act="print">Print / Save as PDF</button></div></div>${repDocStatus(R.key)}${remPanel(R)}</section>
   <section class="card rep repcover"><div class="rc-brand">SPARKS ENGLISH</div><div class="rc-sub">Learning &amp; Development Division</div><div class="rc-title">${esc(R.title)}</div><div class="rc-sub">Batch ${R.wk} ${esc(R.prog)}</div><div class="rc-sub">${esc(R.date)}</div>
-   <div class="rc-h">Sessions Covered</div>${R.sessions.map((x,i)=>`<div class="rc-sess" contenteditable="true" data-repnote="rep:${R.key}:sess${cSess(c)[i].n}" title="Click to edit (add the time)">${esc(x)}</div>`).join("")}
+   <div class="rc-h">Sessions Covered</div>${R.sessions.map((x,i)=>`<div class="rc-sess" contenteditable="true" data-repnote="rep:${R.key}:sess${R.sesN[i]}" title="Click to edit (add the time)">${esc(x)}</div>`).join("")}
    <div class="rc-foot">Prepared by ${esc(me.prepBy||me.name)} \u00b7 ${R.n} participant${R.n===1?"":"s"}</div></section>
   <section class="card stack rep"><h2>Participation Overview</h2><div class="rtiles">${R.tiles.map(([v,l])=>`<div class="rtile"><b class="num">${v}</b><span>${esc(l)}</span></div>`).join("")}</div>
-   ${R.meetRows.length?rtab(["Google Meet session","Attended / registered","Active participation","Marked absent"],R.meetRows):""}</section>
+   ${R.meetRows.length?rtab(["Live session","Attended / registered","Active participation","Marked absent"],R.meetRows):""}</section>
   ${R.modules.map(m=>`<section class="card stack rep"><h2>Learning Outcome \u00b7 ${esc(m.name)}</h2>
    <div><div class="rsub">Assessment Summary</div>${rtab(["Assessment","Average score","Highest","Lowest"],m.summary)}${m.improve?`<p style="margin:8px 0 0"><b><i>${esc(m.improve)}</i></b></p>`:""}</div>
    <div class="repnote" contenteditable="true" data-repnote="${m.nk}" title="Click to edit">${esc(m.text)}</div>
    <div><div class="rsub">Individual Assessment Results</div>${rtab(["No.","Participant","Position","Center",`Pre-test (/${m.max})`,`Post-test (/${m.max})`,"Improvement"],m.rows)}</div></section>`).join("")}
   ${R.checks.length?`<section class="card stack rep"><h2>Quizzes</h2>${rtab(["Check","Done","Average (best)","Highest","Lowest"],R.checks)}</section>`:""}
-  ${c==="onb"?`<section class="card stack rep"><h2>Onboarding Tasks</h2>${rtab(["No.","Participant",...TASKS.map(t=>t.title)],R.tasks)}<p class="muted" style="margin:0;font-size:12.5px">Due ${esc(R.due)} (Sunday of the batch week).</p></section>`:""}
+  ${c==="onb"&&R.TK.length?`<section class="card stack rep"><h2>Onboarding Tasks</h2>${rtab(["No.","Participant",...R.TK.map(t=>t.title)],R.tasks)}<p class="muted" style="margin:0;font-size:12.5px">Due ${esc(R.due)} (Sunday of the batch week).</p></section>`:""}
   <section class="card stack rep${R.hasNotes?"":" noprint"}"><h2>Trainer Notes and Recommendations</h2><div class="repnote" contenteditable="true" data-repnote="${R.notesKey}" title="Click to edit">${esc(R.notes)}</div><p class="muted repnh" style="margin:0;font-size:12.5px" ${R.hasNotes?"hidden":""}>While this box has no notes, this part is left out of the PDF, Word file, Google Doc and email.</p></section>`;
 }
 /* The notes box's starting text: a report whose notes are still this (or empty) leaves the section out (owner, 18 Dec 2026). */
@@ -152,14 +154,14 @@ async function buildDocx(D,R){
     H("Participation Overview"),
     new Table({width:{size:100,type:WidthType.PERCENTAGE},rows:[new TableRow({children:R.tiles.map(([v,l])=>new TableCell({margins:{top:120,bottom:120,left:80,right:80},children:[new Paragraph({alignment:AlignmentType.CENTER,children:[new TextRun({text:v,bold:true,size:36})]}),new Paragraph({alignment:AlignmentType.CENTER,children:[new TextRun({text:l,size:18})]})]}))})]}),
     P("",{after:120})];
-  if(R.meetRows.length) kids.push(T(["Google Meet session","Attended / registered","Active participation","Marked absent"],R.meetRows,[0]));
+  if(R.meetRows.length) kids.push(T(["Live session","Attended / registered","Active participation","Marked absent"],R.meetRows,[0]));
   for(const m of R.modules){
     kids.push(H(`Learning Outcome \u00b7 ${m.name}`),SH("Assessment Summary"),T(["Assessment","Average score","Highest","Lowest"],m.summary,[]));
     if(m.improve) kids.push(P(m.improve,{b:true,i:true,before:120}));
     kids.push(P(m.text,{before:120,after:160}),SH("Individual Assessment Results"),T(["No.","Participant","Position","Center",`Pre-test (/${m.max})`,`Post-test (/${m.max})`,"Improvement"],m.rows,[1],[6,24,20,17,11,11,11]));
   }
   if(R.checks.length) kids.push(H("Quizzes"),T(["Check","Done","Average (best)","Highest","Lowest"],R.checks,[0]));
-  if(R.c==="onb"){kids.push(H("Onboarding Tasks"),T(["No.","Participant",...TASKS.map(t=>t.title)],R.tasks),P(`Due ${R.due} (Sunday of the batch week).`,{sz:18,color:"5A6E62",before:80}));}
+  if(R.c==="onb"&&R.TK.length){kids.push(H("Onboarding Tasks"),T(["No.","Participant",...R.TK.map(t=>t.title)],R.tasks),P(`Due ${R.due} (Sunday of the batch week).`,{sz:18,color:"5A6E62",before:80}));}
   if(R.hasNotes)kids.push(H("Trainer Notes and Recommendations"),P(R.notes));
   const doc=new Document({creator:"STAR LMS",title:`${R.title} \u00b7 Batch ${R.wk}`,styles:{default:{document:{run:{font:"Poppins",size:20}}}},
     sections:[{headers:{default:new Header({children:[new Paragraph({alignment:AlignmentType.RIGHT,children:[new TextRun({text:R.header,italics:true,size:16})]})]})},children:kids}]});
@@ -187,7 +189,7 @@ const cStats=(list,c)=>{const s={n:list.length,done:0,progress:0,new:0,locked:0,
 const statLine=(k,v,cls)=>`<div class="srow"><span>${k}</span><b class="num ${cls||""}">${v}</b></div>`;
 function coursesHome(me,mine,batches){
   const card=c=>{const I=COURSE_INFO[c], list=enrolled(mine,c), s=cStats(list,c), bs=new Set(list.map(u=>u.batch)).size;
-    return `<article class="ccard"><button class="cbanner ${I.cls}" data-act="tcourse" data-v="${c}" aria-label="Open ${COURSE[c]}">${courseThumb(c,null,"cthumb")}<span class="ctag">${I.tag}</span><span class="ctitle">${COURSE[c]}</span><span class="csub num">${s.n} teacher${s.n===1?"":"s"} \u00b7 ${bs} batch${bs===1?"":"es"}</span><span class="cwho">${cSess(c).length} sessions \u00b7 ${lmsItems(c).length} items</span></button>
+    return `<article class="ccard"><button class="cbanner ${I.cls}" data-act="tcourse" data-v="${c}" aria-label="Open ${COURSE[c]}">${courseThumb(c,null,"cthumb")}<span class="ctag">${I.tag}</span><span class="ctitle">${COURSE[c]}</span><span class="csub num">${s.n} teacher${s.n===1?"":"s"} \u00b7 ${bs} batch${bs===1?"":"es"}</span><span class="cwho">${cSess(c).filter(S=>inB(S,batchStart(Date.now()))).length} sessions \u00b7 ${lmsItems(c).filter(i=>!i.sv||inB(i,batchStart(Date.now()))).length} items</span></button>
      <div class="cbody"><div class="row" style="gap:10px"><div class="bar lightbar" style="flex:1;height:6px"><i style="width:${s.avg}%"></i></div><small class="num muted">${s.avg}% avg</small></div>
       <div class="stack" style="gap:2px">${statLine("Completed",s.done)}${statLine("In progress",s.progress)}${statLine("Not started",s.new)}${s.locked?statLine("Not open yet (in onboarding)",s.locked,"muted"):""}${statLine("To record",s.wait,s.wait?"t-wait":"")}${statLine("Needs attention",s.attention,s.attention?"t-bad":"")}${statLine("Open questions",s.q)}</div></div>
      <div class="cfoot"><span class="muted" style="font-size:12.5px">${s.follow?`${s.follow} to follow up`:"All on track"}</span><button class="btn btn-n sp" data-act="tcourse" data-v="${c}">Open course \u2192</button></div></article>`};
@@ -241,13 +243,13 @@ const ATT_ITEMS=()=>ITEMS.filter(i=>(i.rule==="trainer_marked"||i.rule==="self_c
 /* Welcome Session: participants confirm themselves; the trainer verifies against the Meet. */
 /* Trainer's attendance record for a Meet session (separate from the participant's own "I have joined"). */
 const attChip=(u,it)=>{if(!isAttIt(it)&&it.rule!=="self_confirmed")return null;const r=TR(u,it.id),ab=(DB.absent[u]||{})[it.id];
-  if(r)return r.self&&!r.verified?["c-wait","Said they joined",true]:["c-done","Attended",true];
+  if(r)return r.self&&!r.verified?["c-wait",it.time?"Pressed I\u2019m here":"Said they joined",true]:["c-done","Attended",true];
   if(ab)return ["c-bad","Absent",true];return ["","Attendance not marked",false]};
 const attState=(u,it)=>{const r=TR(u,it.id);if(r)return it.rule==="self_confirmed"&&r.self&&!r.verified?"verify":"done";return "wait"};
 function attendanceCard(me,mine,batches,course){
-  const A=UI.att, its=ATT_ITEMS().filter(i=>!course||cOf(i)===course);
+  const A=UI.att, its=ATT_ITEMS().filter(i=>(!course||cOf(i)===course)&&(A.batch==="all"?!i.sv||mine.some(u=>itFor(u.id,i)):inB(i,A.batch)));
   if(A.item&&!its.some(i=>i.id===A.item))A.item=null;
-  const inPool=(it,b)=>(b==="all"?mine:mine.filter(u=>String(u.batch)===b)).filter(u=>myCourses(u.id).includes(cOf(it)));
+  const inPool=(it,b)=>(b==="all"?mine:mine.filter(u=>String(u.batch)===b)).filter(u=>myCourses(u.id).includes(cOf(it))&&(!it.sv||itFor(u.id,it)));
   const waitN=(it,b)=>inPool(it,b).filter(u=>["wait","verify"].includes(attState(u.id,it))).length;
   if(!A.item){const best=its.map(it=>[it,waitN(it,A.batch)]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1])[0];A.item=(best?best[0]:its[0]).id}
   const it=BY[A.item], pool=inPool(it,A.batch);
@@ -257,12 +259,12 @@ function attendanceCard(me,mine,batches,course){
   const row=({u,st})=>{const r=TR(u.id,it.id),ab=(DB.absent[u.id]||{})[it.id];
     const who=`<b style="font-weight:600">${esc(u.name)}</b><div class="muted" style="font-size:12px">${esc(u.center)} \u00b7 ${esc(accessTxt(u.id))}</div>`;
     const sel=v=>r&&r.part===v?"selected":"";
-    return `<tr><td><input type="checkbox" name="attu" value="${u.id}" ${st!=="wait"?"checked":""} aria-label="${esc(u.name)} attended"></td><td>${who}${st==="done"?`<div style="font-size:12px;margin-top:2px"><span class="chip c-done">${r.self?"Joined \u00b7 verified":"Attended"}</span> <span class="muted">${r.self?"verified "+fmt(r.vat||r.at):"marked "+fmt(r.at)}</span></div>`:""}${st==="verify"?`<div style="font-size:12px;margin-top:2px"><span class="chip c-wait">Said they joined \u00b7 ${fmt(r.at)}</span></div>`:self?`<div class="muted" style="font-size:12px">Hasn't confirmed in STAR LMS yet</div>`:""}${ab?`<div style="font-size:12px;color:var(--bad)">Marked absent ${fmt(ab.at)}</div>`:""}</td>
+    return `<tr><td><input type="checkbox" name="attu" value="${u.id}" ${st!=="wait"?"checked":""} aria-label="${esc(u.name)} attended"></td><td>${who}${st==="done"?`<div style="font-size:12px;margin-top:2px"><span class="chip c-done">${r.self?"Joined \u00b7 verified":"Attended"}</span> <span class="muted">${r.self?"verified "+fmt(r.vat||r.at):"marked "+fmt(r.at)}</span></div>`:""}${st==="verify"?`<div style="font-size:12px;margin-top:2px"><span class="chip c-wait">${it.time?"Pressed I\u2019m here":"Said they joined"} \u00b7 ${fmt(r.at)}</span></div>`:self?`<div class="muted" style="font-size:12px">Hasn't confirmed in STAR LMS yet</div>`:""}${ab?`<div style="font-size:12px;color:var(--bad)">Marked absent ${fmt(ab.at)}</div>`:""}</td>
       <td><select class="inp" id="attp-${u.id}" style="width:auto;padding:6px 10px" aria-label="Participation for ${esc(u.name)}"><option ${sel("Active")}>Active</option><option ${sel("Adequate")}>Adequate</option><option ${sel("Needs support")}>Needs support</option></select></td>
       <td><input class="inp" id="attn-${u.id}" placeholder="Note (optional)" value="${esc(r&&r.notes||"")}" style="padding:6px 10px;min-width:140px"></td></tr>`};
   return `<section class="card stack"><div class="row"><h2>Mark attendance</h2><button class="link sp" data-act="attclose">Close</button></div>
    <p class="muted" style="margin:0">Pick the session, tick everyone in this batch who attended, then save. You can come back and change it any time. Attendance is a record only: participants who miss a Meet can still carry on in the LMS.</p>
-   ${self?`<div class="note">Participants confirm this session themselves with \u201cI have joined\u201d, which unlocks their next item. Check those confirmations against who was in the Meet. Ticking someone who hasn\u2019t confirmed yet marks them as joined. Unticking someone records them as absent.</div>`:""}
+   ${it.time?`<div class="note">${esc(it.time)}. Participants press \u201cI\u2019m here\u201d, which opens their next step. Check them against the room and the Google Meet. Ticking someone confirms them. Unticking someone records them as absent.</div>`:self?`<div class="note">Participants confirm this session themselves with \u201cI have joined\u201d, which unlocks their next item. Check those confirmations against who was in the Meet. Ticking someone who hasn\u2019t confirmed yet marks them as joined. Unticking someone records them as absent.</div>`:""}
    <div class="row"><label class="eyebrow" for="attitem">Session</label><select id="attitem" class="inp" style="width:auto;max-width:100%;padding:6px 10px">${Object.keys(COURSE).map(c=>{const ci=its.filter(i=>cOf(i)===c);return ci.length?`<optgroup label="${esc(COURSE[c])}">${ci.map(i=>{const n=waitN(i,A.batch);return `<option value="${i.id}" ${i.id===A.item?"selected":""}>${esc(i.code+" "+short(i))}${n?` \u00b7 ${n} not marked`:""}</option>`}).join("")}</optgroup>`:""}).join("")}</select>
     ${batches.length>1?`<label class="eyebrow" for="attbatch">Batch</label><select id="attbatch" class="inp" style="width:auto;padding:6px 10px"><option value="all">All batches</option>${batches.map(b=>`<option value="${b}" ${String(b)===A.batch?"selected":""}>${batchLab(b)}</option>`).join("")}</select>`:`<span class="chip">${esc(batchLab(+A.batch))}</span>`}</div>
    ${it.meet?`<div class="muted" style="font-size:12.5px">${esc(KN(it))} \u00b7 Meet <a href="${it.meet}" target="_blank" rel="noopener" class="num">${esc(it.meet.replace("https://",""))}</a></div>`:""}

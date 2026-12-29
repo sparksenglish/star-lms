@@ -43,7 +43,8 @@ const chkRec=(u,id)=>((DB.chk||{})[u]||{})[chkK(id)]||null;
 /* Approval Auto: AutoFrom is a session (ONB-S1), item IDs (PSR-2.1, all of them), "demo" (scored) or "demo>3.4" (overall above 3.4) or "demo>=3" (a pass, 3.0 or more), split by commas. */
 const chkAutoOn=(u,it)=>{if(!it||it.appr!=="auto")return false;if(u==="PV")return true;const t=String(it.auto||"").split(/[,+\s]+/).filter(Boolean),mine=myCourses(u);return t.length>0&&t.every(k=>/^demo/i.test(k)?mine.includes("psr"):(k.split("-")[0].toLowerCase()==="onb"||mine.includes(k.split("-")[0].toLowerCase())))};
 const chkDemo=u=>((DB.sim||{})[u]||[]).filter(x=>x&&x.d&&x.d.demo).sort((a,b)=>(b.at||0)-(a.at||0))[0];
-const chkAutoTok=(u,k)=>{const m=/^demo(?:(>=?)([\d.]+))?$/i.exec(k);if(m){const d=chkDemo(u);if(!d)return false;if(!m[2])return true;const sc=d.d.asp?+d.d.score:(+d.d.pct||0)/25;return m[1]===">="?sc>=+m[2]:sc>+m[2]}if(/^[A-Z]+-S\d+$/i.test(k))return chkAutoDone(u,k);const it=BY[k];return !!it&&isDone(u,it)};
+const chkAutoTok=(u,k)=>{const m=/^demo(?:(>=?)([\d.]+))?$/i.exec(k);if(m){const d=chkDemo(u);if(!d)return false;if(!m[2])return true;const sc=d.d.asp?+d.d.score:(+d.d.pct||0)/25;return m[1]===">="?sc>=+m[2]:sc>+m[2]}if(k.includes("/"))return k.split("/").some(x=>chkAutoTok(u,x));   /* "ONB-S1/ONB-S11": whichever session is for this teacher's batch */
+  if(/^[A-Z]+-S\d+$/i.test(k))return chkAutoDone(u,k);const it=BY[k];return !!it&&isDone(u,it)};
 const chkAutoAll=(u,auto)=>{const t=String(auto||"").split(/[,+\s]+/).filter(Boolean);return t.length===1&&/^[A-Z]+-S\d+$/i.test(t[0])?chkAutoDone(u,t[0]):t.length>0&&t.every(k=>chkAutoTok(u,k))};
 const chkAutoDone=(u,sid)=>{if(aoP(u))return true;const n=SN[sid];if(!n)return false;const its=ITEMS.filter(i=>i.s===n&&!isSkipIt(i,u)&&i.rule!=="reflected"&&i.rule!=="submitted_task"&&i.type!=="task");return its.length>0&&its.every(i=>isDone(u,i))};
 function chkSt(u,it){if(it.appr==="auto"&&chkAutoOn(u,it))return chkAutoAll(u,it.auto)?"auto":"todo";const s=(chkRec(u,it.id)||{}).st;
@@ -57,7 +58,7 @@ function chkSum(u){if(!tcSee("onb"))return null;   /* the checklist belongs to A
     overdue:a==="et"&&!complete&&due>0&&Date.now()>due&&(!full||foc.some(i=>!cl(i)))&&(!UBY[u].chkDueOnly||req.some(i=>!cl(i)&&(i.stg||[]).includes(UBY[u].chkDueOnly))),due,slsa:opt.length,slsaDone:opt.filter(cl).length,started:Date.now()>=UBY[u].batch}}
 const chkChip=u=>{const s=chkSum(u);if(!s)return "";if(s.complete)return `<span class="chip c-done" title="Checklist steps done">Checklist done${s.aud==="pst"?" (self)":""}</span>`;
   return `<span class="chip ${s.overdue?"c-bad":s.wait?"c-wait":""}" title="Checklist steps done">Checklist ${s.done}/${s.req} \u00b7 ${s.pct}%${s.wait?` \u00b7 ${s.wait} waiting`:""}${s.overdue?" \u00b7 overdue":""}</span>`};
-const chkReady=(u,s)=>`<p class="chkm" style="margin:0">Onboarding course: <b>${onbDone(u)?"Passed":"In progress"}</b> \u00b7 Checklist: <b>${s.complete?"Complete":s.done+"/"+s.req+" ("+s.pct+"%)"}</b> \u00b7 Onboarding readiness: <b>${onbDone(u)&&s.complete?"Onboarding complete":"Not yet"}</b></p>`;
+const chkReady=(u,s)=>`<p class="chkm" style="margin:0">Onboarding course: <b>${onbAll(u)?"Passed":"In progress"}</b> \u00b7 Checklist: <b>${s.complete?"Complete":s.done+"/"+s.req+" ("+s.pct+"%)"}</b> \u00b7 Onboarding readiness: <b>${onbDone(u)&&s.complete?"Onboarding complete":"Not yet"}</b></p>`;
 const chkDay=t=>{const d=new Date(t);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
 /* While a checklist save is on its way: buttons off, a clear note, and a warning if the tab is closed. The form isn't re-drawn, so nothing typed is lost if it fails. */
 function chkBusy(on,sel,label){UI.chkBusy=!!on;const f=document.querySelector(".chkf");if(!f)return;
@@ -92,7 +93,7 @@ function chkRevForm(it,m,st){const na=m==="na",F=UI.chkF||{};return `<div class=
 function chkRow(u,it,view,pst){
   const st=chkSt(u,it),r=chkRec(u,it.id),[cc,ll]=CHKL[st],F=UI.chkF&&UI.chkF.u===u&&UI.chkF.id===it.id?UI.chkF:null,closed=CHKCLOSED.has(st);
   const auto=it.appr==="auto"&&chkAutoOn(u,it),later=u!=="PV"&&chkLater(u,it)&&!closed&&(!isFull(u)||!!it.lat&&chkGrp(u,it)==="now");   /* new hires: the group heading already says when */
-  const txt=view==="teacher"?it.tt:it.ct,lab=st==="done"&&pst?"Done (self-reported)":later&&st==="todo"?chkLaterLab(u,it):st==="todo"&&auto?"Ticks itself from your course":st==="auto"&&!/^[A-Z]+-S\d+$/i.test(it.auto)?"Done \u00b7 from your course":ll,m=[];
+  const txt=view==="teacher"?it.tt:it.ct,lab=st==="done"&&pst?"Done (self-reported)":later&&st==="todo"?chkLaterLab(u,it):st==="todo"&&auto?"Ticks itself from your course":st==="auto"&&!/^[A-Z]+-S\d+(\/|$)/i.test(it.auto)?"Done \u00b7 from your course":ll,m=[];
   if(it.who)m.push("Who: "+it.who);
   if(it.fb)m.push("Followed up by "+it.fb);   /* who sees it in their own system (not the approver) */
   if(isMonthly(it))m.push("This month: "+new Date().toLocaleDateString("en-GB",{month:"long",year:"numeric"}));

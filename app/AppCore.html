@@ -5,7 +5,11 @@ const libBase=()=>String((C0.settings&&C0.settings.LibraryLink)||"https://starli
 const libLinks=(ids,lead)=>{ids=libIdsOf(ids);return ids.length?`<div class="liblinks">${lead?`<span class="muted">${esc(lead)}</span>`:""}${ids.map(id=>`<a class="libpill" href="${esc(libBase()+"#/t/"+encodeURIComponent(id))}" target="_blank" rel="noopener">Read ${esc(id)} in STAR Library <span aria-hidden="true">\u2197</span></a>`).join("")}</div>`:""};
 
 /* ---------- Course content from the backend Sheet (built by the server from the yellow tabs) ---------- */
-const C0=B.content;
+/* Onboarding version 2 (29 Dec 2026): a session can be for some batches only (Sessions ForBatchesFrom / ForBatchesBefore, server sessionBatches). A teacher's app
+   holds only the sessions of their own batch; trainers have every version, and each teacher is shown with the version of their batch (itFor, cSessU). */
+const forB=(x,b)=>(!x.BatchFrom||b+432e5>=x.BatchFrom)&&(!x.BatchBefore||b+432e5<x.BatchBefore);
+const C0=(()=>{const c=B.content;if(B.kind!=="teacher"||!B.me)return c;const b=batchStart(B.me.enroll||Date.now()),gone=new Set((c.sessions||[]).filter(S=>!forB(S,b)).map(S=>S.SessionID));
+  return gone.size?Object.assign({},c,{sessions:c.sessions.filter(S=>!gone.has(S.SessionID)),items:c.items.filter(r=>!gone.has(r.SessionID)),tasks:(c.tasks||[]).filter(t=>forB(t,b))}):c})();
 /* The course registry (15 Dec 2026): the server sends one Programs row per course, in order, with its reading of the rules
    (src/content.js courseRow: key, short, status, who, after, prefix, colour). Archived courses (e.g. STM, retired 14 Dec) are never sent. */
 const CREG=Object.fromEntries((C0.programs||[]).filter(p=>p.ProgramID).map(p=>[p.key||String(p.ProgramID).toLowerCase(),p]));
@@ -19,16 +23,17 @@ const PROG_ORDER=Object.values(CREG).map(p=>p.ProgramID);
 Object.entries(CREG).forEach(([k,p])=>{COURSE[k]=p.Name||p.ProgramID});
 const CSHORT=c=>(CREG[c]&&CREG[c].short)||COURSE[c]||c;   /* "Onboarding", "Presale", or the course\u2019s ShortName */
 const SESSIONS=C0.sessions.filter(s=>PMAP[s.ProgramID]).sort((a,b)=>PROG_ORDER.indexOf(a.ProgramID)-PROG_ORDER.indexOf(b.ProgramID)||num(a.Order,0)-num(b.Order,0))
-  .map((s,i)=>({n:i+1,c:PMAP[s.ProgramID],title:String(s.Title||""),goal:String(s.Goal||""),dur:num(s.DurationMin,0),sid:s.SessionID,steps:String(s.Steps||"").split(/\n+/).map(x=>x.trim()).filter(Boolean)}));
+  .map((s,i)=>({n:i+1,c:PMAP[s.ProgramID],title:String(s.Title||""),goal:String(s.Goal||""),dur:num(s.DurationMin,0),sid:s.SessionID,from:num(s.BatchFrom,0),before:num(s.BatchBefore,0),days:num(s.Day,0),day:num(s.Day,0)||(PMAP[s.ProgramID]==="onb"&&num(s.Order,0)>=3?2:1),steps:String(s.Steps||"").split(/\n+/).map(x=>x.trim()).filter(Boolean)}));
 /* 11 Nov: the Presale course uses checkpoints once its sessions are PSR-C1 ... (Sheet menu "Presale: switch to checkpoints") */
 const CPMODE=SESSIONS.some(S=>S.c==="psr"&&/^PSR-C\d/.test(S.sid));
 const SN=Object.fromEntries(SESSIONS.map(S=>[S.sid,S.n]));
+const SVER=Object.fromEntries(SESSIONS.map(S=>[S.sid,!!(S.from||S.before)]));   /* sessions for some batches only */
 const RULE_OF={attendance_record:"trainer_marked"};
 const ITEMS=C0.items.filter(r=>SN[r.SessionID]).sort((a,b)=>SN[a.SessionID]-SN[b.SessionID]||num(a.Order,0)-num(b.Order,0)).map(r=>mkItem(r));
 function mkItem(r){
   let code=String(r.Code==null?"":r.Code);if(/^\d+$/.test(code))code+=".0";
   const it={id:r.ItemID,s:SN[r.SessionID],code,title:String(r.Title||""),type:r.Type,dur:num(r.DurationMin,0),pre:sp(r.Prerequisites,/[,\s]+/),desc:String(r.Description||""),slides:r.SlidesURL||"",
-    rule:RULE_OF[r.CompletionRule]||r.CompletionRule,retake:r.RetakeRule||"",pass:num(r.PassPct,null),fmt:String(r.Format||""),from:num(r.BatchFrom,0),before:num(r.BatchBefore,0),rep:String(r.Replaces||""),chk:String(r.ChecklistItem||"").trim(),lib:libIdsOf(r.LibraryIDs),sid:String(r.SessionID||"")};
+    rule:RULE_OF[r.CompletionRule]||r.CompletionRule,retake:r.RetakeRule||"",pass:num(r.PassPct,null),fmt:String(r.Format||""),from:num(r.BatchFrom,0),before:num(r.BatchBefore,0),rep:String(r.Replaces||""),chk:String(r.ChecklistItem||"").trim(),lib:libIdsOf(r.LibraryIDs),sid:String(r.SessionID||""),sv:SVER[r.SessionID]||false,time:String(r.Time||"").trim()};
   if(CPMODE&&r.Type==="reflection"&&PMAP[r.ProgramID]==="psr"&&it.title==="Session reflection")it.title="Checkpoint reflection";
   if(r.MeetURL)it.meet=String(r.MeetURL);
   return it}
@@ -83,7 +88,7 @@ const tkOf=name=>{const cards=[],byId={};C0.toolkits.filter(r=>r.Toolkit===name)
   const b=pj(r.BlockJSON,null);if(b)c.blocks.push(b)});return cards};
 const TOOLKIT=tkOf("Presale Toolkit");
 /* Onboarding tasks: Instructions = one step per line; ResourceURL = one "Label | URL" per line */
-const TASKS=C0.tasks.slice().sort((a,b)=>num(a.No,0)-num(b.No,0)).map(r=>({id:String(r.TaskID),after:String(r.ShownAfterItem||""),n:num(r.No,0),title:String(r.Title||""),focus:String(r.Focus||""),kind:String(r.SubmissionType||"link"),
+const TASKS=C0.tasks.filter(r=>BY[r.ShownAfterItem]).slice().sort((a,b)=>num(a.No,0)-num(b.No,0)).map(r=>({id:String(r.TaskID),BatchFrom:r.BatchFrom,BatchBefore:r.BatchBefore,after:String(r.ShownAfterItem||""),n:num(r.No,0),title:String(r.Title||""),focus:String(r.Focus||""),kind:String(r.SubmissionType||"link"),
   steps:sp(r.Instructions),links:sp(r.ResourceURL).map(l=>{const m=l.match(/^(.*?)\s*\|\s*(https?:\/\/\S+)\s*$/)||l.match(/^(.*?):\s*(https?:\/\/\S+)\s*$/);return m?{label:m[1]||"Open link",u:m[2]}:{label:"Open link",u:l}}).filter(x=>/^https?:/.test(x.u))}));
 
 /* ---------- Server connection ---------- */
@@ -180,13 +185,22 @@ const SB=n=>rm("sb|"+n,()=>SESSIONS.find(S=>S.n===n));
 const cOf=it=>{const S=it&&SB(it.s);return S?S.c:""};   /* "" for an item or session that no longer exists (e.g. an activity-log entry with no item, a question on a hidden item) */
 const cSess=c=>SESSIONS.filter(S=>S.c===c);
 const cItems=c=>rm("ci|"+c,()=>ITEMS.filter(i=>cOf(i)===c));
-const sNo=n=>cSess(SB(n).c).indexOf(SB(n))+1;
+const sNo=n=>{const X=SB(n);return cSess(X.c).filter(S=>S.from===X.from&&S.before===X.before).indexOf(X)+1};   /* counted inside its own version */
+/* the sessions, items and tasks of one batch (trainer pages, reports) */
+const inB=(x,b)=>forB({BatchFrom:x.from,BatchBefore:x.before},+b);
+const cSessB=(c,b)=>cSess(c).filter(S=>inB(S,b));
+const tasksB=b=>TASKS.filter(t=>forB(t,+b));
+const tasksOf=u=>u==="PV"||!UBY[u]?TASKS:tasksB(UBY[u].batch);
 const sFull=n=>sLab(n)+": "+SB(n).title;
 const sLab=n=>SB(n).c==="psr"&&CPMODE?(sNo(n)===cSess("psr").length?"Last checkpoint":"Checkpoint "+sNo(n)):({psr:"Presale "}[SB(n).c]||"")+"Session "+sNo(n);
 function partsOf(it){return PARTS[it.id]??=[{n:1,on:it.title,narr:"",est:it.dur*60,ph:true}]}
 const itSecs=it=>it.secs??it.dur*60;
 const fmtDur=sec=>`${Math.floor(Math.round(sec)/60)} min`;
 const durTxt=it=>fmtDur(itSecs(it));
+/* a step with a place in the timetable (Items.Time "09.00-09.10"): its time instead of its length */
+const whenTxt=it=>it.time||durTxt(it);
+const tmin=(it,end)=>{const m=/^\s*(\d{1,2})[.:](\d{2})\s*[-\u2013]\s*(\d{1,2})[.:](\d{2})/.exec(it&&it.time||"");return m?end?+m[3]*60+ +m[4]:+m[1]*60+ +m[2]:null};
+const thm=n=>String(Math.floor(n/60)).padStart(2,"0")+"."+String(n%60).padStart(2,"0");
 const sessDur=n=>fmtDur(ITEMS.filter(i=>i.s===n).reduce((a,i)=>a+itSecs(i),0));
 const discBlock=id=>DISC[id]?`<div class="stack" style="gap:10px"><div class="eyebrow">Part 1 \u00b7 Safeguarding discussion (NH 03) \u00b7 think about your answers before the Meet</div>${DISC[id].map(g=>`<div class="case"><b>${esc(g.h)}</b><ol class="prompts" style="margin-top:6px">${g.items.map(q=>`<li>${esc(q)}</li>`).join("")}</ol></div>`).join("")}</div>`:"";
 function questions(id){
@@ -204,14 +218,14 @@ const UBY={};
    is only complete once all three are in. Deadline: the Sunday of the participant's batch week. Overdue tasks are flagged. */
 const taskSub=(u,id)=>((DB.tasks||{})[u]||{})[id];
 const aoP=u=>!!(UBY[u]&&UBY[u].aoPassed);
-const tasksDone=u=>aoP(u)||TASKS.every(t=>taskSub(u,t.id));
+const tasksDone=u=>aoP(u)||tasksOf(u).every(t=>taskSub(u,t.id));
 const taskDue=u=>UBY[u].batch+7*DAY-1;
 const TASK_W=20;
 const sessTask=n=>TASKS.find(t=>BY[t.after].s===n);
 function sessPct(u,n){if(aoP(u)&&SB(n).c==="onb")return 100;const its=ITEMS.filter(i=>i.s===n&&!isSkipIt(i,u)),d=its.filter(i=>isDone(u,i)).length,base=its.length?d/its.length:1,t=sessTask(n);
   return Math.round(t?base*(100-TASK_W)+(taskSub(u,t.id)?TASK_W:0):base*100)}
 /* Course progress: Academic Onboarding = average of its four sessions (each session includes its task); other courses = items done. */
-const coursePct=(u,c)=>c==="onb"?Math.round(cSess("onb").reduce((a,S)=>a+sessPct(u,S.n),0)/cSess("onb").length):Math.round(doneCount(u,c)/Math.max(1,lmsItems(c,u).length)*100);
+const coursePct=(u,c)=>c==="onb"?Math.round(cSessU(u,"onb").reduce((a,S)=>a+sessPct(u,S.n),0)/Math.max(1,cSessU(u,"onb").length)):Math.round(doneCount(u,c)/Math.max(1,lmsItems(c,u).length)*100);
 const taskOpen=(u,t)=>u==="PV"||isDone(u,BY[t.after]);
 const isPresale=u=>!!UBY[u]?.presale;
 /* 11 Nov: a trainer who is not a master trainer sees only the courses on their account (Trainers.ResponsibleCourses).
@@ -414,9 +428,9 @@ const isAttIt=it=>it.rule==="trainer_marked"&&it.type!=="sim";
 /* Which batches (9 Dec 2026): Items.ForBatchesFrom / ForBatchesBefore (server: forBatch). An item that isn't for someone's batch counts like an optional step for them:
    never holds them up, not in their progress. A newer item (from) stays visible to earlier batches as "New \u00b7 optional"; a replaced item (before) is hidden from later batches. */
 const itFor=(u,it)=>{if(!it||u==null||u==="PV"||(!it.from&&!it.before))return true;if((isFull(u)&&cOf(it)!=="onb"||isOptC(u,cOf(it)))&&!it.before)return true;const b=((UBY[u]&&UBY[u].batch)||batchStart(Date.now()))+432e5;return (!it.from||b>=it.from)&&(!it.before||b<it.before)};
-const itHidden=(u,it)=>!!(it&&(it.rule==="checklist"&&isOptC(u,cOf(it))||it.before&&!itFor(u,it)||isFull(u)&&(it.type==="module"||it.rule==="checklist"&&fullSkip(u,it))&&ITEMS.some(m=>m.s===it.s&&m.type==="module"&&lesMoved(m))));   /* also: a session another course already teaches (T2T, PTM, Graduation) */
+const itHidden=(u,it)=>!!(it&&(it.sv&&!itFor(u,it)||it.rule==="checklist"&&isOptC(u,cOf(it))||it.before&&!itFor(u,it)||isFull(u)&&(it.type==="module"||it.rule==="checklist"&&fullSkip(u,it))&&ITEMS.some(m=>m.s===it.s&&m.type==="module"&&lesMoved(m))));   /* also: a session another course already teaches (T2T, PTM, Graduation) */
 /* the sessions of a course this person sees */
-const cSessU=(u,c)=>isFull(u)?cSess(c).filter(S=>{const L=ITEMS.filter(i=>i.s===S.n);return !L.length||L.some(i=>!itHidden(u,i))}):cSess(c);
+const cSessU=(u,c)=>c==="onb"?(u==="PV"||!UBY[u]?cSess(c):cSessB(c,UBY[u].batch)):isFull(u)?cSess(c).filter(S=>{const L=ITEMS.filter(i=>i.s===S.n);return !L.length||L.some(i=>!itHidden(u,i))}):cSess(c);
 const itNewOpt=(u,it)=>!!(it&&it.from&&!itFor(u,it));
 const isSkipIt=(it,u)=>isAttIt(it)||it.rule==="optional"||!itFor(u,it)||(it.rule==="checklist"&&u!=="PV"&&u!=null&&!chkPick(u,it))||fullSkip(u,it);   /* a practice step needs a checklist */   /* attendance records, optional reflections, items not for their batch */
 /* Every topic for every new hire (server fullSkip): not in the course = a practice that needs a real class (it stays in the checklist), and a lesson another course already teaches */
@@ -426,7 +440,10 @@ const fullSkip=(u,it)=>{if(!isFull(u))return false;if(it.rule==="checklist"){con
 const lesMoved=it=>rm("lm|"+it.id,()=>ITEMS.some(p=>p.rule==="checklist"&&p.s===it.s&&chkIdsOf(p.chk).some(id=>CHKBY[id]&&CHKBY[id].les&&CHKBY[id].les!==it.id)));
 const effPre=(it,u,seen)=>{seen=seen||new Set();if(seen.has(it.id))return [];seen.add(it.id);return it.pre.flatMap(p=>BY[p]&&p!==it.id?(isSkipIt(BY[p],u)||(isFull(u)||isOptC(u,cOf(BY[p])))&&BY[p].rule==="checklist"?effPre(BY[p],u,seen):[p]):[])};   /* 27 Dec 2026: a step that waits for itself (or a circle) no longer freezes the page */
 const lmsItems=(c,u)=>cItems(c).filter(i=>!isSkipIt(i,u));
-const blockers=(u,it)=>u==="PV"||isAttIt(it)?[]:effPre(it,u).filter(p=>(myCourses(u).includes(cOf(BY[p]))||isOptC(u,cOf(it))&&cOf(BY[p])===cOf(it))&&!isDone(u,BY[p]));
+const blockers=(u,it)=>u==="PV"||isAttIt(it)?[]:effPre(it,u).filter(p=>(myCourses(u).includes(cOf(BY[p]))||isOptC(u,cOf(it))&&cOf(BY[p])===cOf(it))&&!tried(u,BY[p]));
+/* "Pass it later" (rule passed_later, Onboarding version 2): one attempt lets the teacher go on; the course is complete, and the certificate earned, once it is passed. */
+const tried=(u,it)=>isDone(u,it)||it.rule==="passed_later"&&ATT(u,it.id).length>0;
+const retakes=(u,c)=>rm("rt|"+u+"|"+c,()=>u==="PV"?[]:cItems(c).filter(it=>it.rule==="passed_later"&&!isSkipIt(it,u)&&tried(u,it)&&!isDone(u,it)));
 const courseDone=(u,c)=>u!=="PV"&&!!UBY[u]&&cOpen(u,c)&&!nextItem(u,c)&&(c!=="onb"||tasksDone(u));
 function canAttempt(u,it){const a=ATT(u,it.id);if(courseDone(u,cOf(it)))return false;if(it.retake==="none")return a.length===0;if(it.retake==="until_pass")return !a.some(x=>x.passed);return true}
 function state(u,it){
@@ -444,18 +461,23 @@ function state(u,it){
   return "new";
 }
 const CHIP={joined:["c-done","Joined"],join:["c-wait","Open to join"],attended:["c-done","Attended"],absent:["c-bad","Absent"],unmarked:["","Attendance not marked"],done:["c-done","Completed"],locked:["","Locked"],wait:["c-wait","Waiting for trainer"],retake:["c-bad","Retake needed"],progress:["c-progress","In progress"],new:["","Not started"]};
-const nextItem=(u,c)=>rm("ni|"+u+"|"+(c||""),()=>{const L=(c?cItems(c):ownItems(u)),todo=it=>!isSkipIt(it,u)&&!isDone(u,it);return isFull(u)&&L.find(it=>todo(it)&&!itWaits(u,it))||L.find(todo)});
+const nextItem=(u,c)=>rm("ni|"+u+"|"+(c||""),()=>{const L=(c?cItems(c):ownItems(u)),todo=it=>!isSkipIt(it,u)&&!isDone(u,it);return isFull(u)&&L.find(it=>todo(it)&&!tried0(u,it)&&!itWaits(u,it))||L.find(it=>todo(it)&&!tried0(u,it))||L.find(todo)});   /* a post-test to retake comes after the other steps */
+const tried0=(u,it)=>it.rule==="passed_later"&&ATT(u,it.id).length>0;
 /* a practice step that is with the center now: go on with the next lesson */
 const itWaits=(u,it)=>it.rule==="checklist"&&chkSt(u,CHKBY[chkPick(u,it)]||{})==="wait";
 const doneCount=(u,c)=>rm("dc|"+u+"|"+(c||""),()=>(c?cItems(c):ownItems(u)).filter(it=>!isSkipIt(it,u)&&isDone(u,it)).length);
-const onbDone=u=>tcSee("onb")?!nextItem(u,"onb")&&tasksDone(u):!!(DB.onbOK&&DB.onbOK[u]);   /* without onboarding records: the server's yes/no */
+const onbDone=u=>tcSee("onb")?(!nextItem(u,"onb")||tried(u,nextItem(u,"onb")))&&tasksDone(u):!!(DB.onbOK&&DB.onbOK[u]);   /* retakes may still be open: the next courses open anyway */
+const onbAll=u=>onbDone(u)&&(aoP(u)||!retakes(u,"onb").length);   /* everything passed: the certificate */
+   /* without onboarding records: the server's yes/no */
 const psrDone=u=>!nextItem(u,"psr");
 const psrOpen=u=>u==="PV"||(isPresale(u)&&onbDone(u));
 /* Academic Onboarding opens on the batch's Monday: Sessions 1\u20132 on Monday, Sessions 3\u20134 on Tuesday.
    Presale Readiness opens once Academic Onboarding is complete. */
 const needNames=b=>[...new Set(b.map(x=>short(BY[x])))];   /* steps to finish first, each name once */
-const openAt=(u,it)=>u==="PV"||cOf(it)!=="onb"?0:UBY[u].batch+(it.s>=3?DAY:0);
+const openAt=(u,it)=>u==="PV"||cOf(it)!=="onb"?0:UBY[u].batch+(SB(it.s).day-1)*DAY;
 const timeLock=(u,it)=>Date.now()<openAt(u,it);
+const onbV2=u=>{const L=cSessU(u,"onb");return L.length>0&&L.every(S=>S.days)};
+const onbWhen=u=>onbV2(u)?"Day 1 opens on your batch's Monday and Day 2 on Tuesday.":"Sessions 1\u20132 open on your batch's Monday and Sessions 3\u20134 on Tuesday.";
 const dayTxt=t=>dl(t,{weekday:"long",day:"numeric",month:"short"});
 const onbStarted=u=>u==="PV"||aoP(u)||Date.now()>=UBY[u].batch;
 /* A course opens when the course in its OpensAfter is complete (Presale: after Academic Onboarding), or on the batch Monday. */
@@ -464,7 +486,7 @@ const cOpen=(u,c)=>{if(c==="onb")return onbStarted(u);if(c==="psr")return psrOpe
 const best=(u,id)=>{const a=ATT(u,id);return a.length?Math.max(...a.map(x=>x.pct)):null};
 const latest=(u,id)=>{const a=ATT(u,id);return a.length?a[a.length-1]:null};
 const lastAct=u=>{const l=DB.log[u];return l&&l.length?Math.max(...l.map(x=>x.t)):null};
-const req=it=>it.rule==="self_confirmed"?"Google Meet \u00b7 open it to join, then confirm":REQ[it.type];
+const req=it=>it.type==="module"&&it.time?"Read every slide":it.rule==="passed_later"?"Pass "+pmLab(it)+" \u00b7 you can retake it later":it.rule==="self_confirmed"&&it.time?"In person or Google Meet":it.rule==="self_confirmed"?"Google Meet \u00b7 open it to join, then confirm":REQ[it.type];
 const REQ={reflection:"Write a short reflection",task:"Hand in your work",sim:"Role-play \u00b7 outcome recorded by trainer",live:"Google Meet \u00b7 attendance recorded, doesn't lock the LMS",discussion:"Google Meet \u00b7 attendance recorded, doesn't lock the LMS",module:"Listen to the end",pre_test:"One attempt \u00b7 no pass mark",post_test:"Pass 80% \u00b7 retake only if below",check:"Pass 80% \u00b7 unlimited retakes"};
 const KN=x=>x&&x.reading?"Reading slides":KIND[x&&x.type];
 const KIND={task:"Task",reflection:"Reflection",sim:"Simulation",live:"Live session",discussion:"Trainer discussion",module:"Slides with audio",practice:"Practice in your center",pre_test:"Pre-test",post_test:"Post-test",check:"Quiz"};
@@ -472,7 +494,7 @@ const KIND={task:"Task",reflection:"Reflection",sim:"Simulation",live:"Live sess
 const flags=u=>rm("fl|"+u,()=>flags0(u));
 function flags0(u){
   const f=[], n=nextItem(u), user=UBY[u];
-  if(u!=="PV"&&tcSee("onb")&&!aoP(u)&&Date.now()>taskDue(u)) for(const t of TASKS) if(!taskSub(u,t.id)) f.push("Onboarding task overdue: "+t.title);
+  if(u!=="PV"&&tcSee("onb")&&!aoP(u)&&Date.now()>taskDue(u)) for(const t of tasksOf(u)) if(!taskSub(u,t.id)) f.push("Onboarding task overdue: "+t.title);
   if(u!=="PV"&&typeof cpFlags==="function") f.push(...cpFlags(u));   /* Presale checkpoint hand-ins past their due date */
   if(!n) return f;
   for(const it of ITEMS){if(aoP(u)&&cOf(it)==="onb")continue;const a=ATT(u,it.id);if(it.pass&&a.length&&!a.some(x=>x.passed))f.push("Below the pass mark on "+short(it))}
@@ -489,7 +511,7 @@ function flags0(u){
 /* ---------- One meaning for each count (27 Dec 2026, owner): Dashboard, Review, Teachers, Courses and centers all use these ----------
    cStage: how far a teacher is in one course. Needs attention: at least one flag (overdue, below the pass mark, absent, no activity for 3 days).
    Not started: nothing done in any open course. Being "in progress" and "needing attention" can both be true, so they are counted apart. */
-const cStage=(u,c)=>!cOpen(u,c)?"locked":(c==="onb"?onbDone(u):!nextItem(u,c))?"done":doneCount(u,c)||(c==="onb"&&TASKS.some(t=>taskSub(u,t.id)))?"progress":"new";
+const cStage=(u,c)=>!cOpen(u,c)?"locked":(c==="onb"?onbAll(u):!nextItem(u,c))?"done":doneCount(u,c)||(c==="onb"&&TASKS.some(t=>taskSub(u,t.id)))?"progress":"new";
 const openStages=u=>myCourses(u).map(c=>cStage(u,c)).filter(x=>x!=="locked");
 const needsHelp=u=>flags(u).length>0;
 const needsHelpIn=(u,c)=>{const n=nextItem(u);return (n?cOf(n):tasksDone(u)?"psr":"onb")===c&&needsHelp(u)};   /* in the course the teacher is on now */
