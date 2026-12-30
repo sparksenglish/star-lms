@@ -50,6 +50,9 @@ const ACT={
   prev:()=>{const c=ctx();if(c&&c.i>0)ACT.part({v:c.i-1})},
   tskip:()=>{const c=ctx();if(!c||!testAcc()||c.p.done||c.i!==c.p.heard)return;stopAudio();UI.ccqFb=null;clearSlide(c);render()},
   next:()=>{const c=ctx();if(c&&c.i<c.L.length-1&&(c.i<c.p.heard||c.p.done))ACT.part({v:c.i+1})},
+  vqclose:()=>{const c=ctx();if(!c)return;UI.vqHide=vqKey(c);render();paintPlayer()},
+  vqagain:()=>{const c=ctx();if(!c)return;UI.vqHide=vqKey(c);UI.ccqFb=null;c.p.pos=0;if(c.part.src)try{AEL.currentTime=0}catch(e){}render();ACT.play()},
+  vqfin:()=>{ACT.vqclose();ACT.finish()},
   finish:()=>{const c=ctx();if(c&&c.p.heard>=c.L.length)finishModule()},
   ccqcheck:()=>{const c=ctx();if(!c)return;const q=ccqFor(c.it,c.i),sel=document.querySelector('input[name="ccq"]:checked');
     if(!sel){toast("Choose an answer first.");return}

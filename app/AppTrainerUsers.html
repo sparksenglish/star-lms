@@ -96,10 +96,10 @@ const INV_TYPE={chk:"Checklist only",onb:"Academic Onboarding"};
 function invBox(f,x,d0){
   const kind=d0.chk==="1"?"chk":"onb", P=f.inv;
   const head=x?`<div class="row"><b style="font-weight:600">Invitation email</b><span class="muted" style="font-size:13px">${x.invitedAt?"Sent "+esc(fmt(x.invitedAt))+(x.inviteType?" ("+esc(String(x.inviteType).replace("New Hire ",""))+")":""):"Not sent yet"}</span></div>`
-    :`<label class="opt" style="padding:8px 10px"><input type="checkbox" id="uf-inv" ${d0.inv!=="0"?"checked":""}><span>Email them an invitation to STAR LMS (<b style="font-weight:600">${INV_TYPE[kind]}</b>, with the sign-in steps)</span></label>`;
+    :`<label class="opt" style="padding:8px 10px"><input type="checkbox" id="uf-inv" ${d0.inv!=="0"?"checked":""}><span>Email them an invitation to STAR LMS (<b style="font-weight:600">${INV_TYPE[kind]}</b>)</span></label>`;
   const btns=`<div class="row"><button class="btn btn-g" data-act="invprev">${P?"Update preview":"Preview and edit the email"}</button>${x?`<button class="btn btn-n" data-act="invsend">${x.invitedAt?"Send the invitation again":"Send the invitation"}</button>`:""}${P?`<button class="link" data-act="invclose">Close preview</button>`:""}</div>`;
   const ed=!P?"":`<div class="invpv stack">${(P.warn||[]).map(w=>`<div class="rv wrong" role="alert">${esc(w)}</div>`).join("")}
-    <p class="muted" style="margin:0;font-size:12.5px">To <b class="num">${esc(P.to)}</b> · ${INV_TYPE[P.kind]} · replies come to you. Changes here are for this one email${meT()?.master?"; the words for everyone are in Manage › App settings › Invitation emails":""}. {name}, {center}, {deadline} and the others are filled in for you; the numbered steps are always added.</p>
+    <p class="muted" style="margin:0;font-size:12.5px">To <b class="num">${esc(P.to)}</b> · ${INV_TYPE[P.kind]} · replies come to you. Changes here are for this one email${meT()?.master?"; the words for everyone are in Manage › App settings › Invitation emails":""}. {name}, {center}, {deadline} and the others are filled in for you. [words](https://...) makes a link.</p>
     <label>Subject<input class="inp" id="iv-subject" value="${esc(P.raw.subject)}"></label>
     <label>Heading<input class="inp" id="iv-title" value="${esc(P.raw.title)}"></label>
     <label>Before the steps<textarea class="inp" id="iv-intro" rows="6">${esc(P.raw.intro)}</textarea></label>

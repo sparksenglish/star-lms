@@ -33,10 +33,10 @@ const hoShow=u=>UI.lsec!=="profile"&&!UI.slsaLater&&!UI.open&&hoDue(u)&&!UBY[u].
 const hoCard=u=>{const H=hoOf(u);return H&&hoDue(u)?`<section class="card row hocard" style="gap:12px"><div style="flex:1;min-width:220px"><div class="eyebrow">Your next step</div><b>Continue in ${esc(H.the)}</b><div class="muted" style="font-size:13px">For ${esc(H.role)}s, ${esc(H.when)}.</div></div>${hoBtn(u,"Continue in "+H.name)}</section>`:""};
 function hoMark(what){const u=UI.uid;srvDo("slsa",{what},r=>{UBY[u].slsa=r.slsa||UBY[u].slsa;UBY[u].slsaSeen=r.slsaSeen||UBY[u].slsaSeen||Date.now();render()},()=>{})}
 document.addEventListener("click",e=>{const a=e.target.closest("a[data-handoff]");if(!a||UI.role!=="teacher")return;UI.slsaLater=true;if(!UBY[UI.uid].slsa)hoMark("open");else render()});
-/* Both pop-ups (this one and STAR Library): Esc = "Back to STAR LMS"; Tab stays inside. */
+/* All pop-ups (this one, STAR Library, a video's question): Esc = "Back to STAR LMS"; Tab stays inside. */
 document.addEventListener("keydown",e=>{const m=document.querySelector(".homodal");if(!m)return;
-  if(e.key==="Escape"){e.preventDefault();m.querySelector('[data-act="slsalater"],[data-act="libseen"]')?.click();return}
+  if(e.key==="Escape"){e.preventDefault();m.querySelector('[data-act="slsalater"],[data-act="libseen"],[data-act="vqclose"],[data-act="vqagain"]')?.click();return}
   if(e.key!=="Tab")return;
-  const f=[...m.querySelectorAll("a[href],button:not([disabled])")],i=f.indexOf(document.activeElement);if(!f.length)return;
+  const f=[...m.querySelectorAll("a[href],button:not([disabled]),input:not([disabled])")],i=f.indexOf(document.activeElement);if(!f.length)return;
   if(i<0||(e.shiftKey?i===0:i===f.length-1)){e.preventDefault();f[e.shiftKey?f.length-1:0].focus()}});
 /* end of AppHandoff */

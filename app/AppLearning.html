@@ -273,7 +273,7 @@ function moduleView(u,it){
     <div class="pmsg" id="pmsg"></div>
     <div class="row"><button class="btn" style="background:rgba(255,255,255,.12);color:var(--on-navy)" data-act="prev" ${i===0?"disabled":""}>\u2190 Previous</button>${nav}</div>
   </div>
-  ${pv?previewCheck(ccqFor(it,i),i):ccqCard}
+  ${pv?previewCheck(ccqFor(it,i),i):vqShow()?"":ccqCard}
   <div class="stack" style="gap:8px"><div class="row"><span class="eyebrow">Slides</span><span class="muted num sp" style="font-size:12.5px">${pv?N+" slides":(done?N:p.heard)+" of "+N+" complete"}</span></div><div class="parts">${strip}</div></div>
   ${part.narr&&(!part.view||pv)?`<details ${part.src?"":"open"}><summary>${part.vid?"About this video":part.src?"Transcript for this slide":"Narration for this slide (audio coming soon)"}</summary><p class="muted" style="margin:8px 0 0;max-width:65ch">${esc(part.narr)}</p></details>`:""}
   ${pv?scriptBox(it):""}
@@ -284,6 +284,21 @@ function moduleView(u,it){
   </section>`;
 }
 const frontierJust=(it,i)=>UI.justCleared===it.id+":"+i;
+/* Video pages: the question opens as a pop-up when the video ends (30 Dec 2026; under the video it was below the edge of a laptop screen).
+   "Watch the video again" closes it: the question is then under the video, and the pop-up comes back when the video ends. */
+const vqKey=c=>c.it.id+":"+c.i;
+function vqShow(){const c=UI.role==="teacher"&&!previewing()&&ctx();if(!c||!c.part.vid||c.p.done||UI.vqHide===vqKey(c))return null;
+  const fb=UI.ccqFb&&UI.ccqFb.key===vqKey(c)?UI.ccqFb:null;
+  if(fb&&fb.ok)return {c,fb};
+  const q=c.i===c.p.heard&&c.p.ended&&ccqFor(c.it,c.i);return q&&q.o&&q.o.length?{c,q,fb}:null}
+function vqModal(v){const {c,q,fb}=v,n=ccqN(c.it,c.i),last=c.i===c.L.length-1;
+  return `<div class="homodal" role="dialog" aria-modal="true" aria-labelledby="vqt"><section class="card stack hobox">${q
+   ?`<div class="eyebrow">${n>1?`Question ${ccqK(c.it,c.i)+1} of ${n}`:"Quick check"} \u00b7 Slide ${c.i+1}</div><b id="vqt" style="font-size:17px;line-height:1.35">${esc(q.q)}</b>
+     <fieldset class="stack" style="gap:8px;border:0;margin:0;padding:0" aria-labelledby="vqt">${q.o.map((o,j)=>`<label class="opt"><input type="radio" name="ccq" id="ccq${j}" value="${j}"><span>${esc(o)}</span></label>`).join("")}</fieldset>
+     ${fb?`<div class="rv wrong" role="alert">${q.fb&&q.fb[fb.sel]?esc(q.fb[fb.sel])+" Try again.":"Not quite. Watch that part of the video again, then try again."}</div>`:""}
+     <div class="row" style="gap:10px"><button class="btn btn-y" data-act="ccqcheck">Check answer</button><button class="btn btn-g" data-act="vqagain">Watch the video again</button></div>`
+   :`<div class="eyebrow">Slide ${c.i+1} of ${c.L.length} complete</div><b id="vqt" style="font-size:17px">Correct!</b>${fb.why?`<p style="margin:0">${esc(fb.why)}</p>`:""}
+     <div class="row" style="gap:10px"><button class="btn btn-y" data-act="${last?"vqfin":"next"}">${last?(isExtra(c.it)?"Finish":"Complete module")+" \u2713":"Next slide \u2192"}</button><button class="btn btn-g" data-act="vqclose">Stay on this page</button></div>`}</section></div>`}
 /* Narration subtitles (9 Dec 2026): on by default (CC button, remembered on the device), over the bottom of the slide while its audio plays.
    No timing data exists: the narration is cut into short lines and each line gets a share of the recording by its length. Not on video slides. */
 const CC_KEY="starlms.cc";
@@ -333,6 +348,7 @@ function popLinks(){const els=document.querySelectorAll(".linkrow .lchip,.slidew
   els.forEach(e=>{e.classList.remove("pop");void e.offsetWidth;e.classList.add("pop")});setTimeout(()=>els.forEach(e=>e.classList.remove("pop")),2600)}
 function clearSlide(c){c.p.heard++;setTimeout(popLinks,60);c.p.furthest=0;c.p.ended=false;UI.justCleared=c.it.id+":"+c.i;log(UI.uid,"Completed slide "+(c.i+1),c.it.id);SRV.progress(c.it.id)}
 function partEnded(){const c=ctx();if(!c)return;stopAudio();c.p.pos=pdur(c);
+  if(!c.review)UI.vqHide=null;
   if(!c.review&&!c.p.ended){c.p.ended=true;if(!ccqFor(c.it,c.i))clearSlide(c)}
   render();paintPlayer();if(c.part.vid)setTimeout(popLinks,60)}
 AEL.addEventListener("timeupdate",()=>tick(AEL.currentTime));
@@ -355,7 +371,7 @@ function paintPlayer(){
   else if(previewing()) m=(c.part.read?"Reading slide: no audio; participants wait "+READ_SEC+" s before Next. ":"")+"Preview: every slide is unlocked. Use Previous, Next or the slide numbers to move around.";
   else if(c.p.done) m="You've completed this module. Replay any slide freely.";
   else if(c.i<c.p.heard) m=last?"Slide complete. Select "+(isExtra(c.it)?"Finish":"Complete module")+" to finish.":"Slide complete. Select Next slide when you're ready.";
-  else if(c.p.ended) m=c.part.vid?"Answer the question"+(ccqN(c.it,c.i)>1?"s":"")+" below to unlock the next slide.":"Answer the quick check below to unlock the next slide.";
+  else if(c.p.ended) m=c.part.vid?"Answer the question"+(ccqN(c.it,c.i)>1?"s":"")+" to unlock the next slide.":"Answer the quick check below to unlock the next slide.";
   else if(c.part.vid&&c.part.view) m="Watch the video in Google's player. "+(ccqN(c.it,c.i)?"The questions open in ":"You can go on in ")+Math.max(0,Math.ceil(pdur(c)-(c.p.pos||0)))+" s (the timer pauses while you're on another tab or app).";
   else if(c.part.vid&&!playing()&&!(c.p.pos>0)) m="Press \u25b6 Play to watch. "+(ccqN(c.it,c.i)?"The questions open when the video ends.":"You can go on when the video ends.");
   else if(c.part.vid) m="Watch to the end. You can pause and go back, but not skip ahead.";
