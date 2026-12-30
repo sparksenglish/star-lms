@@ -90,6 +90,12 @@ function chkRevForm(it,m,st){const na=m==="na",F=UI.chkF||{};return `<div class=
   ${na?"":chkRubForm(it)+`<div class="chkg"><label class="eyebrow" for="chkappr">ST or TL who checked it</label><input class="inp" id="chkappr" maxlength="80" autocomplete="off" placeholder="Name (needed to approve)" value="${esc(F.appr||"")}"></div>`}
   <div class="chkg chkw"><label class="eyebrow" for="chkcmt">${na?"Why this item doesn't apply":"Comment (needed to return)"}</label><textarea class="inp" id="chkcmt" rows="2" maxlength="1000">${esc(F.cmt||"")}</textarea></div>
   <div class="row chkw" style="gap:8px">${na?`<button class="btn btn-n" data-act="chkrev" data-a="na" data-v="${esc(it.id)}">Mark Not applicable</button>`:`<button class="btn btn-y" data-act="chkrev" data-a="approve" data-v="${esc(it.id)}">Approve</button>${st==="wait"?`<button class="btn btn-n" data-act="chkrev" data-a="return" data-v="${esc(it.id)}">Return to teacher</button>`:""}${it.req?`<button class="link" data-act="chkopen" data-u="${esc(UI.chkF.u)}" data-v="${esc(it.id)}" data-m="na">Not applicable instead</button>`:""}`}<button class="btn btn-g" data-act="chkcancel">Cancel</button></div></div>`}
+/* ChecklistItems.Practice (30 Dec 2026): the practice system's parts that belong to a step. "tick" = finishing them closes the step (the server does it), "need" = the center or Senior Teacher still checks the step. Either way: no submit before the parts are finished.
+   Only for batches that have the practice system. */
+const chkPrac=(u,it)=>u!=="PV"&&it.prc&&pracItem(u)?it.prc.p.map(p=>({p,n:(PRAC_PARTS.find(x=>x[0]===p)||[])[1],ok:pracHas(u,p)})):[];
+const chkPracWait=(u,it)=>chkPrac(u,it).some(x=>!x.ok);
+function chkPracRow(u,it,view){const L=chkPrac(u,it);if(!L.length)return "";const own=view==="teacher"&&!!window.STAR_API&&!chkLocked(u,it);
+  return `<div class="chkprac chkl"><span>${L.every(x=>x.ok)?"Practice finished:":it.prc.k==="tick"?"Finish this practice and STAR ticks the step:":"Practise this first:"}</span>${L.map(x=>own?`<button class="chklesson" data-act="prac" data-v="${x.p}">${x.ok?"\u2713 ":""}${esc(x.n)}${x.ok?" <small>\u00b7 done, open again</small>":""}</button>`:`<span class="chip ${x.ok?"c-done":""}">${esc(x.n)}: ${x.ok?"done":"not yet"}</span>`).join("")}</div>`}
 function chkRow(u,it,view,pst){
   const st=chkSt(u,it),r=chkRec(u,it.id),[cc,ll]=CHKL[st],F=UI.chkF&&UI.chkF.u===u&&UI.chkF.id===it.id?UI.chkF:null,closed=CHKCLOSED.has(st);
   const auto=it.appr==="auto"&&chkAutoOn(u,it),later=u!=="PV"&&chkLater(u,it)&&!closed&&(!isFull(u)||!!it.lat&&chkGrp(u,it)==="now");   /* new hires: the group heading already says when */
@@ -110,8 +116,9 @@ function chkRow(u,it,view,pst){
   let act="";
   if(view==="teacher"&&!auto){const self=pst||it.appr==="optional";
     if((st==="todo"||st==="ret")&&chkLocked(u,it))act=`<span class="chip" title="Pass Academic Onboarding first">\ud83d\udd12 After Academic Onboarding</span>`;
+    else if((st==="todo"||st==="ret")&&chkPracWait(u,it))act="";   // the practice buttons under the task say what to do
     else if(st==="todo"||st==="ret")act=`<button class="btn btn-y chkbtn" data-act="chkopen" data-u="${esc(u)}" data-v="${esc(it.id)}" data-m="sub">${st==="ret"?"Update and resubmit":self?"Mark as done":"Submit"}</button>`;
-    else if(st==="wait"||st==="done")act=`<button class="link" data-act="chkundo" data-v="${esc(it.id)}">${st==="wait"?"Withdraw":"Undo"}</button>`}
+    else if(st==="wait"||st==="done"&&!(it.prc&&it.prc.k==="tick"&&chkPrac(u,it).length))act=`<button class="link" data-act="chkundo" data-v="${esc(it.id)}">${st==="wait"?"Withdraw":"Undo"}</button>`}
   if((view==="center"||view==="master")&&chkAud(u)==="et"&&!auto){
     if(st==="wait"||(st==="done"&&it.appr==="optional"))act=`<button class="btn btn-y chkbtn" data-act="chkopen" data-u="${esc(u)}" data-v="${esc(it.id)}" data-m="rev">Review</button>`;
     else if((st==="todo"||st==="ret")&&it.req)act=`<button class="link" data-act="chkopen" data-u="${esc(u)}" data-v="${esc(it.id)}" data-m="na">Not applicable</button>`}
@@ -119,7 +126,7 @@ function chkRow(u,it,view,pst){
   const m2=m.filter(x=>!/^(Who: |Done on |with )/.test(x)),dateC=r&&st!=="todo"&&!auto&&r.date?esc(fmtDay(r.date)):st==="auto"?`<span class="muted">In STAR</span>`:`<span class="muted">\u2014</span>`;
   const picC=r&&st!=="todo"&&!auto&&r.pic?esc(r.pic):`<span class="muted">${esc(it.who||"\u2014")}</span>`;
   return `<tr data-row="${esc(it.id)}" class="chkr ${F?"chkopen":""}${later?" chklater":""}"><td class="chkc0"><span class="chkmk ${closed?"ok":st==="wait"?"w":st==="ret"?"bad":""}" role="img" aria-label="${esc(lab)}">${closed?"\u2713":""}</span></td>
-   <td class="chkct"><b class="chkt">${esc(it.task)}</b>${links?`<div class="chksm">Source Material:</div>${links}`:""}${m2.length?`<p class="chkm">${m2.map(esc).join(" \u00b7 ")}</p>`:""}</td>
+   <td class="chkct"><b class="chkt">${esc(it.task)}</b>${links?`<div class="chksm">Source Material:</div>${links}`:""}${chkPracRow(u,it,view)}${m2.length?`<p class="chkm">${m2.map(esc).join(" \u00b7 ")}</p>`:""}</td>
    <td class="chkcd">${txt?`<p class="chkd">${esc(txt)}</p>`:""}${ev}${sc}${cm}</td><td class="num chkcdt">${dateC}</td><td class="chkcp">${picC}</td>
    <td class="chkcs"><div class="chka"><span class="chip ${cc}">${esc(lab)}</span>${fu||act}</div></td></tr>${F?`<tr class="chkfr"><td colspan="6">${F.m==="sub"?chkSubForm(it,pst||it.appr==="optional",r):chkRevForm(it,F.m,st)}</td></tr>`:""}`}
 /* Settings PathwayLock = Yes (24 Dec 2026): the New Teacher Pathway steps (not Onboarding, not optional) open once Academic Onboarding is passed. Same rule on the server. */

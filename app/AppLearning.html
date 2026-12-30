@@ -377,24 +377,28 @@ function finishModule(){
 /* The practice system (static/practice): a full-screen frame over STAR. Items.Format "Practice" or "Practice: lesson" (the part to open).
    Finished parts are kept once, on the first practice step: Progress TrackIndex = one bit per part, SlidesCompleted = how many. */
 const PRAC_N=8,pracItem=u=>ITEMS.find(i=>i.prac&&i.type==="live"&&itFor(u,i)),pracRec=u=>{const it=pracItem(u),p=it&&(DB.progress[u]||{})[it.id];return {n:p&&p.heard||0,mask:p&&p.part||0}};
+/* the 8 practices, in order (the same IDs as static/practice and the server's practiceWork.js) */
+const PRAC_PARTS=[["sis","Find your class"],["focus","Focus Lab"],["cmcu","After class"],["lesson","Lesson plan"],["pretest","Pre-test"],["report","Progress report"],["attendance","Student attendance (HashMicro)"],["points","Student engagement (ClassDojo)"]],pracHas=(u,p)=>!!(pracRec(u).mask>>PRAC_PARTS.findIndex(x=>x[0]===p)&1);
 const pracLinks=()=>{const o={};String((C0.settings||{}).PracticeLinks||"").split("\n").forEach(l=>{const m=l.match(/^\s*(\w+)\s*\|\s*(https:\/\/\S+)\s*$/);if(m)o[m[1]]=m[2]});return o};
 let PRAC=null;
-function pracSave(){const P=PRAC;if(!P||P.busy||P.u==="PV"||P.want===P.saved)return;P.busy=true;const m=P.want;
-  SRV.call("practice",{parts:m}).then(r=>{P.saved=m;P.tries=0;const it=pracItem(P.u);(DB.progress[P.u]??={})[it.id]=Object.assign({},(DB.progress[P.u]||{})[it.id],{part:r.parts,heard:r.n,done:r.done})})
-   .catch(e=>{P.tries=(P.tries||0)+1;if(P.tries===1)toast("Your finished part isn\u2019t saved yet. STAR tries again.");if(P.tries<6)setTimeout(()=>{P.busy=false;pracSave()},4000*P.tries);P.wait=P.tries<6})
-   .finally(()=>{if(!P.wait)P.busy=false;P.wait=false;if(P.want!==P.saved&&!P.busy&&!P.tries)pracSave();if(!P.el)render()})}
+function pracSave(){const P=PRAC;if(!P||P.busy||P.u==="PV"||P.want===P.saved&&!P.fresh)return;P.busy=true;const m=P.want,work=P.work;P.fresh=false;
+  SRV.call("practice",{parts:m,rep:work}).then(r=>{P.saved=m;P.tries=0;const it=pracItem(P.u);(DB.progress[P.u]??={})[it.id]=Object.assign({},(DB.progress[P.u]||{})[it.id],{part:r.parts,heard:r.n,done:r.done});if(r.prac)(DB.prac??={})[P.u]=r.prac;for(const k in r.chk||{})((DB.chk??={})[P.u]??={})[k]=r.chk[k]})
+   .catch(e=>{P.fresh=true;P.tries=(P.tries||0)+1;if(P.tries===1)toast("Your finished part isn\u2019t saved yet. STAR tries again.");if(P.tries<6)setTimeout(()=>{P.busy=false;pracSave()},4000*P.tries);P.wait=P.tries<6})
+   .finally(()=>{if(!P.wait)P.busy=false;P.wait=false;if((P.want!==P.saved||P.fresh)&&!P.busy&&!P.tries)pracSave();if(!P.el)render()})}
 function pracOpen(part){if(PRAC&&PRAC.el)return;const u=UI.uid||"PV",rec=u==="PV"?{mask:0}:pracRec(u),keep=PRAC&&PRAC.u===u?PRAC:null,mask=rec.mask|(keep?keep.want:0);
   const el=document.createElement("div");el.className="pracbox";el.setAttribute("role","dialog");el.setAttribute("aria-modal","true");el.setAttribute("aria-label","Teacher practice system");
   const P=PRAC=keep||{u,saved:rec.mask,want:rec.mask};P.el=el;P.from=document.activeElement;
-  window.STAR_PRACTICE={uid:u,part:part==="home"?"":part,mask,links:pracLinks(),done:m=>{P.want|=m;pracSave()},close:()=>pracClose()};
+  window.STAR_PRACTICE={uid:u,part:part==="home"?"":part,one:part!=="home",mask,links:pracLinks(),done:(m,work)=>{P.want|=m;P.work=work;P.fresh=true;pracSave()},close:()=>pracClose()};
   el.innerHTML='<iframe src="/practice/" title="Teacher practice system"></iframe>';document.body.append(el);document.documentElement.classList.add("pracon");
   el.firstChild.onload=e=>e.target.contentWindow.focus();
   try{history.pushState(history.state,"",location.href)}catch(e){}}
 function pracClose(back){const P=PRAC;if(!P||!P.el)return;P.el.remove();P.el=null;document.documentElement.classList.remove("pracon");if(!back)try{P.skip=true;history.back()}catch(e){}render()}
 /* Back closes the practice only: STAR's own page under it stays (before the listener in AppAddress) */
 addEventListener("popstate",e=>{const P=PRAC;if(!P)return;if(P.skip){P.skip=false;e.stopImmediatePropagation();return}if(P.el){e.stopImmediatePropagation();pracClose(true)}});
+/* the trainer's score, as the teacher reads it */
+const pracOwn=u=>{const r=(DB.prac||{})[u];return r&&r.sc?`<span class="pracown"><b>Trainer score: ${r.sc} of 4 \u00b7 ${LVBAND[r.sc]}</b>${r.fb?" \u00b7 "+esc(r.fb):""}</span>`:""};
 function pracCard(u,it){if(!it.prac||!window.STAR_API)return "";const n=u==="PV"?0:pracRec(u).n,ls=it.prac==="lesson";
-  return `<div class="pracard"><div><b>${ls?"Practise writing a lesson plan":"Practise the systems yourself"}</b><span>${ls?"Follow the steps in a practice copy of the lesson plan template.":"SIS, CMCU, HashMicro, ClassDojo, pre-test and progress report. All students are made up, so mistakes are fine."}</span><span class="muted">${u==="PV"?"Teachers see their finished parts here.":n>=PRAC_N?"All "+PRAC_N+" parts done":n+" of "+PRAC_N+" parts done"}${n<PRAC_N?" \u00b7 you can continue after the training":""}</span></div><button class="btn ${n?"btn-g":"btn-y"}" data-act="prac" data-v="${it.prac}">${n&&!ls?"Continue the practice":"Open the practice"}</button></div>`}
+  return `<div class="pracard"><div><b>${ls?"Practise writing a lesson plan":"Practise the systems yourself"}</b><span>${ls?"Follow the steps in a practice copy of the lesson plan template.":"SIS, CMCU, HashMicro, ClassDojo, pre-test and progress report. All students are made up, so mistakes are fine."}</span><span class="muted">${u==="PV"?"Teachers see their finished parts here.":n>=PRAC_N?"All "+PRAC_N+" parts done":n+" of "+PRAC_N+" parts done"}${n<PRAC_N?" \u00b7 you can continue after the training":""}</span>${pracOwn(u)}</div><button class="btn ${n?"btn-g":"btn-y"}" data-act="prac" data-v="${it.prac}">${n&&!ls?"Continue the practice":"Open the practice"}</button></div>`}
 function meetView(u,it){
   if(it.type==="sim") return CPMODE&&cOf(it)==="psr"&&typeof demoView==="function"?demoView(u,it):simView(u,it);
   const r=TR(u,it.id), prompts=PROMPTS[it.id], refl=(DB.reflections[u]||{})[it.id];

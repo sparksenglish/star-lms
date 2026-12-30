@@ -12,3 +12,6 @@ node test/screens/overlap.mjs 390 lia  # text spilling out of its card (prints T
 ```
 
 Set `PLAYWRIGHT=/path/to/playwright/index.mjs` if Playwright is installed globally. Test password: Secret#2026.
+
+## Practice system
+`SHOTS=<folder> node test/screens/practice.mjs` does all 8 practices like a perfect teacher (no server needed): every page fits a laptop, no right answer counts as wrong, and it prints the clicks each practice needs (`PRAC_NEED` in `app/AppLive.html`). Then a careless walk checks that mistakes and help are counted.
