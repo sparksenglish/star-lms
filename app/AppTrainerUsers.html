@@ -107,6 +107,32 @@ function invBox(f,x,d0){
     <div class="eyebrow">Preview · ${esc(P.subject)}</div><iframe class="invframe" title="Email preview" sandbox srcdoc="${esc(P.html)}"></iframe></div>`;
   return `<div class="invbox stack">${head}${btns}${ed}</div>`;
 }
+/** Invite a whole batch (30 Dec 2026, owner): the Academic Onboarding invitation, to everyone in the batch who has no invitation and never signed in.
+ *  UI.bi = {b: batch, off: Set of unticked ids, pv: preview of the first person, busy, res, err}. The words come from App settings; sending goes in groups (ACT.bisend). */
+const BI_GROUP=10;
+const biBatches=me=>{const w=weekStart(Date.now());return [...new Set(mineFor(me).filter(u=>myCourses(u.id).includes("onb")&&u.batch>=w).map(u=>u.batch))].sort((a,b)=>a-b)};   /* this week's batch and later: the words hold that batch's dates */
+function biPeople(me,b){const all=mineFor(me).filter(u=>u.batch===b&&myCourses(u.id).includes("onb")).sort((x,y)=>x.name.localeCompare(y.name)),out={go:[],sent:[],inn:[],chk:[]};
+  all.forEach(u=>out[u.chkOnly||u.aoPassed?"chk":u.invitedAt?"sent":u.firstLogin?"inn":"go"].push(u));return out}
+const biLab=n=>n?`Send to ${n} ${n===1?"person":"people"}`:"Nobody ticked";
+/* after sendMany: only the people the server says were emailed count as invited */
+function invMarkSent(r,kind){const t=r.at||Date.now();(r.ids||[]).forEach(id=>{const x=UBY[id];if(!x)return;x.invitedAt=t;x.inviteType=INV_TYPE[kind];log(id,"Invitation ("+INV_TYPE[kind]+") sent by "+meName(),null)})}
+function batchInvite(me){
+  const B=UI.bi,bs=biBatches(me),P=biPeople(me,B.b),n=P.go.filter(u=>!B.off.has(u.id)).length,names=l=>esc(l.map(u=>u.name).join(", "));
+  const left=[[P.sent,"already invited"],[P.inn,"already signed in"],[P.chk,"on Checklist only, or onboarding passed (invite them from Edit details)"]].filter(x=>x[0].length).map(([l,w])=>`<li><b style="font-weight:600">${l.length} ${w}:</b> ${names(l)}</li>`).join("");
+  return `<section class="card stack" id="bicard"><div class="row"><h2>Invite a batch</h2><button class="link sp" data-act="biclose" ${B.busy?"disabled":""}>Close</button></div>
+   ${!bs.length?`<p class="muted" style="margin:0">No batch from this week on has people in Academic Onboarding yet. Sync from tracker or add them first.</p>`:`<p class="muted" style="margin:0">Each person gets their own Academic Onboarding invitation, with their name. Replies come to you. Nothing is sent until you press Send.</p>
+   <div class="row" style="gap:8px"><label class="eyebrow" for="bib">Batch</label><select class="inp" id="bib" style="width:auto;max-width:100%;padding:6px 10px" ${B.busy?"disabled":""}>${bs.map(b=>`<option value="${b}" ${b===B.b?"selected":""}>${esc(batchLab(b))}</option>`).join("")}</select></div>
+   ${B.res?`<div class="note" role="status"><b>${B.res.sent?`Sent to ${B.res.sent} ${B.res.sent===1?"person":"people"}.`:"Nothing was sent."}</b>${B.res.left?` ${B.res.left} not sent: Google's email limit for today is used up. Open this again tomorrow; they stay in the list.`:""}</div>`:""}
+   ${B.res&&B.res.errors.length?`<div class="rv wrong" role="alert">Not sent: ${B.res.errors.map(esc).join("; ")}</div>`:""}
+   ${B.err?`<div class="rv wrong" role="alert">${esc(B.err)}</div>`:""}
+   ${P.go.length?`<fieldset class="stack bilist" ${B.busy?"disabled":""}><legend class="eyebrow">Will get the email</legend>${P.go.map(u=>`<label class="opt" style="padding:8px 10px"><input type="checkbox" data-act="bitick" data-v="${esc(u.id)}" ${B.off.has(u.id)?"":"checked"}><span><b style="font-weight:600">${esc(u.name)}</b> <span class="muted" style="font-size:12.5px;overflow-wrap:anywhere">${esc(u.path)} \u00b7 ${esc(u.center)} \u00b7 ${esc(u.email)}</span></span></label>`).join("")}</fieldset>`
+     :`<p style="margin:0"><b style="font-weight:600">Nobody left to invite in this batch.</b></p>`}
+   ${left?`<div><div class="eyebrow">Left out</div><ul class="synclist">${left}</ul></div>`:""}
+   ${!P.go.length?"":B.pv?`<div class="invpv stack"><div class="eyebrow">Preview for ${esc(B.pv.name)}</div><p style="margin:0"><b style="font-weight:600">Subject:</b> ${esc(B.pv.subject)}</p>
+     <div class="note"><b>Check the dates and links before you send.</b> The words are the same for every batch.${me.master?" Change them in Settings \u203a App settings \u203a Invitation emails.":" A master trainer can change them."}</div>
+     <iframe class="invframe" title="Email preview" sandbox srcdoc="${esc(B.pv.html)}"></iframe></div>`:B.err?`<div class="row"><button class="btn btn-g" data-act="biprev">Load the preview again</button></div>`:`<p class="muted" role="status" style="margin:0">Loading the email\u2026</p>`}
+   ${P.go.length?`<div class="row"><button class="btn btn-y" id="bigo" data-act="bisend" ${B.busy||!B.pv||!n?"disabled":""}>${B.busy?esc(B.busy):biLab(n)}</button><button class="link" data-act="biclose" ${B.busy?"disabled":""}>Cancel</button></div>`:""}`}</section>`;
+}
 function settingsView(){
   const me=meT(), S=DB.settings??={remind:{digest:true,sat:true,inactive:true}};
   const sec=(t,d,body)=>`<section class="card stack"><div><h2>${t}</h2>${d?`<p class="muted" style="margin:4px 0 0">${d}</p>`:""}</div>${body}</section>`;

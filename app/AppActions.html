@@ -122,7 +122,7 @@ const ACT={
     const got=[...document.querySelectorAll('input[name="simc"]:checked')].map(x=>+x.value),notes=document.getElementById("simnote").value.trim(),u=UI.sel;
     srvDo("sim",{u,o:o.value,got,notes},r=>{(DB.sim[u]??=[]).push(r.run);if(r.trainer)(DB.trainer[u]??={})["PSR-5.2"]=r.trainer;
       toast(r.trainer?"Presale clearance saved.":"Saved. The simulation stays open for a re-run.");UI.markOpen=null;render()})},
-  ttab:(d,e)=>{stopAudio();UI.tTab=d.v;if(d.v==="content")UI.cc=null;if(d.v==="home"||d.v==="courses"){UI.tc=null;UI.tb=null;UI.trep=false}UI.ctab="batches";UI.uform=null;UI.upload=false;UI.csv=null;UI.att=null;UI.open=null;UI.sel=null;UI.quiz=null;UI.result=null;if(d.v==="content")UI.uid="PV";if(e)renderSoon("ttab",d.v,()=>scrollTo(0,0));else{render();scrollTo(0,0)}},
+  ttab:(d,e)=>{stopAudio();UI.tTab=d.v;if(d.v==="content")UI.cc=null;if(d.v==="home"||d.v==="courses"){UI.tc=null;UI.tb=null;UI.trep=false}UI.ctab="batches";UI.uform=null;if(!(UI.bi&&UI.bi.busy))UI.bi=null;UI.upload=false;UI.csv=null;UI.att=null;UI.open=null;UI.sel=null;UI.quiz=null;UI.result=null;if(d.v==="content")UI.uid="PV";if(e)renderSoon("ttab",d.v,()=>scrollTo(0,0));else{render();scrollTo(0,0)}},
   ask:()=>{const c=ctx();const el=document.getElementById("askq");const v=(el&&el.value||"").trim();if(!c)return;if(!v){toast("Type your question first.");return}
     srvDo("ask",{item:c.it.id,slide:c.part.n,text:v},r=>{(DB.questions[UI.uid]??=[]).push({id:r.id,item:c.it.id,slide:c.part.n,text:v,at:r.at,status:"open"});
     log(UI.uid,"Asked a question (slide "+c.part.n+")",c.it.id);UI.askDraft="";UI.askOpen=true;toast("Question sent to your trainer.");render();paintPlayer()})},
@@ -165,7 +165,7 @@ const ACT={
       const fresh=[];for(const x of r.users||[]){const isNew=!UBY[x.id];mergeUser(x);if(isNew){fresh.push(x.id);log(x.id,"Registered by "+meName()+" ("+batchLab(UBY[x.id].batch)+")",null)}}
       const e=r.errors||[];UI.csv=null;UI.upload=false;UI.filter="all";
       toast(`Imported ${r.added} new participant${r.added===1?"":"s"}${r.updated?`, updated ${r.updated}`:""}.`+(e.length?` ${e.length} row${e.length>1?"s":""} skipped: line ${e.map(x=>x.line).join(", ")} (${e[0].msg}).`:"")+(inv&&fresh.length?" Sending invitations\u2026":""));render();
-      if(inv&&fresh.length)srvDo("invite",{do:"sendMany",kind:chk?"chk":"onb",ids:fresh},q=>{const t=Date.now();fresh.forEach(id=>{if(!(q.left||[]).includes(id)&&UBY[id]){UBY[id].invitedAt=t;UBY[id].inviteType=INV_TYPE[chk?"chk":"onb"]}});
+      if(inv&&fresh.length)srvDo("invite",{do:"sendMany",kind:chk?"chk":"onb",ids:fresh},q=>{invMarkSent(q,chk?"chk":"onb");
         toast(`Invitations sent to ${q.sent} of ${fresh.length}.`+((q.left||[]).length?` ${q.left.length} not sent: Google's email limit for today is used up. Send them tomorrow from each person's Edit form.`:"")+((q.errors||[]).length?" Not sent: "+q.errors.slice(0,3).join("; "):""));render()},
         er=>toast("The invitations weren't sent: "+(er.message||"try again from each person's Edit form.")))},
       e=>{toast(e.message||"The upload didn't go through. Try again.");render()})},
@@ -244,6 +244,23 @@ const ACT={
     const b=document.querySelector('[data-act="invsend"]');if(b){b.disabled=true;b.textContent="Sending\u2026"}
     srvDo("invite",{do:"send",kind,id:x.id,ov:f.inv&&f.inv.kind===kind?ivVals():null},r=>{x.invitedAt=r.at||Date.now();x.inviteType=INV_TYPE[kind];if(kind==="chk"){x.chkOnly=true;x.aoPassed=x.aoPassed||1}
       log(x.id,"Invitation ("+INV_TYPE[kind]+") sent by "+meName(),null);UI.uform={...f,v,inv:null};toast("Invitation sent to "+x.email+".");render()},e=>{toast(e.message||"Not sent. Try again.");render()})},
+  biopen:()=>{const bs=biBatches(meT()),b=bs.find(x=>String(x)===UI.batch)||bs[0];UI.uform=null;UI.upload=false;UI.bi={b,off:new Set()};render();document.getElementById("bicard")?.scrollIntoView({block:"start"});if(b)ACT.biprev()},
+  biclose:()=>{if(UI.bi&&UI.bi.busy)return;UI.bi=null;render()},
+  bitick:d=>{const B=UI.bi;if(!B||B.busy)return;B.off.has(d.v)?B.off.delete(d.v):B.off.add(d.v);const n=biPeople(meT(),B.b).go.filter(u=>!B.off.has(u.id)).length,g=document.getElementById("bigo");if(g){g.disabled=!n||!B.pv;g.textContent=biLab(n)}},   /* no redraw: the preview stays where it is */
+  biprev:()=>{const B=UI.bi,x=B&&biPeople(meT(),B.b).go[0];if(!x)return;const b=B.b;B.err="";
+    const got=f=>v=>{if(UI.bi!==B||B.b!==b)return;f(v);if(UI.tTab==="users"&&!UI.sel)render()};
+    SRV.call("invite",{do:"preview",kind:"onb",id:x.id}).then(got(r=>{B.pv={...r,name:x.name}}),got(e=>{B.err=(e&&e.message)||"Couldn't load the preview."}))},
+  bisend:()=>{const B=UI.bi,me=meT();if(!B||B.busy||!B.pv)return;const ids=biPeople(me,B.b).go.filter(u=>!B.off.has(u.id)).map(u=>u.id);if(!ids.length)return;
+    if(!confirm("Email the Academic Onboarding invitation to "+ids.length+(ids.length===1?" person":" people")+" in "+batchLab(B.b)+"?"))return;
+    const R={sent:0,left:0,errors:[]},total=ids.length,show=()=>{if(UI.bi===B&&UI.tTab==="users"&&!UI.sel){render();document.getElementById("bicard")?.scrollIntoView({block:"start"})}};
+    const end=()=>{B.busy="";B.res=R;B.pv=null;toast(R.sent===total?`Invitations sent to ${R.sent}.`:`Invitations sent to ${R.sent} of ${total}.`);show();ACT.biprev()};
+    /* small groups, saved one by one: a slow or broken connection never hides who already got the email */
+    const next=()=>{const g=ids.splice(0,BI_GROUP);if(!g.length)return end();
+      B.busy=`Sending\u2026 ${R.sent} of ${total}`;const b=document.getElementById("bigo");if(b)b.textContent=B.busy;
+      SRV.call("invite",{do:"sendMany",kind:"onb",ids:g}).then(r=>{invMarkSent(r,"onb");R.sent+=(r.ids||[]).length;R.errors.push(...(r.errors||[]));
+        if((r.left||[]).length){R.left=r.left.length+ids.length;return end()}next()},
+        e=>{B.stop=1;R.errors.push(((e&&e.message)||"The connection stopped.")+" "+g.map(i=>UBY[i].name).join(", ")+" may already have the email. Reload STAR and check the list before you send again.");end()})};
+    B.res=null;B.err="";B.busy=`Sending\u2026 0 of ${total}`;show();next()},
   usersave:()=>{const me=meT(),f=UI.uform,g=id=>(document.getElementById(id)?.value||"").trim();
     const v=ufVals();
     const bad=m=>{UI.uform={...f,v,err:m};render()};const t=parseDate(v.date);
@@ -404,6 +421,7 @@ document.addEventListener("change",e=>{
   if(e.target.id==="tsel"){UI.fTrainer=e.target.value;render();return}
   if(e.target.id==="csvfile"&&e.target.files[0]){const f=e.target.files[0];const r=new FileReader();r.onload=()=>{UI.csv=buildPreview(String(r.result),f.name);render()};r.onerror=()=>{UI.csv={fileName:f.name,error:"The file couldn't be read. Try saving it again as CSV."};render()};r.readAsText(f);return}
   if(e.target.id==="bsel"){UI.batch=e.target.value;render();return}
+  if(e.target.id==="bib"){UI.bi={b:+e.target.value,off:new Set()};render();ACT.biprev();return}
   if(e.target.id==="csel"){UI.fCenter=e.target.value;render();return}
   if(e.target.id==="rsel"){UI.fRole=e.target.value;render();return}
   if(e.target.id==="attitem"&&UI.att){UI.att.item=e.target.value;render();return}
