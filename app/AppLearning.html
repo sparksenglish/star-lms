@@ -33,7 +33,7 @@ function upNext(u,it){
   if(UI.role!=="teacher"||UI.quiz)return "";
   const nx=nextItem(u,cOf(it));if(!nx||nx.id===it.id)return "";   /* up next stays in the same course (11 Nov) */
   const lock=timeLock(u,nx),blk=blockers(u,nx).length;
-  const go=lock?`<span class="upwhen">Opens ${esc(dayTxt(openAt(u,nx)))}</span>`:blk?"":`<button class="btn btn-y" data-act="open" data-id="${nx.id}">Continue <span aria-hidden="true">\u2192</span></button>`;
+  const go=lock?`<span class="upwhen">Opens ${esc(openTxt(u,nx))}</span>`:blk?"":`<button class="btn btn-y" data-act="open" data-id="${nx.id}">Continue <span aria-hidden="true">\u2192</span></button>`;
   if(!tried(u,it))return "";
   return `<nav class="upline" aria-label="Up next"><div class="uptxt"><small class="muted">Up next \u00b7 ${esc(sLab(nx.s))}</small><b>${esc(short(nx))}</b></div>${go}</nav>`;
 }
@@ -53,7 +53,7 @@ function itIcon(it,done,key){const k=key||icoKey(it);return `<span class="code i
 const pmLab=it=>{if(!it||!it.pass||it.pass===80)return "80%";const n=questions(it.id).length;return n?Math.ceil(it.pass*n/100-1e-9)+" of "+n:it.pass+"%"};
 function itemView(u,it){return itemView0(u,it)+upNext(u,it)}
 function itemView0(u,it){
-  if(timeLock(u,it)) return `<section class="card stack">${itemHead(u,it)}<div class="note">\ud83d\udd12 ${esc(sLab(it.s))} opens on <b>${dayTxt(openAt(u,it))}</b>.</div></section>`;
+  if(timeLock(u,it)) return `<section class="card stack">${itemHead(u,it)}<div class="note">\ud83d\udd12 ${esc(sLab(it.s))} opens on <b>${openTxt(u,it)}</b>.</div></section>`;
   if(it.type==="module") return moduleView(u,it);
   if(it.type==="reflection") return reflectView(u,it);
   if(it.type==="task") return hiKind(it)?handInView(u,it):taskStepView(u,it);
@@ -198,11 +198,11 @@ function scriptText(it){const L=partsOf(it);return it.title+"\n\n"+L.map((x,j)=>
 function scriptBox(it){return `<details class="askq"><summary>Full audio script for this module</summary><div class="stack" style="gap:8px;margin-top:10px"><p class="muted" style="margin:0;font-size:12.5px">One narration per slide. Record each as its own MP3 with the file name shown so it can be linked to its slide.</p><textarea id="scripttxt" rows="10" readonly>${esc(scriptText(it))}</textarea><div class="row"><button class="btn btn-g" data-act="copyscript">Copy script</button></div></div></details>`}
 function taskCard(u,t){
   const pv=u==="PV", sub=pv?null:taskSub(u,t.id), due=pv?null:taskDue(u), late=!pv&&!sub&&Date.now()>due, edit=UI.taskEdit===t.id;
-  const head=`<div class="row" style="align-items:flex-start"><div><div class="eyebrow">Onboarding task ${t.n} of ${TASKS.length}</div><h2 style="margin-top:4px">${esc(t.title)}</h2><p class="muted" style="margin:2px 0 0;font-size:13px">Focus: ${esc(t.focus)}</p></div>
+  const head=`<div class="row" style="align-items:flex-start"><div><div class="eyebrow">Onboarding task ${t.n} of ${tasksOf(u).length}</div><h2 style="margin-top:4px">${esc(t.title)}</h2><p class="muted" style="margin:2px 0 0;font-size:13px">Focus: ${esc(t.focus)}</p></div>
     <span class="chip sp ${sub?TSC(sub):late?"c-bad":"c-wait"}">${pv?"Participants submit here":sub?TSL(sub):late?"Overdue":"To submit"}</span></div>`;
   const body=`<ul class="prompts">${t.steps.map(x=>`<li>${esc(x)}</li>`).join("")}</ul><div class="row">${t.links.map(x=>`<a class="btn btn-g" href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.label)} \u2197</a>`).join("")}</div>
     ${pv?`<div class="muted" style="font-size:12.5px">${t.kind==="link"?"Participants paste a working Google Docs or Drive link (their own copy, not the template).":""} Due the Sunday of their batch week. It doesn't block the next module, but Academic Onboarding isn't complete until it's submitted.</div>`
-     :`<div class="muted" style="font-size:12.5px">Due <b>${fmtDay(due)}</b> (Sunday of your batch week). You can carry on with the next module, but Academic Onboarding isn't complete until all ${TASKS.length} tasks are in.</div>`}`;
+     :`<div class="muted" style="font-size:12.5px">Due <b>${fmtDay(due)}</b> (Sunday of your batch week). You can carry on with the next module, but Academic Onboarding isn't complete until all ${tasksOf(u).length} tasks are in.</div>`}`;
   let form="";
   if(!pv&&(!sub||edit)) form=t.kind==="link"
     ?`<form class="stack" style="gap:8px" data-task="${t.id}" id="tf-${t.id}"><label class="eyebrow" for="tl-${t.id}">${t.id==="T2"?"Link to your write-up":"Link to your completed copy"}</label><input class="inp" id="tl-${t.id}" type="url" placeholder="https://docs.google.com/document/d/..." value="${esc(sub?.link||"")}"><p class="muted" style="margin:0;font-size:12px">Set sharing to \u201cAnyone at Seven Retail with the link can comment\u201d so your trainer can open it.</p><div class="row"><button class="btn btn-n" type="submit">${sub?"Update submission":"Submit task"}</button>${edit?`<button class="link" type="button" data-act="taskcancel">Cancel</button>`:""}</div></form>`

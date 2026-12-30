@@ -1,0 +1,38 @@
+/* STAR app file AppWelcome */
+/* ---------- First sign-in, Academic Onboarding version 2 (30 Dec 2026, owner) ----------
+   A pop-up over the page: the Sparks Gmail, typed twice (server route "gmail": it becomes the sign-in email). Then a button to the first step.
+   "I don't have it yet" closes it until the next sign-in. The words of the first sentence are the owner's. */
+const WL_KEY="starlms.wllater.";
+const wlLater=u=>{try{return sessionStorage.getItem(WL_KEY+u)==="1"}catch(e){return !!UI.wlHide}};
+const wlSetLater=u=>{UI.wlHide=true;try{sessionStorage.setItem(WL_KEY+u,"1")}catch(e){}};
+const wlDue=u=>!!UBY[u]&&!UBY[u].weeklyOnly&&myCourses(u).includes("onb")&&!aoP(u)&&onbV2(u)&&!(DB.gmail||{})[u];
+const wlShow=u=>!UI.open&&(!!UI.wlOk||wlDue(u)&&!wlLater(u));
+function welcomeModal(u){const first=esc(UBY[u].name.split(" ")[0]);
+  if(UI.wlOk){const x=lhNext(u),go=x&&x.c==="onb"&&!timeLock(u,x.n)&&!blockers(u,x.n).length?x.n:null;
+    return `<div class="homodal" role="dialog" aria-modal="true" aria-labelledby="wltitle"><section class="card stack hobox"><div class="eyebrow">Gmail saved</div>
+     <h1 id="wltitle">Thank you, ${first}!</h1>
+     <p style="margin:0">From now on, sign in with <b style="overflow-wrap:anywhere">${esc(UI.wlOk)}</b>. Your password stays the same.</p>
+     ${go?`<p style="margin:0">Your first step is <b>${esc(go.title)}</b>.</p>`:""}
+     <div class="row" style="gap:10px">${go?`<button class="btn btn-y" data-act="wlgo" data-id="${esc(go.id)}">Start \u2192</button>`:""}<button class="btn ${go?"btn-g":"btn-y"}" data-act="wllater">Go to Home</button></div></section></div>`}
+  return `<div class="homodal" role="dialog" aria-modal="true" aria-labelledby="wltitle"><form class="card stack hobox" id="wlform" novalidate><div class="eyebrow">Hello, ${first}</div>
+   <h1 id="wltitle">Welcome to STAR LMS, before you start the training please update your SPARKS ENGLISH GMAIL.</h1>
+   <p class="muted" style="margin:0">It becomes your sign-in email for STAR LMS. Type it twice, so there is no typing mistake.</p>
+   <div class="stack" style="gap:6px"><label class="eyebrow" for="wl1">Sparks English Gmail</label><input class="inp" id="wl1" type="email" inputmode="email" autocomplete="email" placeholder="yourname@gmail.com" value="${esc(UI.wlD1||"")}" aria-describedby="wlerr"></div>
+   <div class="stack" style="gap:6px"><label class="eyebrow" for="wl2">Type it again</label><input class="inp" id="wl2" type="email" inputmode="email" autocomplete="off" placeholder="yourname@gmail.com" value="${esc(UI.wlD2||"")}" aria-describedby="wlerr"></div>
+   <div class="rv wrong" id="wlerr" role="alert" ${UI.wlErr?"":"hidden"}>${esc(UI.wlErr||"")}</div>
+   <div class="row" style="gap:14px"><button class="btn btn-y" type="submit">Save my Gmail</button><button class="link" type="button" data-act="wllater">I don\u2019t have it yet</button></div></form></div>`}
+Object.assign(ACT,{
+  wllater:()=>{wlSetLater(UI.uid);UI.wlOk="";UI.wlErr="";render()},
+  wlgo:d=>{UI.wlOk="";ACT.lgo({c:"onb",id:d.id})}});
+document.addEventListener("input",e=>{if(e.target.id==="wl1")UI.wlD1=e.target.value;else if(e.target.id==="wl2")UI.wlD2=e.target.value});
+document.addEventListener("submit",e=>{
+  if(e.target.id!=="wlform")return;e.preventDefault();
+  const a=document.getElementById("wl1").value.trim().toLowerCase(),b=document.getElementById("wl2").value.trim().toLowerCase(),u=UI.uid,me=UBY[u];
+  const bad=(m,id)=>{UI.wlErr=m;const el=document.getElementById("wlerr");if(el){el.textContent=m;el.hidden=false}document.getElementById(id||"wl1")?.focus()};
+  const er=gmailErr(a);if(er)return bad(er);
+  if(a!==b)return bad("The two addresses don't match.","wl2");
+  const ok=r=>{(DB.gmail??={})[u]={email:r.email,at:r.at};if(r.changed){(me.prevEmails??=[]).push(me.email);me.email=r.email}
+    UI.wlErr=UI.wlD1=UI.wlD2="";UI.wlOk=r.email;render()};
+  if(PCOPY)return ok({email:a,at:Date.now()});   /* the practice copy: nothing is sent or changed */
+  srvDo("gmail",{email:a},ok,x=>bad((x&&x.message)||"Couldn't save. Try again."))});
+/* end of AppWelcome */

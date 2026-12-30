@@ -137,7 +137,7 @@ function btnFree(b){if(b&&b.isConnected){b.disabled=false;b.removeAttribute("ari
 function srvDo(action,data,ok,fail){if(BUSY[action])return;BUSY[action]=true;const btn=btnBusy();
   return SRV.call(action,data).then(r=>{BUSY[action]=false;btnFree(btn);ok&&ok(r||{})},e=>{BUSY[action]=false;btnFree(btn);if(e&&e.error==="auth")return;if(fail)fail(e);else errToast((e&&e.message)||"Couldn't save. Check your connection and try again.",()=>srvDo(action,data,ok,fail))})}
 function signOut(){if(PCOPY){pcGo(null);return}const app=document.getElementById("app");app.innerHTML=`<section class="login card stack" aria-busy="true"><div class="bootspin" aria-hidden="true"></div><p class="muted" style="margin:0;text-align:center">Saving and signing out\u2026</p></section>`;document.getElementById("who").innerHTML="";const tn=document.getElementById("tnav");if(tn)tn.hidden=true;
-  SRV.flush(true).finally(()=>callApi("logout",{}).catch(()=>{}).finally(()=>{store.set(null);window.TOKEN=null;if(AD.on)try{history.replaceState(null,"","/")}catch(e){}signedOutCard("You're signed out.")}))}
+  try{sessionStorage.removeItem("starlms.wllater."+UI.uid)}catch(e){}SRV.flush(true).finally(()=>callApi("logout",{}).catch(()=>{}).finally(()=>{store.set(null);window.TOKEN=null;if(AD.on)try{history.replaceState(null,"","/")}catch(e){}signedOutCard("You're signed out.")}))}
 function signedOutCard(t){ENDED=true;stopAudio();document.getElementById("who").innerHTML="";document.getElementById("app").innerHTML=`<section class="login card stack"><img class="loginlogo" src="${LOGO}" alt="Sparks English" width="220" height="44"><h1>${esc(t)}</h1><a class="btn btn-y" href="${esc(APP_URL)}" target="_top" style="justify-self:stretch;justify-content:center">Sign in again</a></section>`}
 let ENDED=false;
 function sessionEnded(){if(ENDED)return;store.set(null);window.TOKEN=null;signedOutCard("Your session has ended. Please sign in again.")}
@@ -221,7 +221,7 @@ const UBY={};
    Public Speaking Teacher) takes Academic Onboarding first. Presale Teacher = Yes adds Presale Readiness, which opens after Academic Onboarding.
    Senior Teachers and Public Speaking Teachers then continue in another app (ST Hub / SLSA Teacher LMS, AppHandoff). */
 /* Onboarding tasks: submitted at the end of NH 02, 03 and 04. They never block the next module, but Academic Onboarding
-   is only complete once all three are in. Deadline: the Sunday of the participant's batch week. Overdue tasks are flagged. */
+   is only complete (100%, certificate) once all three are in. The next courses do not wait for them (30 Dec 2026). Deadline: the Sunday of the participant's batch week. Overdue tasks are flagged. */
 const taskSub=(u,id)=>((DB.tasks||{})[u]||{})[id];
 const aoP=u=>!!(UBY[u]&&UBY[u].aoPassed);
 const tasksDone=u=>aoP(u)||tasksOf(u).every(t=>taskSub(u,t.id));
@@ -453,7 +453,7 @@ const blockers=(u,it)=>u==="PV"||PCOPY_ANY||isAttIt(it)?[]:effPre(it,u).filter(p
 /* "Pass it later" (rule passed_later, Onboarding version 2): one attempt lets the teacher go on; the course is complete, and the certificate earned, once it is passed. */
 const tried=(u,it)=>isDone(u,it)||tried0(u,it);
 /* A live training with something to hand in or score never holds the day up: when its time is over the next step opens (server: util.js liveOver). It stays open until the work is in, and the certificate waits for it. */
-const liveLate=(u,it)=>!PCOPY&&it.hand&&!!UBY[u]&&tmin(it,true)!=null&&Date.now()>=openAt(u,it)+tmin(it,true)*6e4;
+const liveLate=(u,it)=>!PCOPY&&it.hand&&!!UBY[u]&&tmin(it,true)!=null&&Date.now()>=dayAt(u,it)+tmin(it,true)*6e4;
 const lvHands=it=>(it.live||[]).filter(x=>x.hand).map(x=>x.hand),lvScoring=it=>((it.live||[]).find(x=>x.score)||{}).score||null;
 const liveDue=(u,c)=>u==="PV"?[]:cItems(c).filter(it=>it.hand&&!isSkipIt(it,u)&&liveLate(u,it)&&!isDone(u,it));
 const retakes=(u,c)=>rm("rt|"+u+"|"+c,()=>u==="PV"?[]:cItems(c).filter(it=>it.rule==="passed_later"&&!isSkipIt(it,u)&&tried(u,it)&&!isDone(u,it)));
@@ -480,8 +480,9 @@ const tried0=(u,it)=>it.rule==="passed_later"&&ATT(u,it.id).length>0||liveLate(u
 /* a practice step that is with the center now: go on with the next lesson */
 const itWaits=(u,it)=>it.rule==="checklist"&&chkSt(u,CHKBY[chkPick(u,it)]||{})==="wait";
 const doneCount=(u,c)=>rm("dc|"+u+"|"+(c||""),()=>(c?cItems(c):ownItems(u)).filter(it=>!isSkipIt(it,u)&&isDone(u,it)).length);
-const onbDone=u=>tcSee("onb")?(!nextItem(u,"onb")||tried(u,nextItem(u,"onb")))&&tasksDone(u):!!(DB.onbOK&&DB.onbOK[u]);   /* retakes may still be open: the next courses open anyway */
-const onbAll=u=>onbDone(u)&&(aoP(u)||!retakes(u,"onb").length&&!liveDue(u,"onb").length);   /* everything passed: the certificate */
+const onbDone=u=>tcSee("onb")?(!nextItem(u,"onb")||tried(u,nextItem(u,"onb"))):!!(DB.onbOK&&DB.onbOK[u]);   /* retakes may still be open: the next courses open anyway */
+const onbFin=u=>onbDone(u)&&(!tcSee("onb")||tasksDone(u));   /* the steps and the onboarding tasks */
+const onbAll=u=>onbFin(u)&&(aoP(u)||!retakes(u,"onb").length&&!liveDue(u,"onb").length);   /* everything passed: the certificate */
    /* without onboarding records: the server's yes/no */
 const psrDone=u=>!nextItem(u,"psr");
 const psrOpen=u=>u==="PV"||(isPresale(u)&&onbDone(u));
@@ -492,7 +493,13 @@ const needNames=b=>[...new Set(b.map(x=>short(BY[x])))];   /* steps to finish fi
 const onbLine=b=>{const mon=new Date(+b+7*36e5).toISOString().slice(0,10);return String((C0.settings||{}).OnboardingDates||"").split("\n").map(l=>l.split("|").map(s=>s.trim())).find(p=>p[0]===mon)||[]};
 const onbDayAt=(b,day)=>{const p=onbLine(b),d=day>1&&day<3&&/^\d{4}-\d{2}-\d{2}$/.test(p[1]||"")?Date.parse(p[1])-Date.parse(p[0]):(day-1)*DAY;return +b+d};
 const meetOf=(b,it)=>{const l=b&&it.time?onbLine(b)[SB(it.s).day+1]:"";return /^https:\/\/meet\.google\.com\//.test(l||"")?l:it.meet||""};
-const openAt=(u,it)=>u==="PV"||cOf(it)!=="onb"?0:onbDayAt(UBY[u].batch,SB(it.s).day);
+const dayAt=(u,it)=>u==="PV"||cOf(it)!=="onb"?0:onbDayAt(UBY[u].batch,SB(it.s).day);
+/* Version 2 (30 Dec 2026, owner; server: util.js onbEarly, LIVE_FROM): the steps before the first live training open as soon as the account exists; a live training opens at 09.00 on its day. */
+const afterLive=(it,seen={})=>it.pre.some(p=>{const x=BY[p];if(!x||seen[p])return false;seen[p]=1;return x.type==="live"||afterLive(x,seen)});
+const onbEarly=it=>cOf(it)==="onb"&&SB(it.s).days===1&&it.type!=="live"&&!afterLive(it);
+const LIVE_FROM=9*36e5;
+const openAt=(u,it)=>u==="PV"||cOf(it)!=="onb"||onbEarly(it)?0:dayAt(u,it)+(SB(it.s).days&&it.type==="live"?LIVE_FROM:0);
+const openTxt=(u,it)=>{const t=openAt(u,it),h=Math.floor((t+7*36e5)%DAY/36e5);return dayTxt(t)+(h?" at "+String(h).padStart(2,"0")+".00":"")};
 const timeLock=(u,it)=>!PCOPY&&Date.now()<openAt(u,it);
 const onbV2=u=>{const L=cSessU(u,"onb");return L.length>0&&L.every(S=>S.days)};
 const onbWhen=u=>onbV2(u)?`Day 1 opens on ${dayTxt(UBY[u].batch)} and Day 2 on ${dayTxt(onbDayAt(UBY[u].batch,2))}.`:"Sessions 1\u20132 open on your batch's Monday and Sessions 3\u20134 on Tuesday.";
@@ -500,7 +507,8 @@ const dayTxt=t=>dl(t,{weekday:"long",day:"numeric",month:"short"});
 const onbStarted=u=>u==="PV"||!!PCOPY||aoP(u)||Date.now()>=UBY[u].batch;
 /* A course opens when the course in its OpensAfter is complete (Presale: after Academic Onboarding), or on the batch Monday. */
 const cDone=(u,c)=>c==="onb"?onbDone(u):!nextItem(u,c);
-const cOpen=(u,c)=>{if(c==="onb")return onbStarted(u);if(c==="psr"&&!PCOPY_ANY)return psrOpen(u);const p=CREG[c];if(u==="PV")return true;if(!p||!takes(u,c)&&!isOptC(u,c))return false;if(PCOPY_ANY)return true;return p.after?cDone(u,p.after):onbStarted(u)};
+const cOpen=(u,c)=>{if(c==="onb")return onbStarted(u)||onbV2(u);   /* version 2: the first steps are open before the batch Monday */
+  if(c==="psr"&&!PCOPY_ANY)return psrOpen(u);const p=CREG[c];if(u==="PV")return true;if(!p||!takes(u,c)&&!isOptC(u,c))return false;if(PCOPY_ANY)return true;return p.after?cDone(u,p.after):onbStarted(u)};
 const best=(u,id)=>{const a=ATT(u,id);return a.length?Math.max(...a.map(x=>x.pct)):null};
 const latest=(u,id)=>{const a=ATT(u,id);return a.length?a[a.length-1]:null};
 const lastAct=u=>{const l=DB.log[u];return l&&l.length?Math.max(...l.map(x=>x.t)):null};
@@ -544,7 +552,7 @@ function status(u){
     if(flags(u).length) return ["c-bad","Needs attention"];
     return doneCount(u,c)?["c-progress",nm+" in progress"]:["","Not started"];
   }
-  if(onbDone(u)){
+  if(onbFin(u)){
     if(!DB.readiness[u]) return ["c-warn","Awaiting readiness decision"];
     if(psrDone(u)) return ["c-done",TR(u,"PSR-5.2")?.o==="support"?"Presale: cleared with support":"Cleared for presale"];
     if(flags(u).length) return ["c-bad","Needs attention"];

@@ -58,7 +58,7 @@ function chkSum(u){if(!tcSee("onb"))return null;   /* the checklist belongs to A
     overdue:a==="et"&&!complete&&due>0&&Date.now()>due&&(!full||foc.some(i=>!cl(i)))&&(!UBY[u].chkDueOnly||req.some(i=>!cl(i)&&(i.stg||[]).includes(UBY[u].chkDueOnly))),due,slsa:opt.length,slsaDone:opt.filter(cl).length,started:Date.now()>=UBY[u].batch}}
 const chkChip=u=>{const s=chkSum(u);if(!s)return "";if(s.complete)return `<span class="chip c-done" title="Checklist steps done">Checklist done${s.aud==="pst"?" (self)":""}</span>`;
   return `<span class="chip ${s.overdue?"c-bad":s.wait?"c-wait":""}" title="Checklist steps done">Checklist ${s.done}/${s.req} \u00b7 ${s.pct}%${s.wait?` \u00b7 ${s.wait} waiting`:""}${s.overdue?" \u00b7 overdue":""}</span>`};
-const chkReady=(u,s)=>`<p class="chkm" style="margin:0">Onboarding course: <b>${onbAll(u)?"Passed":"In progress"}</b> \u00b7 Checklist: <b>${s.complete?"Complete":s.done+"/"+s.req+" ("+s.pct+"%)"}</b> \u00b7 Onboarding readiness: <b>${onbDone(u)&&s.complete?"Onboarding complete":"Not yet"}</b></p>`;
+const chkReady=(u,s)=>`<p class="chkm" style="margin:0">Onboarding course: <b>${onbAll(u)?"Passed":"In progress"}</b> \u00b7 Checklist: <b>${s.complete?"Complete":s.done+"/"+s.req+" ("+s.pct+"%)"}</b> \u00b7 Onboarding readiness: <b>${onbFin(u)&&s.complete?"Onboarding complete":"Not yet"}</b></p>`;
 const chkDay=t=>{const d=new Date(t);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
 /* While a checklist save is on its way: buttons off, a clear note, and a warning if the tab is closed. The form isn't re-drawn, so nothing typed is lost if it fails. */
 function chkBusy(on,sel,label){UI.chkBusy=!!on;const f=document.querySelector(".chkf");if(!f)return;

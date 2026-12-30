@@ -12,8 +12,8 @@ const lic=(n,s=18)=>`<svg class="mgic" width="${s}" height="${s}" viewBox="0 0 2
 const stBrand=()=>{const im=document.querySelector("header .brand img, header .logo");return `<div class="stbrand">${im&&im.src?`<img src="${im.src}" alt="Sparks English">`:"<b>Sparks English</b>"}<span>STAR LMS</span></div>`};
 const LIB_URL=()=>String((C0.settings&&C0.settings.LibraryLink)||"https://starlibrary.pages.dev/");
 const pwReflDue=P=>!!(P&&P.refl&&P.refl.open&&!P.refl.done);   /* the weekly reflection is open and not written yet */
-const lhSecs=u=>{const cs=myCourses(u),ck=chkAud(u)?chkSum(u):null,hasT=cs.includes("onb")&&TASKS.length>0,wk=pwCanSee(),
-    bad=hasT?TASKS.filter(t=>{const r=taskSub(u,t.id);return r?r.status==="Needs revision":cOpen(u,"onb")&&!aoP(u)&&taskOpen(u,t)&&Date.now()>taskDue(u)}).length:0,wn=wk?(UI.pw.case&&!UI.pw.answer?1:0)+(pwReflDue(UI.pw)?1:0):0;   /* red = returned or overdue */
+const lhSecs=u=>{const cs=myCourses(u),ck=chkAud(u)?chkSum(u):null,hasT=cs.includes("onb")&&tasksOf(u).length>0,wk=pwCanSee(),
+    bad=hasT?tasksOf(u).filter(t=>{const r=taskSub(u,t.id);return r?r.status==="Needs revision":cOpen(u,"onb")&&!aoP(u)&&taskOpen(u,t)&&Date.now()>taskDue(u)}).length:0,wn=wk?(UI.pw.case&&!UI.pw.answer?1:0)+(pwReflDue(UI.pw)?1:0):0;   /* red = returned or overdue */
   const T=hasT||wk||lhLive(u).length?[{v:"todo",l:"To do",ic:"task",n:bad+wn||"",bad:bad>0}]:[];
   if(UBY[u]&&UBY[u].weeklyOnly)return [{v:"home",l:"Home",ic:"home"},...T];
   return [{v:"home",l:"Home",ic:"home"},{v:"courses",l:"Courses",ic:"book"},...(ck?[{v:"chk",l:"Checklist",ic:"route",n:ck.overdue?"!":ck.ret||"",bad:ck.overdue||ck.ret>0}]:[]),...T]};
@@ -60,7 +60,7 @@ function lhDo(u){
   for(const it of ITEMS){const c=cOf(it),r=it.type==="task"&&taskSub(u,it.id);if(r&&r.status==="Needs revision"&&myCourses(u).includes(c)&&cOpen(u,c))now.push({title:"Task: "+it.title,sub:"Your trainer asked for changes",chip:"Returned",act:`data-act="lgo" data-c="${esc(c)}" data-id="${esc(it.id)}"`})}
   if(myCourses(u).includes("onb"))for(const it of retakes(u,"onb"))now.push({title:"Retake: "+it.title,sub:"Pass 80% before you can claim your certificate",chip:"Retake",act:`data-act="lgo" data-c="onb" data-id="${esc(it.id)}"`});
   if(myCourses(u).includes("onb")&&!aoP(u))for(const it of liveDue(u,"onb"))if(lvHands(it).length)now.push({title:"Hand in: "+it.title,sub:"You need this for your certificate",chip:"To hand in",act:`data-act="lgo" data-c="onb" data-id="${esc(it.id)}"`});
-  if(myCourses(u).includes("onb")&&cOpen(u,"onb")&&!aoP(u))for(const t of TASKS){const r=taskSub(u,t.id),x={title:"Task: "+t.title,act:`data-act="opentask" data-id="${esc(t.id)}"`};
+  if(myCourses(u).includes("onb")&&cOpen(u,"onb")&&!aoP(u))for(const t of tasksOf(u)){const r=taskSub(u,t.id),x={title:"Task: "+t.title,act:`data-act="opentask" data-id="${esc(t.id)}"`};
     if(r&&r.status==="Needs revision")now.push({...x,sub:"Your trainer asked for changes",chip:"Returned"});else if(!r&&taskOpen(u,t))due(taskDue(u),x)}
   if(CPMODE&&isPresale(u)&&myCourses(u).includes("psr")&&psrOpen(u))for(const S of cpList()){const d=cpDue(u,S.n);if(d&&ITEMS.some(i=>i.s===S.n&&i.type==="task"&&!taskSub(u,i.id)))due(d,{title:sLab(S.n)+": hand in your work",act:`data-act="lnav" data-v="c:psr"`})}
   const k=chkAud(u)?chkSum(u):null;
@@ -79,7 +79,7 @@ function lhDoRow(e){const x=e.live,open=x&&!x.lock,tx=`<span class="sttx"><b>${e
 /* the session list of one course with a live (Google Meet / Zoom) step: what's coming, what's open, what's attended */
 function lhLive(u){const out=[];for(const c of myCourses(u)){if(!cOpen(u,c))continue;
   for(const it of lmsItems(c,u)){if(it.rule!=="self_confirmed")continue;const t=Math.max(openAt(u,it),0);const wait=timeLock(u,it),need=wait?[]:needNames(blockers(u,it));
-    out.push({it,c,t,done:isDone(u,it),lock:wait||need.length>0,why:wait?"Opens "+dayTxt(t):need.length?"Opens after "+need[0]+(need.length>1?" and "+(need.length-1)+" more":""):""})}}   /* why: a date only while the date is still ahead; else the step to finish first */
+    out.push({it,c,t,done:isDone(u,it),lock:wait||need.length>0,why:wait?"Opens "+openTxt(u,it):need.length?"Opens after "+need[0]+(need.length>1?" and "+(need.length-1)+" more":""):""})}}   /* why: a date only while the date is still ahead; else the step to finish first */
   return out}
 /* A slide picture for an item: the slide the teacher is on (or the first one with a picture) */
 const itemThumbRef=(it,i)=>{if(!it)return "";const L=PARTS[it.id]||[];const p=(i!=null&&L[i]&&L[i].img&&String(L[i].img).startsWith("drv:"))?L[i]:L.find(x=>x.img&&String(x.img).startsWith("drv:"));return p?p.img:""};
@@ -96,26 +96,27 @@ function lhActivityCard(u){const D=lhActivity(u),max=Math.max(30,...D.map(d=>d.m
 const lhTaskSt=(u,t)=>{const r=taskSub(u,t.id),d=taskDue(u);
   if(r&&r.status==="Approved")return ["c-done","Reviewed"];if(r&&r.status==="Needs revision")return ["c-bad","Revise"];if(r)return ["c-wait","Sent"];
   if(!taskOpen(u,t))return ["","Not yet"];return Date.now()>d?["c-bad","Overdue"]:["c-progress","Due "+fmtDay(d)]};
-function lhTaskRows(u){return TASKS.map(t=>{const [cc,ll]=lhTaskSt(u,t),op=taskOpen(u,t),r=taskSub(u,t.id);
+function lhTaskRows(u){return tasksOf(u).map(t=>{const [cc,ll]=lhTaskSt(u,t),op=taskOpen(u,t),r=taskSub(u,t.id);
   const sub=r&&r.status==="Approved"?"Reviewed":r&&r.status==="Needs revision"?"Your trainer asked for changes":r?"Sent \u00b7 waiting for review":op?"Due "+fmtDay(taskDue(u))+", 23:59":"Opens after "+short(BY[t.after]);
   return `<button type="button" class="sttask" ${op?`data-act="opentask" data-id="${esc(t.id)}"`:"disabled"}><span class="stt n${t.n}" aria-hidden="true">${itemThumbRef(BY[t.after])?`<img ${mimg(itemThumbRef(BY[t.after]))} alt="">`:""}<b>T${t.n}</b></span><span class="sttx"><b>${esc(t.title)}</b><small class="muted">${esc(sub)}</small></span><span class="chip ${cc}">${esc(ll)}</span></button>`}).join("")}
 function learnerHome(u){
   if(UBY[u]&&UBY[u].weeklyOnly)return `<div class="mgtitle"><div><h1>Welcome, ${esc(UBY[u].name.split(" ")[0])}</h1><p class="muted">${esc(UBY[u].center)} \u00b7 Presale weekly case study</p></div></div>
    <div class="stack lhone">${pwHomeCard()||(UI.pw?`<p class="muted">The weekly case study is not open yet.</p>`:mgWait("Opening\u2026"))}</div>`;   /* added by a trainer for the weekly case only (11 Dec 2026) */
-  const user=UBY[u], nx=lhNext(u), ck=chkAud(u)?chkSum(u):null, cs=myCourses(u), hasT=cs.includes("onb")&&TASKS.length>0&&cOpen(u,"onb");
+  const user=UBY[u], nx=lhNext(u), ck=chkAud(u)?chkSum(u):null, cs=myCourses(u), hasT=cs.includes("onb")&&tasksOf(u).length>0&&cOpen(u,"onb");
   const todo=lhDo(u),first=todo.now.length?`<section class="mgcard stcard stdo" aria-labelledby="stdoh"><div class="stch"><h2 id="stdoh">Do this first</h2></div>${todo.now.slice(0,5).map(lhDoRow).join("")}${todo.now.length>5?`<p class="muted" style="margin:0">and ${todo.now.length-5} more in Checklist and To do</p>`:""}</section>`:"";
   /* continue card */
   let cont;
-  if(nx){const {c,n}=nx, pct=coursePct(u,c), lock=timeLock(u,n);
+  if(nx){const {c,n}=nx, pct=coursePct(u,c), lock=timeLock(u,n),ready=lock&&c==="onb"&&n.type==="live"&&Date.now()<dayAt(u,n)&&doneCount(u,"onb")>0;   /* the pre-read is done, the training is still to come */
     const tr=itemThumbRef(n,P(u,n.id).part)||courseThumbRef(c,u);
-    cont=`<section class="sthero">${tr?`<img class="sththumb" ${mimg(tr)} alt="">`:""}<small>${lock?"COMING UP":"CONTINUE LEARNING"} \u00b7 ${esc(COURSE[c]).toUpperCase()}</small><h2>${esc(n.title)}</h2><p>${esc(sFull(n.s))} \u00b7 ${esc(KN(n)||"")} \u00b7 ${whenTxt(n)}</p>
+    cont=`<section class="sthero">${tr?`<img class="sththumb" ${mimg(tr)} alt="">`:""}<small>${ready?"YOU\u2019RE READY!":lock?"COMING UP":"CONTINUE LEARNING"} \u00b7 ${esc(COURSE[c]).toUpperCase()}</small><h2>${ready?`Your live training opens ${esc(openTxt(u,n))}`:esc(n.title)}</h2><p>${ready?esc(n.title)+" \u00b7 ":""}${esc(sFull(n.s))} \u00b7 ${esc(KN(n)||"")} \u00b7 ${whenTxt(n)}</p>
       <div class="stbar"><span>Course progress</span><b class="num">${pct}%</b></div><div class="stprog"><i style="width:${pct}%"></i></div>
-      ${lock?`<div class="row" style="gap:10px"><span class="mgchip">Opens ${esc(dayTxt(openAt(u,n)))}</span><button class="btn btn-y" data-act="lnav" data-v="c:${c}">See the course</button></div>`:`<button class="btn btn-y" data-act="lgo" data-c="${c}" data-id="${n.id}">${n.type==="module"&&P(u,n.id).started?"Continue":"Start"} \u2192</button>`}</section>`}
+      ${lock?`<div class="row" style="gap:10px">${ready?"":`<span class="mgchip">Opens ${esc(openTxt(u,n))}</span>`}<button class="btn btn-y" data-act="lnav" data-v="c:${c}">See the course</button></div>`:`<button class="btn btn-y" data-act="lgo" data-c="${c}" data-id="${n.id}">${n.type==="module"&&P(u,n.id).started?"Continue":"Start"} \u2192</button>`}</section>`}
+  else if(hasT&&!tasksDone(u))cont=`<section class="sthero"><small>ALMOST THERE \u00b7 ACADEMIC ONBOARDING</small><h2>Submit your onboarding tasks</h2><p>${tasksOf(u).filter(t=>!taskSub(u,t.id)).length} of ${tasksOf(u).length} still to submit \u00b7 due ${fmtDay(taskDue(u))}. Then Academic Onboarding is 100%.</p><button class="btn btn-y" data-act="lnav" data-v="todo">Open my tasks \u2192</button></section>`;
   else cont=`<section class="sthero"><small>ALL CAUGHT UP</small><h2>${todo.now.length?"No lessons waiting":cs.some(c=>!cOpen(u,c))?"Nothing to do right now":"You've finished your courses"}</h2><p>Every module stays open to read again.</p><button class="btn btn-y" data-act="lnav" data-v="courses">Courses \u2192</button></section>`;
   /* number tiles: only the ones that apply to this person */
   const tc=nx?nx.c:cs.find(c=>cOpen(u,c)), tiles=[];
   if(tc){const S=cSessU(u,tc);tiles.push(["Sessions done",S.filter(x=>sessPct(u,x.n)>=100).length,S.length])}
-  if(hasT)tiles.push(["Tasks reviewed",TASKS.filter(t=>taskSub(u,t.id)?.status==="Approved").length,TASKS.length]);
+  if(hasT)tiles.push(["Tasks reviewed",tasksOf(u).filter(t=>taskSub(u,t.id)?.status==="Approved").length,tasksOf(u).length]);
   const lv=lhLive(u),rd=DB.readiness[u];   /* the trainer's decision, once onboarding is complete and there is one (never the reason) */
   if(rd&&rd.decision&&onbDone(u))tiles.push(["Trainer's readiness decision",rd.decision]);else if(lv.length)tiles.push(["Live sessions attended",lv.filter(x=>x.done).length,lv.length]);
   if(ck)tiles.push(ck.full?["Focus steps",ck.focDone,ck.foc]:["Checklist steps",ck.done,ck.req]);
@@ -131,14 +132,14 @@ function learnerHome(u){
    <div class="stack lhone">${lhRenamed(u)}${first}${lhGoal(u,ck)}${pwHomeCard()}${hoCard(u)}${libGrowCard(u)}${lhNews(u)}<div class="sttop">${cont}${tilesH}</div><div class="stgrid"><div class="stcol">${soon}</div><div class="stcol">${path||`<section class="mgcard stcard"><div class="stch"><h2>My courses</h2><button class="link" data-act="lnav" data-v="courses">All \u2192</button></div>${cs.map(c=>lhCourseRow(u,c)).join("")}</section>`}</div></div></div>`;
 }
 function lhCourseRow(u,c){const lock=!cOpen(u,c),pct=coursePct(u,c),n=nextItem(u,c);
-  return `<button type="button" class="ststep" data-act="lnav" data-v="c:${c}" ${lock?"disabled":""}><span class="stno">${lock?lic("lock",16):lic("book",16)}</span><span class="sttx"><b>${esc(COURSE[c])}</b><small class="muted">${lock?(c==="onb"?"Starts "+esc(dayTxt(UBY[u].batch)):"Opens after Academic Onboarding"):!n?"Completed":pct+"% done"}</small></span></button>`}
+  return `<button type="button" class="ststep" data-act="lnav" data-v="c:${c}" ${lock?"disabled":""}><span class="stno">${lock?lic("lock",16):lic("book",16)}</span><span class="sttx"><b>${esc(COURSE[c])}</b><small class="muted">${lock?(c==="onb"?"Starts "+esc(dayTxt(UBY[u].batch)):"Opens after Academic Onboarding"):!n&&c==="onb"&&!tasksDone(u)?"Tasks to submit":!n?"Completed":pct+"% done"}</small></span></button>`}
 /* Course thumbnail (24 Dec 2026): the first slide of the course's first module that has slide pictures. Empty when there is none. */
 function courseThumbRef(c,u){for(const it of (u?lmsItems(c,u):lmsItems(c)).concat(cItems(c))){   /* 27 Dec 2026: also lessons kept for later batches, so every course card has a picture */if(it.type!=="module")continue;const L=PARTS[it.id]||[];const p=L.find(x=>x.img&&String(x.img).startsWith("drv:"));if(p)return p.img}return ""}
 const courseThumb=(c,u,cls)=>{const r=courseThumbRef(c,u);return r?`<img class="${cls||"stthumb"}" ${mimg(r)} alt="" loading="lazy">`:""};
 /* My Courses: every course of this person as a card */
 function coursesView(u){const cs=myCourses(u),user=UBY[u];
   const card=c=>{const lock=!cOpen(u,c),pct=coursePct(u,c),n=nextItem(u,c),I=COURSE_INFO[c]||{},S=cSessU(u,c);
-    return `<article class="stcourse ${lock?"locked":""}"><div class="stcimg ${I.cls||""}" aria-hidden="true"><span>${esc((I.ini||c).toUpperCase().slice(0,3))}</span>${courseThumb(c,u)}</div><div class="stcb"><div class="row" style="gap:6px;flex-wrap:wrap"><span class="chip">${esc(isOptC(u,c)?"Optional":isFull(u)&&c!=="onb"?"Course":I.tag||"Course")}</span>${lock?`<span class="chip">Locked</span>`:!n?`<span class="chip c-done">Completed</span>`:pct?`<span class="chip c-progress">In progress</span>`:`<span class="chip">Not started</span>`}</div>
+    return `<article class="stcourse ${lock?"locked":""}"><div class="stcimg ${I.cls||""}" aria-hidden="true"><span>${esc((I.ini||c).toUpperCase().slice(0,3))}</span>${courseThumb(c,u)}</div><div class="stcb"><div class="row" style="gap:6px;flex-wrap:wrap"><span class="chip">${esc(isOptC(u,c)?"Optional":isFull(u)&&c!=="onb"?"Course":I.tag||"Course")}</span>${lock?`<span class="chip">Locked</span>`:!n&&c==="onb"&&!tasksDone(u)?`<span class="chip c-wait">Tasks to submit</span>`:!n?`<span class="chip c-done">Completed</span>`:pct?`<span class="chip c-progress">In progress</span>`:`<span class="chip">Not started</span>`}</div>
       <h2>${esc(COURSE[c])}</h2><p class="muted">${S.length} session${S.length===1?"":"s"} \u00b7 ${lmsItems(c,u).length} step${lmsItems(c,u).length===1?"":"s"}</p>${lock?`<p class="muted">${c==="onb"?"Starts "+esc(dayTxt(user.batch)):"Opens when you finish Academic Onboarding"}</p>`:`<div class="stprog lt"><i style="width:${pct}%"></i></div><div class="row"><small class="muted num">${pct}%</small><button class="btn ${n?"btn-y":"btn-g"} sp" data-act="lnav" data-v="c:${c}">${!n?"Review":pct?"Continue":"Start"}</button></div>`}</div></article>`};
   const ps=chkAud(u)&&chkSum(u)?pathSecs(u).map((sec,k)=>({sec,k})).filter(x=>!(x.k===0&&/onboarding/i.test(x.sec))&&!pathCourseOf(u,x.sec,x.k)):[];   /* sections that have their own STAR course are already in the list above */
   const pcard=({sec,k})=>{const S=pathStat(u,sec),lock=pathLocked(u,S);return `<article class="stcourse ${lock?"locked":""}"><div class="stcimg stpimg n${k%7}" aria-hidden="true"><span>${k+1}</span></div><div class="stcb"><div class="row" style="gap:6px;flex-wrap:wrap"><span class="chip">Checklist</span>${lock?`<span class="chip">Locked</span>`:pathChip(S)}</div>
@@ -149,7 +150,7 @@ function coursesView(u){const cs=myCourses(u),user=UBY[u];
   return `<div class="mgtitle"><div><h1>Courses</h1><p class="muted">Your courses in STAR. Each one opens when its turn comes.</p></div></div><div class="stcourses">${cs.map(card).join("")}</div>
    ${ps.length?`<div class="stch" style="margin-top:8px"><h2>From your checklist</h2><button class="link" data-act="lnav" data-v="chk">Open Checklist \u2192</button></div><div class="stcourses">${ps.map(pcard).join("")}</div>`:""}${optCourses(u).length?`<section class="chkgrp also" aria-labelledby="co-opt"><header><h2 id="co-opt">More courses (optional)</h2><p class="muted">New teachers take these too. You don\u2019t need to: open any that help you.</p></header><div class="stcourses">${optCourses(u).map(card).join("")}</div></section>`:""}`}
 /* To do (27 Dec 2026, phase 4): tasks, live sessions and the weekly case in one page; only the groups this person has */
-function todoView(u){const hasT=myCourses(u).includes("onb")&&TASKS.length>0,L=lhLive(u).sort((a,b)=>a.t-b.t),P=pwCanSee()?UI.pw:null;
+function todoView(u){const hasT=myCourses(u).includes("onb")&&tasksOf(u).length>0,L=lhLive(u).sort((a,b)=>a.t-b.t),P=pwCanSee()?UI.pw:null;
   const grp=(id,h,sub,body)=>`<section class="mgcard stcard" aria-labelledby="${id}"><div class="stch"><h2 id="${id}">${h}</h2></div><p class="muted stsub">${sub}</p>${body}</section>`;
   const tasks=hasT?grp("tdt","Tasks",`Each one opens after its module and is due ${esc(fmtDay(taskDue(u)))}, 23:59. Your trainer reviews them.`,lhTaskRows(u)):"";
   const live=L.length?grp("tds","Live sessions","Join from here when they open.",L.map(x=>{const d=new Date(x.t||Date.now());return `<div class="ststep">${x.lock&&!timeLock(u,x.it)?`<span class="lhdate" aria-hidden="true">${lic("lock",18)}</span>`:`<span class="lhdate"><b class="num">${d.getDate()}</b><small>${d.toLocaleDateString("en-GB",{weekday:"short"})}</small></span>`}<span class="sttx"><b>${esc(x.it.title)}</b><small class="muted">${x.it.time?esc(x.it.time):esc(COURSE[x.c])} \u00b7 ${esc(sFull(x.it.s))}</small></span>${x.done?`<span class="chip c-done">Attended</span>`:x.lock?`<span class="chip">${esc(x.it.time&&!timeLock(u,x.it)?"Not open yet":x.why)}</span>`:x.it.meet&&!x.it.time?`<a class="btn btn-y" href="${esc(x.it.meet)}" target="_blank" rel="noopener">Join</a>`:`<button class="btn btn-g" data-act="lgo" data-c="${x.c}" data-id="${x.it.id}">Open</button>`}</div>`}).join("")):"";
@@ -211,7 +212,7 @@ Object.assign(ACT,{chkfix:d=>{UI.lsec="chk";UI.course=null;UI.pwsec=null;ACT.tlg
 const NEWS_KEY="starlms.newseen";
 /* Why this step can't be opened now, in plain words; "" = it opens */
 const openWhy=(u,it)=>{const c=cOf(it);if(!cOpen(u,c))return c==="onb"?"Opens "+dayTxt(UBY[u].batch)+".":"Opens after "+(((CREG[(CREG[c]||{}).after]||{}).Name)||"Academic Onboarding")+".";
-  if(timeLock(u,it))return "Opens "+dayTxt(openAt(u,it))+".";const b=blockers(u,it);if(!b.length)return "";const x=BY[b[0]],w=x.rule==="checklist"&&chkSt(u,CHKBY[chkPick(u,x)]||{})==="wait";
+  if(timeLock(u,it))return "Opens "+openTxt(u,it)+".";const b=blockers(u,it);if(!b.length)return "";const x=BY[b[0]],w=x.rule==="checklist"&&chkSt(u,CHKBY[chkPick(u,x)]||{})==="wait";
   return "\u201c"+it.title+"\u201d opens after \u201c"+x.title+"\u201d"+(w?" is approved by your center":" is done")+(b.length>1?" (and "+(b.length-1)+" more)":"")+"."};
 const newsSeen=()=>{try{return JSON.parse(localStorage.getItem(NEWS_KEY)||"[]")}catch(e){return []}};
 function lhNews(u){const seen=newsSeen(),cs=myCourses(u);

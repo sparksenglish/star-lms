@@ -35,7 +35,7 @@ function hoMark(what){const u=UI.uid;srvDo("slsa",{what},r=>{UBY[u].slsa=r.slsa|
 document.addEventListener("click",e=>{const a=e.target.closest("a[data-handoff]");if(!a||UI.role!=="teacher")return;UI.slsaLater=true;if(!UBY[UI.uid].slsa)hoMark("open");else render()});
 /* All pop-ups (this one, STAR Library, a video's question): Esc = "Back to STAR LMS"; Tab stays inside. */
 document.addEventListener("keydown",e=>{const m=document.querySelector(".homodal");if(!m)return;
-  if(e.key==="Escape"){e.preventDefault();m.querySelector('[data-act="slsalater"],[data-act="libseen"],[data-act="vqclose"],[data-act="vqagain"]')?.click();return}
+  if(e.key==="Escape"){e.preventDefault();m.querySelector('[data-act="slsalater"],[data-act="libseen"],[data-act="wllater"],[data-act="vqclose"],[data-act="vqagain"]')?.click();return}
   if(e.key!=="Tab")return;
   const f=[...m.querySelectorAll("a[href],button:not([disabled]),input:not([disabled])")],i=f.indexOf(document.activeElement);if(!f.length)return;
   if(i<0||(e.shiftKey?i===0:i===f.length-1)){e.preventDefault();f[e.shiftKey?f.length-1:0].focus()}});
