@@ -414,7 +414,10 @@ function qList(list,trainer){return `<div class="stack" style="gap:8px">${list.s
 const ovKey=sid=>{const m=/^PSR-C([1-5])$/.exec(String(sid||""));return m?"C"+m[1]:sid==="PSR-S5"?"D":""};
 const ovOf=u=>((DB.ovr||{})[u])||{};
 function ovDoneIt(u,it){if(!it||cOf(it)!=="psr")return false;const o=ovOf(u);if(o.ALL&&o.ALL.kind==="clear")return true;const k=ovKey(it.sid),x=k&&o[k];return !!x&&(x.kind==="done"||x.kind==="excuse")}
+/* Videos to watch after a training (30 Dec 2026): a module with the rule "optional". Never a prerequisite, not in the progress or the certificate; done = watched. Server: learner.js isDone. */
+const isExtra=it=>!!it&&it.rule==="optional"&&it.type==="module";
 function isDone(u,it){
+  if(isExtra(it)) return !!P(u,it.id).done;
   if(aoP(u)&&cOf(it)==="onb") return true;
   if(it.rule==="optional") return !!((DB.reflections[u]||{})[it.id]);
   if(it.rule==="submitted_task") return !!taskSub(u,it.id);
@@ -457,7 +460,7 @@ const retakes=(u,c)=>rm("rt|"+u+"|"+c,()=>u==="PV"?[]:cItems(c).filter(it=>it.ru
 const courseDone=(u,c)=>u!=="PV"&&!!UBY[u]&&cOpen(u,c)&&!nextItem(u,c)&&(c!=="onb"||tasksDone(u));
 function canAttempt(u,it){const a=ATT(u,it.id);if(courseDone(u,cOf(it)))return false;if(it.retake==="none")return a.length===0;if(it.retake==="until_pass")return !a.some(x=>x.passed);return true}
 function state(u,it){
-  if(aoP(u)&&cOf(it)==="onb") return "done";
+  if(aoP(u)&&cOf(it)==="onb"&&!isExtra(it)) return "done";
   if(isAttIt(it)){const r=TR(u,it.id);return r?"attended":(DB.absent[u]||{})[it.id]?"absent":"unmarked"}
   if(!isDone(u,it)&&timeLock(u,it)) return "locked";
   if(it.hand&&!isDone(u,it)&&!blockers(u,it).length) return it.live&&!lvHands(it).length?"wait":"hand";
@@ -501,7 +504,7 @@ const cOpen=(u,c)=>{if(c==="onb")return onbStarted(u);if(c==="psr"&&!PCOPY_ANY)r
 const best=(u,id)=>{const a=ATT(u,id);return a.length?Math.max(...a.map(x=>x.pct)):null};
 const latest=(u,id)=>{const a=ATT(u,id);return a.length?a[a.length-1]:null};
 const lastAct=u=>{const l=DB.log[u];return l&&l.length?Math.max(...l.map(x=>x.t)):null};
-const req=it=>it.type==="module"&&it.film?"Watch to the end":it.type==="module"&&it.time?"Read every slide":it.rule==="passed_later"?"Pass "+pmLab(it)+" \u00b7 you can retake it later":it.hand&&it.live?(lvHands(it).length?"Hand in: "+lvHands(it).map(h=>h.l.replace(/\s*\(.*/,"")).join(", "):"Your trainer scores your demo"):it.rule==="self_confirmed"&&it.time?"In person or Google Meet":it.rule==="self_confirmed"?"Google Meet \u00b7 open it to join, then confirm":REQ[it.type];
+const req=it=>isExtra(it)?"Watch any time":it.type==="module"&&it.film?"Watch to the end":it.type==="module"&&it.time?"Read every slide":it.rule==="passed_later"?"Pass "+pmLab(it)+" \u00b7 you can retake it later":it.hand&&it.live?(lvHands(it).length?"Hand in: "+lvHands(it).map(h=>h.l.replace(/\s*\(.*/,"")).join(", "):"Your trainer scores your demo"):it.rule==="self_confirmed"&&it.time?"In person or Google Meet":it.rule==="self_confirmed"?"Google Meet \u00b7 open it to join, then confirm":REQ[it.type];
 const REQ={reflection:"Write a short reflection",task:"Hand in your work",sim:"Role-play \u00b7 outcome recorded by trainer",live:"Google Meet \u00b7 attendance recorded, doesn't lock the LMS",discussion:"Google Meet \u00b7 attendance recorded, doesn't lock the LMS",module:"Listen to the end",pre_test:"One attempt \u00b7 no pass mark",post_test:"Pass 80% \u00b7 retake only if below",check:"Pass 80% \u00b7 unlimited retakes"};
 const KN=x=>x&&x.film?"Video":x&&x.reading?"Reading slides":KIND[x&&x.type];
 const KIND={task:"Task",reflection:"Reflection",sim:"Simulation",live:"Live session",discussion:"Trainer discussion",module:"Slides with audio",practice:"Practice in your center",pre_test:"Pre-test",post_test:"Post-test",check:"Quiz"};

@@ -55,8 +55,9 @@ function repData(me,mine,c,b){
       rows:rows.map((r,k)=>[String(k+1),r.u.name,r.u.path+(r.u.emp?" \u2014 "+r.u.emp:""),r.u.center,r.a?String(r.a.s):"\u2014",r.b?String(r.b.s):"\u2014",r.a&&r.b?(r.b.s-r.a.s>=0?"+":"")+(r.b.s-r.a.s):"\u2014"])}});
   const checks=cItems(c).filter(i=>i.type==="check"&&inB(i,b)).map(it=>{const sc=list.map(u=>best(u.id,it.id)).filter(x=>x!=null);return [it.title,`${sc.length}/${n}`,sc.length?f1(sc.reduce((a,b)=>a+b,0)/sc.length)+"%":"\u2014",sc.length?Math.max(...sc)+"%":"\u2014",sc.length?Math.min(...sc)+"%":"\u2014"]});
   const tasks=c==="onb"&&TK.length?list.map((u,i)=>[String(i+1),u.name,...TK.map(t=>{const x=taskSub(u.id,t.id);return x?`\u2713 ${fmtDay(x.at)}${x.at>taskDue(u.id)?" (late)":""}`:Date.now()>taskDue(u.id)?"Overdue":"Not yet"})]):[];
+  const videos=cItems(c).filter(i=>isExtra(i)&&inB(i,b)).map(it=>{const w=list.filter(u=>P(u.id,it.id).done);return [it.title,`${w.length}/${n}`,w.map(u=>u.name).join(", ")||"\u2014"]});
   const notes=repNote(`rep:${key}:notes`,REP_NOTES_HINT);
-  return {c,b,key,n,me,title,prog,wk,date:longDay(+b),sessions,TK,sesN:SL.map(S=>S.n),tiles,meetRows,modules,checks,tasks,due:n?fmtDay(taskDue(list[0].id)):"\u2014",
+  return {videos,c,b,key,n,me,title,prog,wk,date:longDay(+b),sessions,TK,sesN:SL.map(S=>S.n),tiles,meetRows,modules,checks,tasks,due:n?fmtDay(taskDue(list[0].id)):"\u2014",
     header:`Sparks English \u00b7 ${title.replace(" Training Report","").replace(" Report","")} Report \u00b7 Batch ${wk}`,notesKey:`rep:${key}:notes`,notes,hasNotes:!!notes.trim()&&notes.trim()!==REP_NOTES_HINT};
 }
 const rtab=(head,rows,cls)=>`<div class="tbl"><table class="rtbl ${cls||""}"><thead><tr>${head.map(h=>`<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
@@ -76,6 +77,7 @@ function reportView(me,mine,c,b){
    <div class="repnote" contenteditable="true" data-repnote="${m.nk}" title="Click to edit">${esc(m.text)}</div>
    <div><div class="rsub">Individual Assessment Results</div>${rtab(["No.","Participant","Position","Center",`Pre-test (/${m.max})`,`Post-test (/${m.max})`,"Improvement"],m.rows)}</div></section>`).join("")}
   ${R.checks.length?`<section class="card stack rep"><h2>Quizzes</h2>${rtab(["Check","Done","Average (best)","Highest","Lowest"],R.checks)}</section>`:""}
+  ${R.videos.length?`<section class="card stack rep noprint"><h2>Optional videos</h2><p class="muted" style="margin:0;font-size:13px">For your information only. Not in the saved or emailed report.</p>${rtab(["Video","Watched","Who watched it"],R.videos)}</section>`:""}
   ${c==="onb"&&R.TK.length?`<section class="card stack rep"><h2>Onboarding Tasks</h2>${rtab(["No.","Participant",...R.TK.map(t=>t.title)],R.tasks)}<p class="muted" style="margin:0;font-size:12.5px">Due ${esc(R.due)} (Sunday of the batch week).</p></section>`:""}
   <section class="card stack rep${R.hasNotes?"":" noprint"}"><h2>Trainer Notes and Recommendations</h2><div class="repnote" contenteditable="true" data-repnote="${R.notesKey}" title="Click to edit">${esc(R.notes)}</div><p class="muted repnh" style="margin:0;font-size:12.5px" ${R.hasNotes?"hidden":""}>While this box has no notes, this part is left out of the PDF, Word file, Google Doc and email.</p></section>`;
 }
