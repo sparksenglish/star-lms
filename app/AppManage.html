@@ -738,7 +738,7 @@ function mgPubForm(I){const nb=I.nextBatch||"";
    <div class="row"><button class="btn btn-y" data-act="mgpublish">Publish</button><button class="link" data-act="mgsureoff">Cancel</button></div></div>`}
 /* "Links on this slide" (9 Dec 2026): every slide, as buttons under the slide (or the video). A new button starts with the slide's name. */
 function mgLinksBox(s){const txt=(s.links||[]).map(x=>x.label+" | "+x.u).join("\n"),dl=String(s.title||"").replace(/^New slide$/,"").trim();
-  return `<div class="mgmedia"><span class="eyebrow">Links on this slide</span><small class="muted">Buttons teachers can open (optional), shown under the ${s.video?"video":"slide"}. Write the button text and paste the link. Up to 12.${(s.links||[]).some(x=>x.l!=null)?" Links from the Google Slides deck stay clickable on the picture too.":""}</small>
+  return `<div class="mgmedia"><span class="eyebrow">Links on this slide</span><small class="muted">Buttons teachers can open (optional), ${s.video?"shown under the video when it ends":"shown under the slide"}. Write the button text and paste the link. Up to 12.${(s.links||[]).some(x=>x.l!=null)?" Links from the Google Slides deck stay clickable on the picture too.":""}</small>
    <textarea class="inp" id="ms-lks" data-links="1" data-mgc="slinks" data-deflabel="${esc(dl)}" rows="3">${esc(txt)}</textarea></div>`}
 /* ---------- "Edit, then Save" (10 Dec 2026): changes in the module editor stay on this device until Save ----------
    WC[id] is the working copy (details, rules, slides, practice checks, questions). Every edit changes it at once (no waiting);
