@@ -33,7 +33,7 @@ function lvStatus(u,it){const I=lvIn(u,it),done=isDone(u,it),link=lvHands(it).so
   return `<div class="note">${link?`<b class="num">${I.n} of ${I.all} handed in.</b> When both links are in, STAR marks you attended and opens the next step.`:"Write your answer in the step above. It checks you in and opens the next step."}${late?" The time is over, so <b>the next step is open</b>. Please still hand this in: you need it for your certificate.":""}</div>`}
 
 /* preview: straight to this step's list for the newest batch that has started */
-function lvBtn(it){const b=[...new Set(USERS.filter(u=>myCourses(u.id).includes(cOf(it))&&itFor(u.id,it)&&u.batch<=Date.now()).map(u=>u.batch))].sort((a,b)=>b-a)[0];
+function lvBtn(it){const b=[...new Set(USERS.filter(u=>myCourses(u.id).includes(cOf(it))&&itFor(u.id,it)&&(PCOPY||u.batch<=Date.now())).map(u=>u.batch))].sort((a,b)=>b-a)[0];
   return b?`<div class="row"><button class="btn btn-y" data-act="gobatch" data-c="${cOf(it)}" data-b="${b}" data-att="${it.id}">${lvScoring(it)?"Open the score list":it.hand?"See who handed in":"Mark attendance"}</button></div>`:""}
 /* ---------- Trainer: who handed in, who still needs a score ---------- */
 function lvBoard(it,pool){const S=lvScoring(it),H=lvHands(it),st=u=>{const l=lvRec(u.id,it),I=lvIn(u.id,it);return l.score?2:I.left?1:S?0:2};

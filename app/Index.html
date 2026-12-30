@@ -32,8 +32,12 @@ const TKEY="starlms.session";
    cookies blocked, Safari): then it is kept in the page address instead (#s=...), so a refresh still keeps you signed in. */
 const LS_OK=(()=>{try{localStorage.setItem("starlms.t","1");localStorage.removeItem("starlms.t");return true}catch(e){return false}})();
 const HASH_OK=()=>!LS_OK&&!!(window.google&&google.script&&google.script.history&&google.script.url);
-const store={get(){try{return localStorage.getItem(TKEY)}catch(e){return null}},
-  set(v){try{v?localStorage.setItem(TKEY,v):localStorage.removeItem(TKEY)}catch(e){}
+/* A practice copy (AppPractice) has its own sign-in for this browser tab only (sessionStorage); the real one is not touched. */
+const PCKEY="starlms.practice",pcTok=()=>{try{return sessionStorage.getItem(PCKEY)}catch(e){return null}};
+const store={get(){try{return pcTok()||localStorage.getItem(TKEY)}catch(e){return null}},
+  pc(v){try{v?sessionStorage.setItem(PCKEY,v):sessionStorage.removeItem(PCKEY)}catch(e){}},
+  set(v){if(pcTok()&&(!v||/^pc[0-9a-f]{72}$/.test(v))){this.pc(v);return}
+    try{v?localStorage.setItem(TKEY,v):localStorage.removeItem(TKEY)}catch(e){}
     if(HASH_OK())try{google.script.history.replace(null,null,v?"s="+v:"")}catch(e){}},
   fromHash(cb){if(!HASH_OK())return cb(null);try{google.script.url.getLocation(l=>{const m=/(?:^|&)s=([\w-]{20,80})/.exec(String(l&&l.hash||""));cb(m?m[1]:null)})}catch(e){cb(null)}}};
 function callApi(action,data){return new Promise((ok,no)=>{
@@ -145,11 +149,11 @@ document.addEventListener("submit",e=>{
 (function boot(){
   const go=t=>{if(!t){bootLogin();return}
     window.TOKEN=t;bootWait("Opening your training\u2026");
-    callApi("resume",{}).then(bootStart,()=>{store.set(null);window.TOKEN=null;bootLogin()})};
+    callApi("resume",{}).then(bootStart,()=>{const pc=!!pcTok();store.set(null);if(pc){location.reload();return}window.TOKEN=null;bootLogin()})};
   const t=store.get();
   if(t||!HASH_OK())go(t);else{bootWait("Opening STAR LMS\u2026");store.fromHash(go)}
 })();
 
 </script>
 </body>
-</html>
+</html>

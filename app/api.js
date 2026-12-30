@@ -10,7 +10,7 @@
  */
 (function (g) {
   "use strict";
-  const LONG = new Set(["code", "media", "resume", "sync", "importUsers", "reportDoc", "repEmail", "manage"]);
+  const LONG = new Set(["code", "media", "resume", "sync", "importUsers", "reportDoc", "repEmail", "manage", "practiceOpen", "practiceDo"]);
   const QUIET = new Set(["progress", "log"]);
   const MSG = {
     codeRequest: "Check your email (and spam folder) for the code. If nothing arrives within a minute, try again.",
@@ -46,13 +46,14 @@
      only when it changed. Sign-ins and reloads then carry just the person's own data. */
   const BOOT = new Set(["login", "resume", "codeLogin"]), CKEY = "starlms.content";
   const kept = () => { try { return JSON.parse(g.localStorage.getItem(CKEY) || "null"); } catch (e) { return null; } };
+  const practice = () => /^pc/.test(g.TOKEN || "");   // a practice copy (AppPractice) is loaded whole, so the kept content stays the real one
   function withContent(action, data) {
-    if (!BOOT.has(action)) return data;
+    if (!BOOT.has(action) || practice()) return data;
     const k = kept();
     return k && k.v ? Object.assign({}, data, { cv: k.v }) : data;
   }
   function fillContent(action, out) {
-    if (!BOOT.has(action) || !out || !out.contentVersion) return out;
+    if (!BOOT.has(action) || !out || !out.contentVersion || practice()) return out;
     if (out.content == null) { const k = kept(); if (k && k.v === out.contentVersion) out.content = k.c; }
     else { try { g.localStorage.setItem(CKEY, JSON.stringify({ v: out.contentVersion, c: out.content })); } catch (e) { } }
     return out;

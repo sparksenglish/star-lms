@@ -1,0 +1,28 @@
+/* STAR app file AppPractice */
+/* ---------- Practice copy (SE-TEST), 30 Dec 2026 ----------
+   A trainer's (or SE-TEST account's) own copy of STAR: the real course content with invented people, on a separate store (server: practice.js).
+   Its sign-in is kept for this browser tab only (store.pc in Index), so the real sign-in stays as it is. PCOPY (AppCore) is set only inside a practice copy. */
+const pcCan=()=>!PCOPY&&!!window.STAR_API&&!!UI.auth&&!UI.center&&(UI.auth.kind==="trainer"||/^\s*se-test\s*$/i.test(String((UBY[UI.uid]||{}).center||"")));
+const pcRow=()=>pcCan()?`<button type="button" class="ststep" data-act="pcopen"><span class="stno">${lic("play",16)}</span><span class="sttx"><b>Practice copy</b><small class="muted">Walk through STAR with sample people</small></span></button>`:"";
+const pcNav=()=>pcCan()?`<button type="button" class="mgi" data-act="pcopen">${lic("play")}<span>Practice copy</span></button>`:"";
+function pcGo(tok){store.pc(tok||null);stopAudio();try{history.replaceState(null,"","/")}catch(e){}ENDED=true;location.reload()}
+function pcBar(){if(!PCOPY||document.getElementById("pcbar"))return;document.documentElement.classList.add("prac");
+  const tr=UI.role!=="teacher",b=document.createElement("div");b.id="pcbar";b.className="pcbar";b.setAttribute("role","region");b.setAttribute("aria-label","Practice copy");
+  b.innerHTML=`<span class="pclab"><b>Practice copy</b><span> \u00b7 Sample people only. Nothing here is real or sent.</span></span>
+   ${PCOPY.trainer?`<span class="pcseg" role="group" aria-label="View as"><button type="button" data-act="pcas" data-v="teacher" aria-pressed="${!tr}">New hire</button><button type="button" data-act="pcas" data-v="trainer" aria-pressed="${tr}">Trainer</button></span>`:""}
+   <details class="pcopt"><summary>Options</summary><div class="pcmenu">
+     <button type="button" data-act="pcorder" aria-pressed="${PCOPY.open}"><b>${PCOPY.open?"\u2713 ":""}All steps open</b><small>${PCOPY.open?"Open any step in any order.":"Now: in order, like a real new hire."}</small></button>
+     <button type="button" data-act="pcreset"><b>Start again</b><small>Clears what you did here and brings back the sample people.</small></button></div></details>
+   <button type="button" class="pcleave" data-act="pcleave">Leave</button>`;
+  document.body.prepend(b);
+  document.addEventListener("click",e=>{const d=b.querySelector("details");if(d.open&&!e.target.closest(".pcopt"))d.open=false});
+  b.addEventListener("keydown",e=>{const d=b.querySelector("details");if(e.key==="Escape"&&d.open){d.open=false;d.querySelector("summary").focus()}})}
+const pcDo=d=>srvDo("practiceDo",d,r=>pcGo(r.token));
+Object.assign(ACT,{
+  pcopen:()=>srvDo("practiceOpen",{},r=>pcGo(r.token)),
+  pcas:d=>{if((d.v==="teacher")!==(UI.role==="teacher"))pcDo({do:"as",v:d.v})},
+  pcorder:()=>pcDo({do:"order",v:PCOPY.open?"real":"open"}),
+  pcreset:()=>{if(confirm("Start the practice copy again? Everything you did in it is cleared. Your real STAR is not touched."))pcDo({do:"reset"})},
+  pcleave:()=>pcGo(null)
+});
+/* end of AppPractice */

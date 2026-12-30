@@ -172,13 +172,13 @@ function navMount(){const n=document.getElementById("tnav");if(n){n.hidden=true;
 function trShell(body){
   const D=tfData(),nrev=rvCount(D),cur=UI.sel?"users":(UI.tTab==="content"?"courses":UI.tTab||"home");
   const menu=[{v:"home",l:"Today",ic:"home"},{v:"review",l:"Review",ic:"task",n:nrev||""},{v:"users",l:"Teachers",ic:"user"},{v:"courses",l:"Courses",ic:"book"},
-    ...(D.me&&D.me.master?[{v:"centers",l:"Centers",ic:"people"}]:[]),...(trDaysOk()?[{v:"days",l:"Booking days",ic:"cal"}]:[]),...(pwTrainerOk()?[{v:"weekly",l:"Weekly cases",ic:"spark"}]:[])];
+    ...(D.me&&D.me.master?[{v:"centers",l:"Centers",ic:"people"}]:[]),...(trDaysOk()&&!PCOPY?[{v:"days",l:"Booking days",ic:"cal"}]:[]),...(pwTrainerOk()&&!PCOPY?[{v:"weekly",l:"Weekly cases",ic:"spark"}]:[])];
   const item=m=>`<button type="button" class="mgi" data-act="ttab" data-v="${m.v}" aria-current="${cur===m.v?"page":"false"}">${lic(m.ic)}<span>${esc(m.l)}</span>${m.n?`<b class="mgn">${m.n}</b>`:""}</button>`;
-  const nav=`<nav class="mgnav lhnav stnav" aria-label="Trainer menu">${stBrand()}<div class="mgh">Menu</div>${menu.slice(0,4).map(item).join("")}<div class="mgh">More</div>${menu.slice(4).map(item).join("")}${item({v:"settings",l:"Settings",ic:"gear"})}<div class="stgrow"></div></nav>`;
+  const nav=`<nav class="mgnav lhnav stnav" aria-label="Trainer menu">${stBrand()}<div class="mgh">Menu</div>${menu.slice(0,4).map(item).join("")}<div class="mgh">More</div>${menu.slice(4).map(item).join("")}${item({v:"settings",l:"Settings",ic:"gear"})}${pcNav()}<div class="stgrow"></div></nav>`;
   const tabs=[menu[0],menu[1],menu[2],menu[3],{v:"settings",l:"More",ic:"gear"}];
   const bar=`<nav class="sttabs" aria-label="Trainer menu">${tabs.map(m=>`<button type="button" data-act="ttab" data-v="${m.v}" aria-current="${cur===m.v||m.l==="More"&&/^(centers|days|weekly)$/.test(cur)?"page":"false"}">${lic(m.ic,20)}<span>${esc(m.l)}</span>${m.n?`<b class="mgn">${m.n}</b>`:""}</button>`).join("")}</nav>`;
   const more=menu.slice(4);
-  const moreH=cur==="settings"?`<nav class="stmore" aria-label="More">${more.map(m=>`<button type="button" class="ststep" data-act="ttab" data-v="${m.v}"><span class="stno">${lic(m.ic,16)}</span><span class="sttx"><b>${esc(m.l)}</b></span></button>`).join("")}<button type="button" class="btn btn-g" data-act="signout">Sign out</button></nav>`:"";
+  const moreH=cur==="settings"?`<nav class="stmore" aria-label="More">${more.map(m=>`<button type="button" class="ststep" data-act="ttab" data-v="${m.v}"><span class="stno">${lic(m.ic,16)}</span><span class="sttx"><b>${esc(m.l)}</b></span></button>`).join("")}${pcRow()}<button type="button" class="btn btn-g" data-act="signout">Sign out</button></nav>`:"";
   return `<div class="mg lh st">${nav}<div class="mgpanel">${moreH}${body}</div></div>${bar}`}
 /* Review: every submission waiting for you, one screen (tasks today; forms, checklist items and reflections join here). */
 /* Review (full redesign, stage 2, 24 Dec 2026): ONE place for everything waiting for you. Chips by kind: tasks (with their status filters),

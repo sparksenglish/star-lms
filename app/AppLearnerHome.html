@@ -30,7 +30,7 @@ function learnerHub(){
   const s=UI.lsec||(UI.course?"c:"+UI.course:"home"), cur=s.startsWith("c:")?"courses":LH_SUB[s]?LH_SUB[s][0]:s;
   const item=m=>`<button type="button" class="mgi" data-act="lnav" data-v="${m.v}" aria-current="${cur===m.v?"page":"false"}">${lic(m.ic)}<span>${esc(m.l)}</span>${m.n?`<b class="mgn ${m.bad?"bad":""}">${m.n}</b>`:""}</button>`;
   const lib=`<a class="mgi" href="${esc(LIB_URL())}" target="_blank" rel="noopener">${lic("lib")}<span>STAR Library</span><small class="stx" aria-hidden="true">\u2197</small></a>`;
-  const nav=`<nav class="mgnav lhnav stnav" aria-label="Your STAR">${stBrand()}<div class="mgh">Menu</div>${secs.map(item).join("")}<div class="stgrow"></div>${lib}</nav>`;
+  const nav=`<nav class="mgnav lhnav stnav" aria-label="Your STAR">${stBrand()}<div class="mgh">Menu</div>${secs.map(item).join("")}${pcNav()}<div class="stgrow"></div>${lib}</nav>`;
   const body=s==="weekly"?lhUp("todo","To do")+pwTeacherView():s==="profile"?profileView(u):s==="chk"?pathwaysView(u):s==="courses"?coursesView(u):s==="todo"?todoView(u):s==="certs"?lhUp("profile","Me")+certificatesView(u):s.startsWith("c:")?teacherView():learnerHome(u);
   const bar=`<nav class="sttabs" aria-label="Your STAR">${secs.map(m=>`<button type="button" data-act="lnav" data-v="${m.v}" aria-current="${cur===m.v?"page":"false"}">${lic(m.ic,20)}<span>${esc(m.l)}</span>${m.n?`<b class="mgn ${m.bad?"bad":""}">${m.n}</b>`:""}</button>`).join("")}</nav>`;
   return `<div class="mg lh st">${nav}<div class="mgpanel">${body}</div></div>${bar}`;
@@ -43,7 +43,7 @@ function profileView(u){
   const cn=certList(u);
   return `<div class="mgtitle"><div><h1>${esc(user.name)}</h1><p class="muted">${esc(user.path)} \u00b7 ${esc(user.center)}</p></div></div>
    ${cn.length?`<button type="button" class="ststep" data-act="lnav" data-v="certs"><span class="stno">${lic("cert",16)}</span><span class="sttx"><b>Certificates</b><small class="muted">${cn.filter(c=>c.ok(u)).length} of ${cn.length} ready to download</small></span><span aria-hidden="true">\u2192</span></button>`:""}
-   <nav class="stmore" aria-label="More"><a class="ststep" href="${esc(LIB_URL())}" target="_blank" rel="noopener"><span class="stno">${lic("lib",16)}</span><span class="sttx"><b>STAR Library</b><small class="muted">Trainings to read and grow</small></span><span aria-hidden="true">\u2197</span></a><button type="button" class="btn btn-g" data-act="signout">Sign out</button></nav>
+   <nav class="stmore" aria-label="More"><a class="ststep" href="${esc(LIB_URL())}" target="_blank" rel="noopener"><span class="stno">${lic("lib",16)}</span><span class="sttx"><b>STAR Library</b><small class="muted">Trainings to read and grow</small></span><span aria-hidden="true">\u2197</span></a>${pcRow()}<button type="button" class="btn btn-g" data-act="signout">Sign out</button></nav>
    <div class="tabs" role="tablist">${P0.map(([k,l])=>`<button role="tab" aria-selected="${UI.ptab===k}" data-act="ptab" data-v="${k}">${l}</button>`).join("")}</div><div class="stack">${body}</div>`;
 }
 /* the next thing to do: the first open course with a next item */

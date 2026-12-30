@@ -123,7 +123,7 @@ function chkRow(u,it,view,pst){
    <td class="chkcd">${txt?`<p class="chkd">${esc(txt)}</p>`:""}${ev}${sc}${cm}</td><td class="num chkcdt">${dateC}</td><td class="chkcp">${picC}</td>
    <td class="chkcs"><div class="chka"><span class="chip ${cc}">${esc(lab)}</span>${fu||act}</div></td></tr>${F?`<tr class="chkfr"><td colspan="6">${F.m==="sub"?chkSubForm(it,pst||it.appr==="optional",r):chkRevForm(it,F.m,st)}</td></tr>`:""}`}
 /* Settings PathwayLock = Yes (24 Dec 2026): the New Teacher Pathway steps (not Onboarding, not optional) open once Academic Onboarding is passed. Same rule on the server. */
-const chkLocked=(u,it)=>!!(C0.settings||{}).PathwayLock&&u!=="PV"&&it.appr==="center"&&!/onboarding/i.test(it.sec)&&!onbDone(u);
+const chkLocked=(u,it)=>!PCOPY_ANY&&!!(C0.settings||{}).PathwayLock&&u!=="PV"&&it.appr==="center"&&!/onboarding/i.test(it.sec)&&!onbDone(u);
 /* One checklist step as a one-row table (a pathway course's practice step) */
 function chkOne(u,it,view){const pst=u!=="PV"&&chkAud(u)==="pst";
   return `<div class="tbl chktbl chkone"><table><thead><tr><th class="chkc0" aria-label="Done">\u2714</th><th>Task</th><th>Description</th><th>Date conducted</th><th>PIC</th><th>Status</th></tr></thead><tbody>${chkRow(u,it,view,pst)}</tbody></table></div>`}

@@ -1,4 +1,6 @@
 /* STAR app file AppCore */
+/* Inside a practice copy (AppPractice): { open: every step open in any order, trainer: may see the trainer view }. Every day is open there, whatever the date. */
+const PCOPY=B.practice||null,PCOPY_ANY=!!(PCOPY&&PCOPY.open);
 /* 27 Dec 2026: STAR Library trainings named on a step (Items / ChecklistItems LibraryIDs) open in the Library. */
 const libIdsOf=v=>Array.isArray(v)?v:String(v||"").split(/[|,;\s]+/).map(x=>x.trim()).filter(x=>/^[A-Za-z0-9][A-Za-z0-9._-]{0,30}$/.test(x)).slice(0,5);
 const libBase=()=>String((C0.settings&&C0.settings.LibraryLink)||"https://starlibrary.pages.dev/").replace(/#.*$/,"").replace(/\/?$/,"/");
@@ -107,7 +109,7 @@ const VIEW_BLOCK=new Set("lvin lvsave dkcheck dkgo pwreview pwflag pwcenter pwad
 function viewMark(){if(!viewOnly())return;document.querySelectorAll("[data-act]").forEach(el=>{if(VIEW_BLOCK.has(el.dataset.act)&&!el.classList.contains("vo-off")){el.classList.add("vo-off");el.setAttribute("aria-disabled","true");el.title="Preview only"}});
   document.querySelectorAll("#app [data-mgc], #app textarea, #app select[data-k]").forEach(el=>{if(!el.closest("#srch,.filters,.tfilters")&&!el.matches("[type=search],#tsel,.mgselect select"))el.disabled=true})}
 const SRV={dirty:{},timer:null,logs:[],ltimer:null,
-  call(action,data){if(viewOnly()&&!viewerMay(action,data))return Promise.reject({error:"viewonly",message:VIEW_MSG});return callApi(action,data).catch(e=>{if(e&&e.error==="busy")return new Promise(r=>setTimeout(r,2000)).then(()=>callApi(action,data));throw e}).catch(e=>{if(e&&e.error==="auth")sessionEnded();throw e})},
+  call(action,data){if(viewOnly()&&action!=="practiceOpen"&&!viewerMay(action,data))return Promise.reject({error:"viewonly",message:VIEW_MSG});return callApi(action,data).catch(e=>{if(e&&e.error==="busy")return new Promise(r=>setTimeout(r,2000)).then(()=>callApi(action,data));throw e}).catch(e=>{if(e&&e.error==="auth")sessionEnded();throw e})},
   /* module progress is saved shortly after it changes (slide completed, slide changed, paused) */
   progress(id){if(UI.role!=="teacher"||UI.uid==="PV")return;this.dirty[id]=1;clearTimeout(this.timer);this.timer=setTimeout(()=>this.flush(),15000)},
   queueLog(x){this.logs.push(x);clearTimeout(this.ltimer);this.ltimer=setTimeout(()=>this.flush(),30000)},
@@ -134,7 +136,7 @@ function btnBusy(){const L=LASTBTN;if(!L||Date.now()-L.t>1500||!L.el.isConnected
 function btnFree(b){if(b&&b.isConnected){b.disabled=false;b.removeAttribute("aria-busy");b.classList.remove("isbusy")}}
 function srvDo(action,data,ok,fail){if(BUSY[action])return;BUSY[action]=true;const btn=btnBusy();
   return SRV.call(action,data).then(r=>{BUSY[action]=false;btnFree(btn);ok&&ok(r||{})},e=>{BUSY[action]=false;btnFree(btn);if(e&&e.error==="auth")return;if(fail)fail(e);else errToast((e&&e.message)||"Couldn't save. Check your connection and try again.",()=>srvDo(action,data,ok,fail))})}
-function signOut(){const app=document.getElementById("app");app.innerHTML=`<section class="login card stack" aria-busy="true"><div class="bootspin" aria-hidden="true"></div><p class="muted" style="margin:0;text-align:center">Saving and signing out\u2026</p></section>`;document.getElementById("who").innerHTML="";const tn=document.getElementById("tnav");if(tn)tn.hidden=true;
+function signOut(){if(PCOPY){pcGo(null);return}const app=document.getElementById("app");app.innerHTML=`<section class="login card stack" aria-busy="true"><div class="bootspin" aria-hidden="true"></div><p class="muted" style="margin:0;text-align:center">Saving and signing out\u2026</p></section>`;document.getElementById("who").innerHTML="";const tn=document.getElementById("tnav");if(tn)tn.hidden=true;
   SRV.flush(true).finally(()=>callApi("logout",{}).catch(()=>{}).finally(()=>{store.set(null);window.TOKEN=null;if(AD.on)try{history.replaceState(null,"","/")}catch(e){}signedOutCard("You're signed out.")}))}
 function signedOutCard(t){ENDED=true;stopAudio();document.getElementById("who").innerHTML="";document.getElementById("app").innerHTML=`<section class="login card stack"><img class="loginlogo" src="${LOGO}" alt="Sparks English" width="220" height="44"><h1>${esc(t)}</h1><a class="btn btn-y" href="${esc(APP_URL)}" target="_top" style="justify-self:stretch;justify-content:center">Sign in again</a></section>`}
 let ENDED=false;
@@ -230,7 +232,7 @@ function sessPct(u,n){if(aoP(u)&&SB(n).c==="onb")return 100;const its=ITEMS.filt
   return Math.round(t?base*(100-TASK_W)+(taskSub(u,t.id)?TASK_W:0):base*100)}
 /* Course progress: Academic Onboarding = average of its four sessions (each session includes its task); other courses = items done. */
 const coursePct=(u,c)=>c==="onb"?Math.round(cSessU(u,"onb").reduce((a,S)=>a+sessPct(u,S.n),0)/Math.max(1,cSessU(u,"onb").length)):Math.round(doneCount(u,c)/Math.max(1,lmsItems(c,u).length)*100);
-const taskOpen=(u,t)=>u==="PV"||isDone(u,BY[t.after]);
+const taskOpen=(u,t)=>u==="PV"||PCOPY_ANY||isDone(u,BY[t.after]);
 const isPresale=u=>!!UBY[u]?.presale;
 /* 11 Nov: a trainer who is not a master trainer sees only the courses on their account (Trainers.ResponsibleCourses).
    Participants, center accounts and master trainers see every course. The server sends nothing else (scopeRecords_ in Trainers.gs). */
@@ -297,7 +299,7 @@ function whoChip(){
   if(!UI.auth) return "";
   const a=UI.auth.kind==="trainer"?TRAINERS.find(t=>t.id===UI.auth.id):UBY[UI.auth.id];
   const sub=UI.auth.kind==="trainer"?(a.isCenter?"Center view \u00b7 "+a.center:a.viewOnly?"Viewer":a.master?"Master trainer":"Trainer"):a.path;
-  return `<div class="row${a.isCenter||UI.pwMust||UI.pwOpen?"":" whome"}" style="gap:10px">${a&&a.viewOnly?`<span class="vo-tag" title="${esc(VIEW_MSG)}">Preview only</span>`:""}<div style="text-align:right;line-height:1.25"><b style="font-size:13px">${esc(a.name)}</b><div class="muted" style="font-size:11.5px">${esc(sub)}</div></div><button class="btn btn-g" data-act="signout" style="padding:7px 14px">Sign out</button></div>`;
+  return `<div class="row${a.isCenter||UI.pwMust||UI.pwOpen?"":" whome"}" style="gap:10px">${a&&a.viewOnly?`<span class="vo-tag" title="${esc(VIEW_MSG)}">Preview only</span>`:""}<div style="text-align:right;line-height:1.25"><b style="font-size:13px">${esc(a.name)}</b><div class="muted" style="font-size:11.5px">${esc(sub)}</div></div><button class="btn btn-g" data-act="signout" style="padding:7px 14px">${PCOPY?"Leave practice":"Sign out"}</button></div>`;
 }
 /* CSV upload */
 function parseCSV(text){
@@ -444,11 +446,11 @@ const fullSkip=(u,it)=>{if(!isFull(u))return false;if(it.rule==="checklist"){con
 const lesMoved=it=>rm("lm|"+it.id,()=>ITEMS.some(p=>p.rule==="checklist"&&p.s===it.s&&chkIdsOf(p.chk).some(id=>CHKBY[id]&&CHKBY[id].les&&CHKBY[id].les!==it.id)));
 const effPre=(it,u,seen)=>{seen=seen||new Set();if(seen.has(it.id))return [];seen.add(it.id);return it.pre.flatMap(p=>BY[p]&&p!==it.id?(isSkipIt(BY[p],u)||(isFull(u)||isOptC(u,cOf(BY[p])))&&BY[p].rule==="checklist"?effPre(BY[p],u,seen):[p]):[])};   /* 27 Dec 2026: a step that waits for itself (or a circle) no longer freezes the page */
 const lmsItems=(c,u)=>cItems(c).filter(i=>!isSkipIt(i,u));
-const blockers=(u,it)=>u==="PV"||isAttIt(it)?[]:effPre(it,u).filter(p=>(myCourses(u).includes(cOf(BY[p]))||isOptC(u,cOf(it))&&cOf(BY[p])===cOf(it))&&!tried(u,BY[p]));
+const blockers=(u,it)=>u==="PV"||PCOPY_ANY||isAttIt(it)?[]:effPre(it,u).filter(p=>(myCourses(u).includes(cOf(BY[p]))||isOptC(u,cOf(it))&&cOf(BY[p])===cOf(it))&&!tried(u,BY[p]));
 /* "Pass it later" (rule passed_later, Onboarding version 2): one attempt lets the teacher go on; the course is complete, and the certificate earned, once it is passed. */
 const tried=(u,it)=>isDone(u,it)||tried0(u,it);
 /* A live training with something to hand in or score never holds the day up: when its time is over the next step opens (server: util.js liveOver). It stays open until the work is in, and the certificate waits for it. */
-const liveLate=(u,it)=>it.hand&&!!UBY[u]&&tmin(it,true)!=null&&Date.now()>=openAt(u,it)+tmin(it,true)*6e4;
+const liveLate=(u,it)=>!PCOPY&&it.hand&&!!UBY[u]&&tmin(it,true)!=null&&Date.now()>=openAt(u,it)+tmin(it,true)*6e4;
 const lvHands=it=>(it.live||[]).filter(x=>x.hand).map(x=>x.hand),lvScoring=it=>((it.live||[]).find(x=>x.score)||{}).score||null;
 const liveDue=(u,c)=>u==="PV"?[]:cItems(c).filter(it=>it.hand&&!isSkipIt(it,u)&&liveLate(u,it)&&!isDone(u,it));
 const retakes=(u,c)=>rm("rt|"+u+"|"+c,()=>u==="PV"?[]:cItems(c).filter(it=>it.rule==="passed_later"&&!isSkipIt(it,u)&&tried(u,it)&&!isDone(u,it)));
@@ -488,14 +490,14 @@ const onbLine=b=>{const mon=new Date(+b+7*36e5).toISOString().slice(0,10);return
 const onbDayAt=(b,day)=>{const p=onbLine(b),d=day>1&&day<3&&/^\d{4}-\d{2}-\d{2}$/.test(p[1]||"")?Date.parse(p[1])-Date.parse(p[0]):(day-1)*DAY;return +b+d};
 const meetOf=(b,it)=>{const l=b&&it.time?onbLine(b)[SB(it.s).day+1]:"";return /^https:\/\/meet\.google\.com\//.test(l||"")?l:it.meet||""};
 const openAt=(u,it)=>u==="PV"||cOf(it)!=="onb"?0:onbDayAt(UBY[u].batch,SB(it.s).day);
-const timeLock=(u,it)=>Date.now()<openAt(u,it);
+const timeLock=(u,it)=>!PCOPY&&Date.now()<openAt(u,it);
 const onbV2=u=>{const L=cSessU(u,"onb");return L.length>0&&L.every(S=>S.days)};
 const onbWhen=u=>onbV2(u)?`Day 1 opens on ${dayTxt(UBY[u].batch)} and Day 2 on ${dayTxt(onbDayAt(UBY[u].batch,2))}.`:"Sessions 1\u20132 open on your batch's Monday and Sessions 3\u20134 on Tuesday.";
 const dayTxt=t=>dl(t,{weekday:"long",day:"numeric",month:"short"});
-const onbStarted=u=>u==="PV"||aoP(u)||Date.now()>=UBY[u].batch;
+const onbStarted=u=>u==="PV"||!!PCOPY||aoP(u)||Date.now()>=UBY[u].batch;
 /* A course opens when the course in its OpensAfter is complete (Presale: after Academic Onboarding), or on the batch Monday. */
 const cDone=(u,c)=>c==="onb"?onbDone(u):!nextItem(u,c);
-const cOpen=(u,c)=>{if(c==="onb")return onbStarted(u);if(c==="psr")return psrOpen(u);const p=CREG[c];if(u==="PV")return true;if(!p||!takes(u,c)&&!isOptC(u,c))return false;return p.after?cDone(u,p.after):onbStarted(u)};
+const cOpen=(u,c)=>{if(c==="onb")return onbStarted(u);if(c==="psr"&&!PCOPY_ANY)return psrOpen(u);const p=CREG[c];if(u==="PV")return true;if(!p||!takes(u,c)&&!isOptC(u,c))return false;if(PCOPY_ANY)return true;return p.after?cDone(u,p.after):onbStarted(u)};
 const best=(u,id)=>{const a=ATT(u,id);return a.length?Math.max(...a.map(x=>x.pct)):null};
 const latest=(u,id)=>{const a=ATT(u,id);return a.length?a[a.length-1]:null};
 const lastAct=u=>{const l=DB.log[u];return l&&l.length?Math.max(...l.map(x=>x.t)):null};
