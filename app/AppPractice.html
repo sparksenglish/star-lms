@@ -5,13 +5,46 @@
 const pcCan=()=>!PCOPY&&!!window.STAR_API&&!!UI.auth&&!UI.center&&(UI.auth.kind==="trainer"||/^\s*se-test\s*$/i.test(String((UBY[UI.uid]||{}).center||"")));
 const pcRow=()=>pcCan()?`<button type="button" class="ststep" data-act="pcopen"><span class="stno">${lic("play",16)}</span><span class="sttx"><b>Practice copy</b><small class="muted">Walk through STAR with sample people</small></span></button>`:"";
 const pcNav=()=>pcCan()?`<button type="button" class="mgi" data-act="pcopen">${lic("play")}<span>Practice copy</span></button>`:"";
-function pcGo(tok){store.pc(tok||null);stopAudio();try{history.replaceState(null,"","/")}catch(e){}ENDED=true;location.reload()}
+function pcGo(tok,hash){store.pc(tok||null);stopAudio();try{if(!hash)sessionStorage.removeItem("starlms.pcfree");if(!tok)sessionStorage.removeItem(WL_KEY+UI.uid)}catch(e){}
+  try{history.replaceState(null,"",hash||"/")}catch(e){}ENDED=true;location.reload()}
+/* ---------- The new hire's look (30 Dec 2026, owner) ----------
+   Locks, grey cards and "Opens ..." texts are the real ones, on the chosen day (pNow in AppCore). A locked step, course or task answers a click with one question,
+   and "Open it anyway" opens only that one (PFREE), until the person leaves it. "Skip this step" marks the open step as done with a sample answer. */
+const PC_DAYS=["Before Day 1","Day 1","Day 2","Day 3"];
+const pcDaySel=id=>`<label class="pcday" for="${id}"><span>Show me</span><select id="${id}" data-pcday>${PC_DAYS.map((l,i)=>`<option value="${i}" ${(+PCOPY.day||0)===i?"selected":""}>${l}</option>`).join("")}</select></label>`;
+/* what was opened anyway stays open while its page is on the screen, also after a refresh */
+function pcFreeKeep(){if(!PLOOK||AD.on&&(AD.busy||!AD.start))return;const F=PFREE;
+  if(F.i&&UI.open!==F.i)delete F.i;if(F.t&&UI.task!==F.t)delete F.t;if(F.c&&UI.course!==F.c)delete F.c;if(F.k&&UI.lsec!=="chk"&&UI.pwsec==null)delete F.k;
+  try{sessionStorage.setItem("starlms.pcfree",JSON.stringify(F))}catch(e){}}
+const pcStep=()=>{const u=UI.uid;if(!PCOPY||UI.role!=="teacher")return null;if(UI.task)return taskSub(u,UI.task)?null:{id:UI.task,c:"onb"};const it=UI.open&&BY[UI.open];return it&&!isDone(u,it)?{id:it.id,c:cOf(it)}:null};
+/* after every draw: the skip button, and locked buttons that can be pressed but look the same */
+function pcLook(){const b=document.getElementById("pcskip");if(b)b.hidden=!pcStep();if(!PLOOK)return;
+  document.querySelectorAll("#app button:disabled[data-act]").forEach(el=>{if(!pcLockOf(el))return;el.disabled=false;el.classList.add("pclk")});
+  document.querySelectorAll("#app [data-lk]").forEach(el=>{el.tabIndex=0;el.setAttribute("role","button")})}
+/* the locked thing behind an element: {k: i step, c course, t task, k checklist; id; why; n: its name} */
+function pcLockOf(el){const u=UI.uid,A=el.dataset,lk=(A.lk||"").split(/:(.*)/s);let k=lk[0],id=lk[1]||"";
+  if(!k){if(/^(open|lgo)$/.test(A.act)){k="i";id=A.id}else if(A.act==="opentask"){k="t";id=A.id}else if(A.act==="course"||A.act==="lnav"&&/^c:/.test(A.v||"")){k="c";id=String(A.v).replace(/^c:/,"")}else return null}
+  if(k==="k")return {k,why:"It opens when you finish Academic Onboarding."};
+  if(k==="i"){const it=BY[id],w=it&&openWhy(u,it);return w?{k,id,why:w,n:it.title}:null}
+  if(k==="t"){const t=TASKS.find(x=>x.id===id);return t&&!taskOpen(u,t)?{k,id,why:"Opens when you finish "+short(BY[t.after])+".",n:t.title}:null}
+  return CREG[id]&&!cOpen(u,id)?{k,id,why:"Opens after "+((CREG[(CREG[id]||{}).after]||{}).Name||"Academic Onboarding")+".",n:COURSE[id]}:null}
+let PCASK=null;
+function pcAsk(L,from){PCASK={L,from};document.getElementById("pcask")?.remove();const d=document.createElement("div");d.id="pcask";d.className="homodal";d.setAttribute("role","dialog");d.setAttribute("aria-modal","true");d.setAttribute("aria-labelledby","pcaskt");
+  d.innerHTML=`<section class="card stack hobox"><div class="eyebrow">Practice copy</div><h1 id="pcaskt">Locked for a new hire</h1>${L.n?`<p style="margin:0"><b>${esc(L.n)}</b></p>`:""}<p style="margin:0">${esc(L.why.replace(/^Opens /,"It opens "))}</p>
+   <div class="row" style="gap:10px"><button class="btn btn-y" data-act="pcyes">Open it anyway</button><button class="btn btn-g" data-act="pcno">Go back</button></div></section>`;
+  document.body.appendChild(d);d.querySelector("button").focus()}
+if(PLOOK){
+  const hit=e=>{if(UI.role!=="teacher"||!e.target.closest)return null;const el=e.target.closest("#app [data-act],#app [data-lk]");return el?[el,pcLockOf(el)]:null};
+  document.addEventListener("click",e=>{const h=hit(e);if(!h||!h[1])return;e.preventDefault();e.stopImmediatePropagation();pcAsk(h[1],h[0])},true);
+  document.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.matches&&e.target.matches("[data-lk]")){e.preventDefault();e.target.click()}})}
+document.addEventListener("change",e=>{if(e.target.matches&&e.target.matches("[data-pcday]"))srvDo("practiceDo",{do:"day",v:+e.target.value},r=>pcGo(r.token,UI.course?"#/courses/"+UI.course:location.hash))});
 function pcBar(){if(!PCOPY||document.getElementById("pcbar"))return;document.documentElement.classList.add("prac");
   const tr=UI.role!=="teacher",b=document.createElement("div");b.id="pcbar";b.className="pcbar";b.setAttribute("role","region");b.setAttribute("aria-label","Practice copy");
   b.innerHTML=`<span class="pclab"><b>Practice copy</b><span> \u00b7 Sample people only. Nothing here is real or sent.</span></span>
    ${PCOPY.trainer?`<span class="pcseg" role="group" aria-label="View as"><button type="button" data-act="pcas" data-v="teacher" aria-pressed="${!tr}">New hire</button><button type="button" data-act="pcas" data-v="trainer" aria-pressed="${tr}">Trainer</button></span>`:""}
-   <details class="pcopt"><summary>Options</summary><div class="pcmenu">
-     <button type="button" data-act="pcorder" aria-pressed="${PCOPY.open}"><b>${PCOPY.open?"\u2713 ":""}All steps open</b><small>${PCOPY.open?"Open any step in any order.":"Now: in order, like a real new hire."}</small></button>
+   ${PLOOK?pcDaySel("pcday1"):""}${tr?"":`<button type="button" id="pcskip" class="pcskip" data-act="pcskip" title="Marks this step as done, with a sample answer" hidden>Skip<span> this step</span></button>`}
+   <details class="pcopt"><summary>Options</summary><div class="pcmenu">${PLOOK?pcDaySel("pcday2"):""}
+     ${tr?"":`<button type="button" data-act="pcorder" aria-pressed="${!PLOOK}"><b>${PLOOK?"":"\u2713 "}All steps open</b><small>${PLOOK?"Now: locks like a real new hire. Click a locked step to open it anyway.":"No locks. Click to see the locks a new hire sees."}</small></button>`}
      <button type="button" data-act="pcreset"><b>Start again</b><small>Clears what you did here and brings back the sample people.</small></button></div></details>
    <button type="button" class="pcleave" data-act="pcleave">Leave</button>`;
   document.body.prepend(b);
@@ -21,7 +54,12 @@ const pcDo=d=>srvDo("practiceDo",d,r=>pcGo(r.token));
 Object.assign(ACT,{
   pcopen:()=>srvDo("practiceOpen",{},r=>pcGo(r.token)),
   pcas:d=>{if((d.v==="teacher")!==(UI.role==="teacher"))pcDo({do:"as",v:d.v})},
-  pcorder:()=>pcDo({do:"order",v:PCOPY.open?"real":"open"}),
+  pcorder:()=>pcDo({do:"order",v:PLOOK?"open":"look"}),
+  pcskip:()=>{const x=pcStep();if(x&&leaveOk())srvDo("practiceDo",{do:"skip",id:x.id},r=>pcGo(r.token,"#/courses/"+x.c))},
+  pcno:()=>{const f=PCASK&&PCASK.from;PCASK=null;document.getElementById("pcask")?.remove();if(f&&f.isConnected)f.focus()},
+  pcyes:()=>{const L=PCASK&&PCASK.L;PCASK=null;document.getElementById("pcask")?.remove();if(!L)return;const F=PFREE;
+    if(L.k==="i"){const c=cOf(BY[L.id]);if(!cOpen(UI.uid,c))F.c=c;F.i=L.id;UI.course=c;ACT.lgo({c,id:L.id})}
+    else if(L.k==="t"){F.t=L.id;ACT.opentask({id:L.id})}else if(L.k==="c"){F.c=L.id;ACT.lnav({v:"c:"+L.id})}else{F.k=1;render()}},
   pcreset:()=>{if(confirm("Start the practice copy again? Everything you did in it is cleared. Your real STAR is not touched."))pcDo({do:"reset"})},
   pcleave:()=>pcGo(null)
 });

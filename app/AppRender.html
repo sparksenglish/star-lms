@@ -54,12 +54,12 @@ function srchPaint(){const pn=document.getElementById("spanel"),inp=document.get
   show.forEach((e,j)=>{const lock=srchLock(e),it=e.id?BY[e.id]:null,sn=snip(e.ob,r.ws)||snip(e.narr,r.ws)||(e.k==="p"?"":snip(e.ob,[fold(e.ob).split(/\s+/)[0]||""]));
    const via=e.k==="p"&&!r.ws.every(w=>e.fo.includes(w)||e.ft.includes(w))?'<span class="svia">in the narration</span>':"";
    const tag=e.k==="i"&&MTAG[it.type]?`<span class="tg ${MTAG[it.type][1]}">${MTAG[it.type][0]}</span> `:"";
-   html+=`<button class="sres ${j===SRCH.sel?"on":""}" role="option" id="sres-${j}" aria-selected="${j===SRCH.sel}" data-sres="${j}" ${lock?"disabled":""}><svg class="sico" viewBox="0 0 24 24" aria-hidden="true">${SICO[e.k]}</svg><span class="sbody"><small class="spath">${srchPath(e)||esc(e.k==="s"?"Session":COURSE[e.c])}</small><b>${tag}${hlTxt(e.title,r.ws)}</b>${sn?`<span class="snip">${hlTxt(sn,r.ws)} ${via}</span>`:""}${lock?`<span class="slock">\u{1F512} ${esc(lock)}</span>`:""}</span></button>`});
+   html+=`<button class="sres ${j===SRCH.sel?"on":""} ${lock&&PLOOK?"pclk":""}" role="option" id="sres-${j}" aria-selected="${j===SRCH.sel}" data-sres="${j}" ${lock&&!PLOOK?"disabled":""}><svg class="sico" viewBox="0 0 24 24" aria-hidden="true">${SICO[e.k]}</svg><span class="sbody"><small class="spath">${srchPath(e)||esc(e.k==="s"?"Session":COURSE[e.c])}</small><b>${tag}${hlTxt(e.title,r.ws)}</b>${sn?`<span class="snip">${hlTxt(sn,r.ws)} ${via}</span>`:""}${lock?`<span class="slock">\u{1F512} ${esc(lock)}</span>`:""}</span></button>`});
   pn.innerHTML=(N?`<div class="scount muted num">${N} result${N===1?"":"s"}${N>40?" \u00b7 showing the best 40, add a word to narrow it down":""}</div>`+html:`<div class="shint">Nothing found for \u201c${esc(q.trim())}\u201d. Check the spelling or try a shorter word.</div>`)+load}
 function srchLoadWords(){if(SRCH.words||SRCH.wload)return;SRCH.wload=SRV.call("searchWords",{}).then(w=>{SRCH.words=w||{};SRCH.idx=null;srchPaint()},()=>{SRCH.words={};SRCH.idx=null;srchPaint()})}
 function srchOpen(){SRCH.open=true;srchLoadWords();document.getElementById("srch").classList.add("on");srchPaint()}
 function srchClose(){SRCH.open=false;SRCH.sel=-1;const s=document.getElementById("srch");if(s)s.classList.remove("on");srchPaint()}
-function srchGo(j){const e=SRCH.res[j];if(!e||srchLock(e)||!leaveOk())return;const q=document.getElementById("sq").value;srchClose();document.getElementById("sq").blur();UI.mapOpen=false;UI.acct=false;
+function srchGo(j){const e=SRCH.res[j];if(!e)return;if(srchLock(e)){if(PLOOK){srchClose();pcAsk(e.id?{k:"i",id:e.id,why:srchLock(e)+".",n:BY[e.id].title}:{k:"c",id:e.c,why:srchLock(e)+".",n:COURSE[e.c]},null)}return}if(!leaveOk())return;const q=document.getElementById("sq").value;srchClose();document.getElementById("sq").blur();UI.mapOpen=false;UI.acct=false;
   UI.hl=null;const h={id:e.id,i:-1,q};
   if(UI.role==="teacher"){UI.course=e.c;UI.tab="journey";
     if(e.k==="s"){ACT.session({v:e.s});scrollTo(0,0);return}
@@ -121,9 +121,9 @@ function renderSoon(act,v,after){
   let ran=false;const go=()=>{if(ran)return;ran=true;if(me!==RSOON)return;
     try{render();if(after)after();if(had){const b=pick().find(x=>x.dataset.v===v&&x.offsetParent);if(b)b.focus({preventScroll:true})}}finally{document.getElementById("pgload")?.remove()}};
   requestAnimationFrame(()=>setTimeout(go,0));setTimeout(go,250)}
-function render1(){RMEMO=null;UI.navOpen=false;try{if(UI.rem&&!UI.rem._k)remKeep()}catch(e){}try{AEL._wp=!AEL.paused&&AEL.isConnected}catch(e){}RMEMO=new Map();try{render0()}finally{RMEMO=null}try{viewMark()}catch(e){}try{vAttach()}catch(e){}try{const c=ctx();if(c&&document.getElementById("ptime"))ccPaint(c,Math.min(c.p.pos||0,pdur(c)),pdur(c))}catch(e){}fillMedia();navMount();srchMount();try{if(AD.start)adSync()}catch(e){}try{hlApply()}catch(e){}try{tqRun()}catch(e){}try{mgAfter()}catch(e){}}
+function render1(){RMEMO=null;UI.navOpen=false;try{if(UI.rem&&!UI.rem._k)remKeep()}catch(e){}try{AEL._wp=!AEL.paused&&AEL.isConnected}catch(e){}RMEMO=new Map();try{render0()}finally{RMEMO=null}try{viewMark()}catch(e){}try{vAttach()}catch(e){}try{const c=ctx();if(c&&document.getElementById("ptime"))ccPaint(c,Math.min(c.p.pos||0,pdur(c)),pdur(c))}catch(e){}fillMedia();if(PCOPY)pcLook();navMount();srchMount();try{if(AD.start)adSync()}catch(e){}try{hlApply()}catch(e){}try{tqRun()}catch(e){}try{mgAfter()}catch(e){}}
 function render0(){
-  if(PCOPY)pcBar();
+  if(PCOPY){pcBar();pcFreeKeep()}
   if(document.body)document.body.dataset.course=courseCtx();
   document.getElementById("who").innerHTML=whoChip();
   if(!UI.auth){stopAudio();document.getElementById("app").innerHTML=loginView();return}

@@ -197,7 +197,7 @@ const audioName=(it,j)=>`audio/${it.id.toLowerCase()}-${String(j+1).padStart(2,"
 function scriptText(it){const L=partsOf(it);return it.title+"\n\n"+L.map((x,j)=>`[Slide ${j+1} of ${L.length}] ${x.on}\nAudio file: ${x.src||audioName(it,j)}\n\n${x.narr||"(no narration yet)"}`).join("\n\n---\n\n")}
 function scriptBox(it){return `<details class="askq"><summary>Full audio script for this module</summary><div class="stack" style="gap:8px;margin-top:10px"><p class="muted" style="margin:0;font-size:12.5px">One narration per slide. Record each as its own MP3 with the file name shown so it can be linked to its slide.</p><textarea id="scripttxt" rows="10" readonly>${esc(scriptText(it))}</textarea><div class="row"><button class="btn btn-g" data-act="copyscript">Copy script</button></div></div></details>`}
 function taskCard(u,t){
-  const pv=u==="PV", sub=pv?null:taskSub(u,t.id), due=pv?null:taskDue(u), late=!pv&&!sub&&Date.now()>due, edit=UI.taskEdit===t.id;
+  const pv=u==="PV", sub=pv?null:taskSub(u,t.id), due=pv?null:taskDue(u), late=!pv&&!sub&&pNow()>due, edit=UI.taskEdit===t.id;
   const head=`<div class="row" style="align-items:flex-start"><div><div class="eyebrow">Onboarding task ${t.n} of ${tasksOf(u).length}</div><h2 style="margin-top:4px">${esc(t.title)}</h2><p class="muted" style="margin:2px 0 0;font-size:13px">Focus: ${esc(t.focus)}</p></div>
     <span class="chip sp ${sub?TSC(sub):late?"c-bad":"c-wait"}">${pv?"Participants submit here":sub?TSL(sub):late?"Overdue":"To submit"}</span></div>`;
   const body=`<ul class="prompts">${t.steps.map(x=>`<li>${esc(x)}</li>`).join("")}</ul><div class="row">${t.links.map(x=>`<a class="btn btn-g" href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.label)} \u2197</a>`).join("")}</div>

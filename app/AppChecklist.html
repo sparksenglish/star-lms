@@ -55,7 +55,7 @@ function chkSum(u){if(!tcSee("onb"))return null;   /* the checklist belongs to A
   const a=chkAud(u);if(!a)return null;const full=isFull(u),L=chkFor(u),req=L.filter(i=>i.req&&(full?!chkAfter(u,i):!chkLater(u,i))),aft=full?L.filter(i=>i.req&&chkAfter(u,i)):[],opt=L.filter(i=>i.appr==="optional"),st=i=>chkSt(u,i),cl=i=>CHKCLOSED.has(st(i));
   const done=req.filter(cl).length,w=req.filter(i=>st(i)==="wait"),ret=req.filter(i=>st(i)==="ret").length,due=UBY[u].chkDue||0,complete=done>=req.length,foc=full?req.filter(i=>!chkLater(u,i)):[];
   return {full,foc:foc.length,focDone:foc.filter(cl).length,aft:aft.length,aftDone:aft.filter(cl).length,aud:a,req:req.length,done,wait:w.length,waitOld:w.filter(i=>Date.now()-((chkRec(u,i.id)||{}).sub||Date.now())>3*864e5).length,ret,left:req.length-done,complete,pct:req.length?Math.round(done/req.length*100):0,
-    overdue:a==="et"&&!complete&&due>0&&Date.now()>due&&(!full||foc.some(i=>!cl(i)))&&(!UBY[u].chkDueOnly||req.some(i=>!cl(i)&&(i.stg||[]).includes(UBY[u].chkDueOnly))),due,slsa:opt.length,slsaDone:opt.filter(cl).length,started:Date.now()>=UBY[u].batch}}
+    overdue:a==="et"&&!complete&&due>0&&pNow()>due&&(!full||foc.some(i=>!cl(i)))&&(!UBY[u].chkDueOnly||req.some(i=>!cl(i)&&(i.stg||[]).includes(UBY[u].chkDueOnly))),due,slsa:opt.length,slsaDone:opt.filter(cl).length,started:Date.now()>=UBY[u].batch}}
 const chkChip=u=>{const s=chkSum(u);if(!s)return "";if(s.complete)return `<span class="chip c-done" title="Checklist steps done">Checklist done${s.aud==="pst"?" (self)":""}</span>`;
   return `<span class="chip ${s.overdue?"c-bad":s.wait?"c-wait":""}" title="Checklist steps done">Checklist ${s.done}/${s.req} \u00b7 ${s.pct}%${s.wait?` \u00b7 ${s.wait} waiting`:""}${s.overdue?" \u00b7 overdue":""}</span>`};
 const chkReady=(u,s)=>`<p class="chkm" style="margin:0">Onboarding course: <b>${onbAll(u)?"Passed":"In progress"}</b> \u00b7 Checklist: <b>${s.complete?"Complete":s.done+"/"+s.req+" ("+s.pct+"%)"}</b> \u00b7 Onboarding readiness: <b>${onbFin(u)&&s.complete?"Onboarding complete":"Not yet"}</b></p>`;
@@ -109,13 +109,13 @@ function chkRow(u,it,view,pst){
   /* 25 Dec 2026: a step that a course teaches opens its lesson inside STAR (not the outside "See how" page) */
   const les=view==="teacher"?chkLesson(u,it.id):null,lk=(it.links||[]).filter(l=>!(les&&/^see how$/i.test(String(l.l||"").trim())));
   const lib=view==="teacher"?libIdsOf(it.lib):[];
-  const links=(les||lk.length||lib.length)?`<div class="chkl">${les?(les.lock?`<span class="chklesson locked" title="${esc(les.why)}">${lic("lock",14)}<span>Lesson: ${esc(les.title)} <small>\u00b7 ${esc(les.why)}</small></span></span>`:`<button class="chklesson" data-act="lgo" data-c="${esc(les.c)}" data-id="${esc(les.id)}">${lic("lib",14)}<span>Lesson: ${esc(les.title)}</span></button>`):""}${lk.map(l=>`<a href="${esc(l.u)}" target="_blank" rel="noopener">${esc(l.l)} \u2197</a>`).join("")}${lib.map(id=>`<a href="${esc(libBase()+"#/t/"+encodeURIComponent(id))}" target="_blank" rel="noopener">Read ${esc(id)} in STAR Library \u2197</a>`).join("")}</div>`:"";
+  const links=(les||lk.length||lib.length)?`<div class="chkl">${les?(les.lock?`<span class="chklesson locked" data-lk="i:${esc(les.id)}" title="${esc(les.why)}">${lic("lock",14)}<span>Lesson: ${esc(les.title)} <small>\u00b7 ${esc(les.why)}</small></span></span>`:`<button class="chklesson" data-act="lgo" data-c="${esc(les.c)}" data-id="${esc(les.id)}">${lic("lib",14)}<span>Lesson: ${esc(les.title)}</span></button>`):""}${lk.map(l=>`<a href="${esc(l.u)}" target="_blank" rel="noopener">${esc(l.l)} \u2197</a>`).join("")}${lib.map(id=>`<a href="${esc(libBase()+"#/t/"+encodeURIComponent(id))}" target="_blank" rel="noopener">Read ${esc(id)} in STAR Library \u2197</a>`).join("")}</div>`:"";
   const ev=r&&st!=="todo"&&!auto&&(r.note||r.url)?`<p class="chkm">${r.note?esc(r.note):""}${r.url?` <a href="${esc(r.url)}" target="_blank" rel="noopener">Attachment \u2197</a>`:""}</p>`:"";
   const sc=r&&(r.sc||[]).length&&(it.rub||[]).length?`<p class="chkm chksco">Scores: ${(it.rub||[]).map((x,i)=>esc(x.a)+" <b>"+(r.sc[i]==null?"\u2014":chkYpn(it.rub)?ypnL(r.sc[i]):r.sc[i])+"</b>").join(" \u00b7 ")}${r.ov!=null&&r.band?` \u00b7 Overall <b>${esc(chkOvTxt(it.rub,r.ov))}</b> (${esc(r.band)})`:""}</p>`:"";
   const cm=r&&r.cmt&&st!=="todo"?`<p class="chkm chkcmt">${st==="ret"?"Returned: ":st==="na"?"Not applicable: ":st==="approved"?"Comment: ":""}${esc(r.cmt)}</p>`:"";
   let act="";
   if(view==="teacher"&&!auto){const self=pst||it.appr==="optional";
-    if((st==="todo"||st==="ret")&&chkLocked(u,it))act=`<span class="chip" title="Pass Academic Onboarding first">\ud83d\udd12 After Academic Onboarding</span>`;
+    if((st==="todo"||st==="ret")&&chkLocked(u,it))act=`<span class="chip" data-lk="k" title="Pass Academic Onboarding first">\ud83d\udd12 After Academic Onboarding</span>`;
     else if((st==="todo"||st==="ret")&&chkPracWait(u,it))act="";   // the practice buttons under the task say what to do
     else if(st==="todo"||st==="ret")act=`<button class="btn btn-y chkbtn" data-act="chkopen" data-u="${esc(u)}" data-v="${esc(it.id)}" data-m="sub">${st==="ret"?"Update and resubmit":self?"Mark as done":"Submit"}</button>`;
     else if(st==="wait"||st==="done"&&!(it.prc&&it.prc.k==="tick"&&chkPrac(u,it).length))act=`<button class="link" data-act="chkundo" data-v="${esc(it.id)}">${st==="wait"?"Withdraw":"Undo"}</button>`}
@@ -130,7 +130,7 @@ function chkRow(u,it,view,pst){
    <td class="chkcd">${txt?`<p class="chkd">${esc(txt)}</p>`:""}${ev}${sc}${cm}</td><td class="num chkcdt">${dateC}</td><td class="chkcp">${picC}</td>
    <td class="chkcs"><div class="chka"><span class="chip ${cc}">${esc(lab)}</span>${fu||act}</div></td></tr>${F?`<tr class="chkfr"><td colspan="6">${F.m==="sub"?chkSubForm(it,pst||it.appr==="optional",r):chkRevForm(it,F.m,st)}</td></tr>`:""}`}
 /* Settings PathwayLock = Yes (24 Dec 2026): the New Teacher Pathway steps (not Onboarding, not optional) open once Academic Onboarding is passed. Same rule on the server. */
-const chkLocked=(u,it)=>!PCOPY_ANY&&!!(C0.settings||{}).PathwayLock&&u!=="PV"&&it.appr==="center"&&!/onboarding/i.test(it.sec)&&!onbDone(u);
+const chkLocked=(u,it)=>!PCOPY_ANY&&!PFREE.k&&!!(C0.settings||{}).PathwayLock&&u!=="PV"&&it.appr==="center"&&!/onboarding/i.test(it.sec)&&!onbDone(u);
 /* One checklist step as a one-row table (a pathway course's practice step) */
 function chkOne(u,it,view){const pst=u!=="PV"&&chkAud(u)==="pst";
   return `<div class="tbl chktbl chkone"><table><thead><tr><th class="chkc0" aria-label="Done">\u2714</th><th>Task</th><th>Description</th><th>Date conducted</th><th>PIC</th><th>Status</th></tr></thead><tbody>${chkRow(u,it,view,pst)}</tbody></table></div>`}

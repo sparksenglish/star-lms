@@ -6,7 +6,7 @@ const lvRec=(u,it)=>((DB.live||{})[u]||{})[it.id]||{};
 const lvToScore=(u,it)=>!!lvScoring(it)&&!lvRec(u,it).score&&lvIn(u,it).left===0;
 const lvIn=(u,it)=>{const H=lvHands(it),I=lvRec(u,it).in||{},n=H.filter(h=>I[h.k]).length;return {all:H.length,n,left:H.length-n}};
 /* "09.10-09.30" on this person's own day: now, past or later */
-function lvWhen(u,it,x){const m=/^(\d{1,2})[.:](\d{2})\s*[-\u2013]\s*(\d{1,2})[.:](\d{2})/.exec(x.time||"");if(!m||u==="PV")return "";const d=dayAt(u,it),t=Date.now(),a=d+(+m[1]*60+ +m[2])*6e4,b=d+(+m[3]*60+ +m[4])*6e4;return t<a?"later":t<b?"now":"past"}
+function lvWhen(u,it,x){const m=/^(\d{1,2})[.:](\d{2})\s*[-\u2013]\s*(\d{1,2})[.:](\d{2})/.exec(x.time||"");if(!m||u==="PV")return "";const d=dayAt(u,it),t=pNow(),a=d+(+m[1]*60+ +m[2])*6e4,b=d+(+m[3]*60+ +m[4])*6e4;return t<a?"later":t<b?"now":"past"}
 const lvLinks=L=>(L||[]).length?`<div class="lvlinks">${L.map(l=>`<a class="btn btn-g" href="${esc(l.u)}" target="_blank" rel="noopener">${esc(l.l)} \u2197</a>`).join("")}</div>`:"";
 const lvTot=s=>`${s.tot} of ${s.max}`;
 /* the score as the teacher and the trainer read it */

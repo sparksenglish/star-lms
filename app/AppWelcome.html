@@ -5,7 +5,8 @@
 const WL_KEY="starlms.wllater.";
 const wlLater=u=>{try{return sessionStorage.getItem(WL_KEY+u)==="1"}catch(e){return !!UI.wlHide}};
 const wlSetLater=u=>{UI.wlHide=true;try{sessionStorage.setItem(WL_KEY+u,"1")}catch(e){}};
-const wlDue=u=>!!UBY[u]&&!UBY[u].weeklyOnly&&myCourses(u).includes("onb")&&!aoP(u)&&onbV2(u)&&!(DB.gmail||{})[u];
+/* Never in the real SE-TEST account (pcCan): saving there would change its sign-in email. Its walkthrough, with this pop-up, is the practice copy. */
+const wlDue=u=>!!UBY[u]&&!pcCan()&&!UBY[u].weeklyOnly&&myCourses(u).includes("onb")&&!aoP(u)&&onbV2(u)&&!(DB.gmail||{})[u]&&!(PCOPY&&PCOPY.gmail);
 const wlShow=u=>!UI.open&&(!!UI.wlOk||wlDue(u)&&!wlLater(u));
 function welcomeModal(u){const first=esc(UBY[u].name.split(" ")[0]);
   if(UI.wlOk){const x=lhNext(u),go=x&&x.c==="onb"&&!timeLock(u,x.n)&&!blockers(u,x.n).length?x.n:null;
@@ -33,6 +34,6 @@ document.addEventListener("submit",e=>{
   if(a!==b)return bad("The two addresses don't match.","wl2");
   const ok=r=>{(DB.gmail??={})[u]={email:r.email,at:r.at};if(r.changed){(me.prevEmails??=[]).push(me.email);me.email=r.email}
     UI.wlErr=UI.wlD1=UI.wlD2="";UI.wlOk=r.email;render()};
-  if(PCOPY)return ok({email:a,at:Date.now()});   /* the practice copy: nothing is sent or changed */
+  if(PCOPY)return srvDo("practiceDo",{do:"gmail",email:a},()=>ok({email:a,at:Date.now()}),x=>bad((x&&x.message)||"Couldn't save. Try again."));   /* the practice copy: kept there only, the sign-in email stays */
   srvDo("gmail",{email:a},ok,x=>bad((x&&x.message)||"Couldn't save. Try again."))});
 /* end of AppWelcome */
