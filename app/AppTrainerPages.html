@@ -165,8 +165,8 @@ function courseView(me,mine,c){
 function batchView(me,mine,c,b){if(c==="psr"&&b!=="all"&&!UI.trep){UI.tb=null;return UI.pcenter?psCenterPage(me,mine,UI.pcenter):psCourse(me,mine)}return tpBatch(me,mine,c,b)}
 /* One teachers table for trainers (batch pages) and centers: same columns, same rows. A center's last column is the status, a trainer's is "Needs you". */
 function tTable(list,c,o={}){
-  const T=REVTASKS(c),me=meT(),last=o.center?"Status":"Needs you";
-  const rows=list.map(user=>{const u=user.id,k=cStatus(u,c)[2],n=nextItem(u,c),ts=T.filter(t=>taskSub(u,t.id)).length,ck=c==="onb"&&typeof chkSum==="function"?chkSum(u):null,nd=o.center?null:tpNeeds(u,c),[cc,l]=cStatus(u,c);
+  const me=meT(),last=o.center?"Status":"Needs you";
+  const rows=list.map(user=>{const u=user.id,T=REVTASKS(c,u),k=cStatus(u,c)[2],n=nextItem(u,c),ts=T.filter(t=>taskSub(u,t.id)).length,ck=c==="onb"&&typeof chkSum==="function"?chkSum(u):null,nd=o.center?null:tpNeeds(u,c),[cc,l]=cStatus(u,c);
     const sub=o.center?`${esc(user.path||"")} \u00b7 ${esc(cvWhere(user,me))}${o.batch?" \u00b7 Batch "+isoWeek(user.batch):""}`:`${esc(user.path||"")} \u00b7 ${esc(user.center||"")}${o.batch?" \u00b7 Batch "+isoWeek(user.batch):""}`;
     return `<tr data-act="sel" data-v="${esc(u)}" tabindex="0"><td><b style="font-weight:600">${esc(user.name)}</b><small>${sub}</small></td>
      <td data-l="Progress">${tpBar(tpPct(u,c),k==="attention")}</td><td data-l="Now on">${k==="locked"?`<span class="muted">After onboarding</span>`:n?esc(sLab(n.s)):"Done"}</td>
@@ -245,10 +245,10 @@ function trainerDetail(u){
   return tab==="all"?`<div class="tp">${head}${[...tabs,["act"]].map(([kk])=>tpTab(u,kk,main,true)).join("")}</div>`:`<div class="tp">${head}${tabsH}${tpTab(u,tab,main)}</div>`}
 /* the four numbers of one teacher (trainer Overview and the center's teacher page) */
 function tpTiles(u,main){
-    const k=typeof chkSum==="function"?chkSum(u):null,c=main,q=cItems(c).filter(i=>(i.type==="check"||i.type==="post_test")&&!itHidden(u,i)),T=REVTASKS(c),ts=T.filter(t=>taskSub(u,t.id)),wt=ts.filter(x=>revWaiting(taskSub(u,x.id))).length;
+    const k=typeof chkSum==="function"?chkSum(u):null,c=main,q=cItems(c).filter(i=>(i.type==="check"||i.type==="post_test")&&!itHidden(u,i)),T=REVTASKS(c,u),ts=T.filter(t=>taskSub(u,t.id)),wt=ts.filter(x=>revWaiting(taskSub(u,x.id))).length;
     return `<section class="tp-tiles"><div class="tp-tile"><span class="eyebrow">Progress</span><b>${coursePct(u,c)}%</b><small>${esc(COURSE[c])} \u00b7 ${doneCount(u,c)} of ${lmsItems(c,u).length} items</small></div>
      <div class="tp-tile"><span class="eyebrow">Quizzes passed</span><b>${q.filter(i=>isDone(u,i)).length} of ${q.length}</b><small>Post-tests and checks</small></div>
-     <div class="tp-tile"><span class="eyebrow">Tasks</span><b>${ts.length} of ${T.length}</b><small class="${wt?"tf-amber":""}">${wt?wt+" waiting for you":"Submitted"}</small></div>
+     ${T.length?`<div class="tp-tile"><span class="eyebrow">Tasks</span><b>${ts.length} of ${T.length}</b><small class="${wt?"tf-amber":""}">${wt?wt+" waiting for you":"Submitted"}</small></div>`:""}
      ${c==="psr"?`<div class="tp-tile"><span class="eyebrow">Clearance</span><b>${psCleared(u)?"Cleared":"Not yet"}</b><small>${psCleared(u)?esc((CPMODE?{lead:"Pass",support:"Weak Pass"}[(TR(u,"PSR-5.2")||{}).o]:"")||simLab((TR(u,"PSR-5.2")||{}).o)||"Simulation passed"):CPMODE?"After Demo day":"After the presale simulation"}</small></div>`:k?`<div class="tp-tile"><span class="eyebrow">Checklist</span><b>${k.done} / ${k.req}</b><small class="${k.overdue?"tf-red":""}">${k.complete?"Complete":k.overdue?"Overdue":"Due "+esc(fmtDay(k.due))}${k.wait?" \u00b7 "+k.wait+" waiting for center":""}</small></div>`:""}</section>`}
 function tpTab(u,tab,main,one){
   const user=UBY[u],d=doneCount(u,"onb"),tot=lmsItems("onb",u).length,pd=doneCount(u,"psr"),ptot=lmsItems("psr",u).length,r=DB.readiness[u],sims=DB.sim[u]||[];

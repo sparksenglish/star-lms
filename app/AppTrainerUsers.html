@@ -15,7 +15,7 @@ function trainings(mine){const out=[];
   for(const c of Object.keys(COURSE)){const list=enrolled(mine,c);for(const b of [...new Set(list.map(u=>u.batch))]){const l=list.filter(u=>u.batch===b);out.push({c,b,l,s:cStats(l,c),tr:[...new Set(l.map(u=>u.trainer))]})}}
   return out.sort((x,y)=>y.b-x.b||Object.keys(COURSE).indexOf(x.c)-Object.keys(COURSE).indexOf(y.c))}
 /* Task submissions in a course: onboarding tasks (Academic Onboarding) and task steps made in the slide editor. */
-const REVTASKS=c=>[...(c==="onb"?TASKS.map(t=>({id:t.id,title:t.title})):[]),...cItems(c).filter(i=>i.type==="task").map(i=>({id:i.id,title:i.title}))];
+const REVTASKS=(c,u)=>[...(c==="onb"?(u?tasksOf(u):TASKS).map(t=>({id:t.id,title:t.title})):[]),...cItems(c).filter(i=>i.type==="task").map(i=>({id:i.id,title:i.title}))];
 const revWaiting=x=>!!x&&x.status!=="Approved"&&x.status!=="Needs revision";
 function revRows(mine,c){const out=[];for(const u of enrolled(mine,c))for(const t of REVTASKS(c)){const x=taskSub(u.id,t.id);if(x)out.push({u,t,x})}return out}
 const revCount=(mine,c)=>revRows(mine,c).filter(r=>revWaiting(r.x)).length;

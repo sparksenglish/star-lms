@@ -4,9 +4,9 @@
    Senior Teachers -> ST Hub, once Academic Onboarding is complete (14 Dec 2026; replaced the ST Mastery course).
    The server sends the link as me.nextLink (Settings SLSALink / STHubLink) and keeps the first "seen" and "opened" times
    (Users SLSASeenAt / SLSAOpenedAt, route "slsa"). */
-const SLSA_AFTER="ONB-4.3";
+const SLSA_AFTER=["ONB-4.3","ONB-14.8"];   /* the last post-test: first version, version 2 */
 const HANDOFF={
-  ps:{name:"SLSA Teacher LMS",the:"the SLSA Teacher LMS",role:"Public Speaking Teacher",after:"NH 04 Post-Test passed",when:"after the NH 04 Post-Test",due:u=>BY[SLSA_AFTER]&&(aoP(u)||isDone(u,BY[SLSA_AFTER]))},
+  ps:{name:"SLSA Teacher LMS",the:"the SLSA Teacher LMS",role:"Public Speaking Teacher",after:"NH 04 Post-Test passed",when:"after the NH 04 Post-Test",due:u=>SLSA_AFTER.some(i=>BY[i]&&(aoP(u)||isDone(u,BY[i])))},
   st:{name:"ST Hub",the:"ST Hub",role:"Senior Teacher",after:"Academic Onboarding complete",when:"after Academic Onboarding",due:u=>aoP(u)||onbAll(u)}};
 HANDOFF.tl=Object.assign({},HANDOFF.st,{role:"Teacher Leader"});   /* 27 Dec 2026 (owner): Teacher Leaders also go to ST Hub, and both still do the New Teacher Pathway here */
 const hoOf=u=>HANDOFF[(UBY[u]||{}).type]||null;

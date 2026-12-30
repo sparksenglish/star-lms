@@ -26,7 +26,7 @@ function centerView(){
 }
 function centerDetail(u){
   const me=meT(), user=UBY[u], [sc,sl]=status(u), r=DB.readiness[u], g=DB.gmail[u];
-  const T=myCourses(u).flatMap(c=>REVTASKS(c).map(t=>({...t,c})));
+  const T=myCourses(u).flatMap(c=>REVTASKS(c,u).map(t=>({...t,c})));
   const tasks=T.length?`<section class="card stack"><h2>Tasks</h2>${T.map(t=>{const x=taskSub(u,t.id),s2=tScore(x);
     return `<div class="titem">${itIcon(null,!!x&&x.status==="Approved","task")}<div style="min-width:0"><b style="font-weight:600">${esc(t.title)}</b><div class="muted" style="font-size:12px">${esc(COURSE[t.c])}${x?` \u00b7 submitted ${fmt(x.at)}`:""}</div></div>
      <span class="row" style="gap:6px;justify-content:flex-end">${x?`<span class="chip ${TSC(x)}">${TSL(x)}${s2!=null?" \u00b7 "+s2:""}</span>${x.link?`<a class="btn btn-g" style="padding:6px 12px" href="${esc(x.link)}" target="_blank" rel="noopener">Open \u2197</a>`:""}`:`<span class="chip">Not submitted</span>`}</span></div>`}).join("")}</section>`:"";
