@@ -72,7 +72,7 @@ function tfData0(){
   const attend=[];
   if(use.includes("onb"))for(const t of trainings(mine))if(t.c==="onb"&&now>=t.b&&now<t.b+14*DAY)for(const it of cItems("onb").filter(i=>(i.id==="ONB-2.4"||i.id==="ONB-4.4"||i.time&&i.type==="live")&&inB(i,t.b))){const id=it.id;
     if(now<onbDayAt(t.b,SB(it.s).day)+(it.time?tmin(it,true)*6e4:15*3600e3))continue;
-    const un=t.l.filter(u=>attState(u.id,it)!=="done"&&!(DB.absent[u.id]||{})[id]).length;if(un)attend.push({b:t.b,it,un,n:t.l.length})}
+    const un=t.l.filter(u=>(attState(u.id,it)!=="done"||it.hand&&lvToScore(u.id,it))&&!(DB.absent[u.id]||{})[id]).length;if(un)attend.push({b:t.b,it,un,n:t.l.length})}
   const q=people.flatMap(u=>(DB.questions[u.id]||[]).filter(x=>x.status!=="discussed"&&BY[x.item]&&inC(u,cOf(BY[x.item]))).map(x=>({...x,u:u.id}))).sort((a,b)=>(a.at||0)-(b.at||0));
   const onbP=use.includes("onb")?people.filter(u=>inC(u,"onb")):[];
   const ready=onbP.filter(u=>!aoP(u.id)&&onbAll(u.id)&&!DB.readiness[u.id]);
@@ -126,7 +126,7 @@ function tfLists(D){return [
     {k:"fu",t:"Weak Pass follow-ups",d:"Cleared with a Weak Pass. Coach them on the areas for improvement, then mark the follow-up done.",n:D.fu.length,
      body:()=>D.fu.map(({u,h})=>`<button type="button" class="tf-it" data-act="tpgo" data-v="${esc(u.id)}" data-tab="presale"><b>${esc(u.name)}</b><span>Demo ${esc(dayOf(h.d.date))} \u00b7 ${esc(numT(h.d.pct))}%</span><em>Follow up \u2192</em></button>`).join("")},
     {k:"attend",t:"Attendance to mark",d:"Live sessions and trainer discussions that have happened, with teachers not marked yet.",n:D.attend.length,
-     body:()=>D.attend.map(a=>`<button type="button" class="tf-it" data-act="gobatch" data-c="onb" data-b="${a.b}" data-att="${esc(a.it.id)}"><b>${esc(a.it.code+" "+short(a.it))}</b><span>${esc(tfBatch(a.b))} \u00b7 ${a.un} of ${a.n} not marked</span><em>Mark \u2192</em></button>`).join("")},
+     body:()=>D.attend.map(a=>`<button type="button" class="tf-it" data-act="gobatch" data-c="onb" data-b="${a.b}" data-att="${esc(a.it.id)}"><b>${esc(a.it.code+" "+short(a.it))}</b><span>${esc(tfBatch(a.b))} \u00b7 ${a.un} of ${a.n} ${a.it.hand?"not finished":"not marked"}</span><em>${a.it.hand?"Open":"Mark"} \u2192</em></button>`).join("")},
     {k:"q",t:"Questions to discuss",d:"Asked on module slides, not yet marked discussed.",n:D.q.length,
      body:()=>D.q.slice(0,30).map(x=>`<div class="tf-q"><div><div>${esc(x.text)}</div><div class="muted" style="font-size:12.5px">${esc(UBY[x.u].name)} \u00b7 ${esc(qWhere(x))} \u00b7 ${esc(fmt(x.at))}</div></div><button class="btn btn-g" style="padding:6px 12px" data-act="qdone" data-u="${esc(x.u)}" data-v="${esc(x.id)}">Mark discussed</button></div>`).join("")+(D.q.length>30?`<p class="muted" style="margin:8px 0 0;font-size:13px">and ${D.q.length-30} more</p>`:"")},
     {k:"ready",t:"Readiness decisions",d:"Academic Onboarding and all tasks complete, no readiness decision yet.",n:D.ready.length,

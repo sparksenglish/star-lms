@@ -1,0 +1,66 @@
+/* STAR app file AppLive */
+/* ---------- Step-by-step live sessions (30 Dec 2026) ----------
+   The steps of a live training come from the Sheet (LiveSteps tab): time, what to do, links, what to hand in, what the trainer scores. The rules are in AppCore (it.live, it.hand, liveLate) and the server's live.js. */
+const LVBAND={1:"Critical",2:"Developing",3:"Proficient",4:"High Impact"};   /* the observation rubric's names */
+const lvRec=(u,it)=>((DB.live||{})[u]||{})[it.id]||{};
+const lvToScore=(u,it)=>!!lvScoring(it)&&!lvRec(u,it).score&&lvIn(u,it).left===0;
+const lvIn=(u,it)=>{const H=lvHands(it),I=lvRec(u,it).in||{},n=H.filter(h=>I[h.k]).length;return {all:H.length,n,left:H.length-n}};
+/* "09.10-09.30" on this person's own day: now, past or later */
+function lvWhen(u,it,x){const m=/^(\d{1,2})[.:](\d{2})\s*[-\u2013]\s*(\d{1,2})[.:](\d{2})/.exec(x.time||"");if(!m||u==="PV")return "";const d=openAt(u,it),t=Date.now(),a=d+(+m[1]*60+ +m[2])*6e4,b=d+(+m[3]*60+ +m[4])*6e4;return t<a?"later":t<b?"now":"past"}
+const lvLinks=L=>(L||[]).length?`<div class="lvlinks">${L.map(l=>`<a class="btn btn-g" href="${esc(l.u)}" target="_blank" rel="noopener">${esc(l.l)} \u2197</a>`).join("")}</div>`:"";
+const lvTot=s=>`${s.tot} of ${s.max}`;
+/* the score as the teacher and the trainer read it */
+function lvScoreView(S,s,own){if(!s)return "";
+  const list=S&&S.t==="tick"?(()=>{let i=0;return S.g.map(g=>`<div><b>${esc(g.h)}</b><ul class="lvticks">${g.q.map(q=>{const on=s.v[i++];return `<li class="${on?"on":""}"><span aria-hidden="true">${on?"\u2713":"\u25CB"}</span><span>${esc(q)}${on?"":' <em>\u00b7 next time</em>'}</span></li>`}).join("")}</ul></div>`).join("")})()
+    :`<ul class="lvticks">${(s.pts||[]).map((p,i)=>`<li><b class="num">${s.v[i]}</b><span>${esc(p)} <em>\u00b7 ${LVBAND[s.v[i]]||""}</em></span></li>`).join("")}</ul>`;
+  return `<div class="lvres"><div class="lvreshead"><b class="num">${lvTot(s)}</b><span>${s.cat?esc(s.cat)+" \u00b7 ":""}scored by ${esc(s.by)}, ${fmt(s.at)}</span></div><div class="lvresb">${list}</div><p><b>${own?"Work on this next":"Work on next"}:</b> ${esc(s.fb)}</p></div>`}
+function lvHand(u,it,h){const r=(lvRec(u,it).in||{})[h.k],sc=lvRec(u,it).score,ed=UI.lvEd===it.id+h.k,id="lv-"+h.k,link=h.t==="link";
+  if(u==="PV")return `<div class="lvhand"><b>${link?"Link to hand in":"Answer to write"}: ${esc(h.l)}</b></div>`;
+  if(r&&!ed)return `<div class="lvhand ok"><div><b>\u2713 ${esc(h.l)}</b><span class="muted">Handed in ${fmt(r.at)}${link?"":": "+esc(r.v)}</span></div><div class="row" style="gap:12px">${link?`<a class="link" href="${esc(r.v)}" target="_blank" rel="noopener">Open \u2197</a>`:""}${sc?"":`<button class="link" data-act="lvedit" data-id="${it.id}" data-v="${h.k}">Change</button>`}</div></div>`;
+  return `<div class="lvhand"><label for="${id}"><b>${esc(h.l)}</b></label><div class="lvform"><input class="inp" id="${id}" data-lvk="${h.k}" ${link?'type="url" inputmode="url" placeholder="https://"':'type="text" maxlength="300"'} value="${esc((UI.lvDraft||{})[h.k]??(r?r.v:""))}"><button class="btn btn-y" data-act="lvin" data-id="${it.id}" data-v="${h.k}">Hand in</button>${r?`<button class="link" data-act="lvedit" data-v="">Cancel</button>`:""}</div></div>`}
+/* the numbered steps; notes = the trainer's own notes per step (trainers only) */
+function lvSteps(u,it,notes){if(!Array.isArray(it.live))return u!=="PV"&&it.prac?pracCard(u,it):"";
+  const sc=lvRec(u,it).score;
+  return `<ol class="lvs" aria-label="Steps of this training">${it.live.map((x,i)=>{const w=lvWhen(u,it,x),N=notes&&notes[x.n];
+    return `<li class="${w==="now"?"now":w==="past"?"past":""}" ${w==="now"?'aria-current="step"':""}><span class="lvn num" aria-hidden="true">${i+1}</span><div class="lvb"><div class="lvt"><span class="num">${esc(x.time)}</span>${w==="now"?'<span class="chip c-wait">Now</span>':""}</div><h3>${esc(x.title)}</h3>
+      ${x.todo.length?`<ul class="lvtodo">${x.todo.map(t=>`<li>${esc(t)}</li>`).join("")}</ul>`:""}${x.out?`<p class="lvout">You leave with: <b>${esc(x.out)}</b></p>`:""}${lvLinks(x.links)}${it.prac&&!i?pracCard(u,it):""}${x.hand?lvHand(u,it,x.hand):""}
+      ${x.score?(sc?lvScoreView(x.score,sc,true):`<p class="lvwait">${u==="PV"?(x.score.t==="tick"?"You score this in STAR: "+x.score.g.reduce((a,g)=>a+g.q.length,0)+" points to tick and one thing to work on.":"You score this in STAR, 1 to 4: "+x.score.p.map(p=>esc(p.a)+" ("+Math.round(p.w*100)+"%)").join(", ")+"."):x.hand?"Your trainer scores this later. You can go on without the score.":"Your score shows here after your demo."}</p>`):""}
+      ${N?`<details class="lvnotes" open><summary>Trainer notes</summary><ul class="lvtodo">${N.t.map(t=>`<li>${esc(t)}</li>`).join("")}</ul>${lvLinks(N.links)}</details>`:""}</div></li>`}).join("")}</ol>`}
+/* what the teacher must know about finishing this step */
+function lvStatus(u,it){const I=lvIn(u,it),done=isDone(u,it),link=lvHands(it).some(h=>h.t==="link"),late=!done&&liveLate(u,it);
+  if(done)return `<div class="note"><b>${link||!I.all?"You\u2019re marked attended":"You\u2019re checked in"}</b>${lvScoring(it)&&I.all&&!lvRec(u,it).score?" \u00b7 your trainer scores your video later":""}</div>`;
+  if(!I.all)return `<div class="note">After your demo, your trainer sends your score. This marks you attended and opens the next step.${late?" <b>The next step is open now</b>, also without the score.":""}</div><div class="row"><button class="btn btn-g" data-act="lvcheck">Check for my score</button></div>`;
+  return `<div class="note">${link?`<b class="num">${I.n} of ${I.all} handed in.</b> When both links are in, STAR marks you attended and opens the next step.`:"Write your answer in the step above. It checks you in and opens the next step."}${late?" The time is over, so <b>the next step is open</b>. Please still hand this in: you need it for your certificate.":""}</div>`}
+
+/* preview: straight to this step's list for the newest batch that has started */
+function lvBtn(it){const b=[...new Set(USERS.filter(u=>myCourses(u.id).includes(cOf(it))&&itFor(u.id,it)&&u.batch<=Date.now()).map(u=>u.batch))].sort((a,b)=>b-a)[0];
+  return b?`<div class="row"><button class="btn btn-y" data-act="gobatch" data-c="${cOf(it)}" data-b="${b}" data-att="${it.id}">${lvScoring(it)?"Open the score list":it.hand?"See who handed in":"Mark attendance"}</button></div>`:""}
+/* ---------- Trainer: who handed in, who still needs a score ---------- */
+function lvBoard(it,pool){const S=lvScoring(it),H=lvHands(it),st=u=>{const l=lvRec(u.id,it),I=lvIn(u.id,it);return l.score?2:I.left?1:S?0:2};
+  const rows=pool.map(u=>({u,s:st(u)})).sort((a,b)=>a.s-b.s||a.u.name.localeCompare(b.u.name)),n=k=>rows.filter(r=>r.s===k).length;
+  const row=({u,s})=>{const l=lvRec(u.id,it),I=lvIn(u.id,it),op=UI.lvOpen===it.id+u.id;
+    return `<li class="lvp ${op?"open":""}"><div class="lvph"><div class="lvpw"><b>${esc(u.name)}</b><span class="muted">${esc(u.center)}</span></div>
+      <div class="lvpl">${H.map(h=>{const r=(l.in||{})[h.k];return r?(h.t==="link"?`<a class="link" href="${esc(r.v)}" target="_blank" rel="noopener">${esc(h.l)} \u2197</a>`:`<span>${esc(r.v)}</span>`):`<span class="muted">${esc(h.l)}: not yet</span>`}).join("")}${!H.length?lvDemoOf(u.id,it):""}</div>
+      <div class="lvps">${l.score?`<span class="chip c-done">${lvTot(l.score)}</span>`:`<span class="chip ${s?"":"c-wait"}">${s===1?"Waiting for hand-in":S?"To score":"Handed in"}</span>`}${S&&!I.left?`<button class="btn ${l.score||op?"btn-g":"btn-y"}" data-act="lvopen" data-id="${it.id}" data-u="${u.id}" aria-expanded="${op}">${op?"Close":l.score?"Change":"Score"}</button>`:""}</div></div>${op?lvForm(it,u,S,l.score):""}</li>`};
+  return `<div class="row lvsum"><b>${S?`${n(0)} to score`:`${n(2)} handed in`}</b><span class="muted">${S?`${n(2)} scored \u00b7 `:""}${n(1)} waiting for hand-in</span></div>${rows.length?`<ul class="lvpl0">${rows.map(row).join("")}</ul>`:`<p class="muted" style="margin:0">No participants in this batch take this course.</p>`}`}
+/* the demo a new hire chose in the step before */
+const lvDemoOf=(u,it)=>it.pre.map(p=>BY[p]).filter(p=>p&&p.hand).flatMap(p=>Object.values((lvRec(u,p).in)||{})).map(x=>`<span>${esc(x.v)}</span>`).join("")||'<span class="muted">No demo chosen yet</span>';
+function lvForm(it,u,S,old){let k=0;
+  const parts=S.t==="4"?`<div class="lvparts">${S.p.map((p,i)=>`<fieldset><legend>${esc(p.a)} <span class="muted">${Math.round(p.w*100)}%</span></legend><div class="lvseg">${[1,2,3,4].map(n=>`<label><input type="radio" name="lvs${i}" value="${n}" ${old&&old.v[i]===n?"checked":""}><span><b class="num">${n}</b>${LVBAND[n]}</span></label>`).join("")}</div></fieldset>`).join("")}</div>`
+    :`<div class="lvtk">${S.g.map(g=>`<fieldset><legend>${esc(g.h)}</legend>${g.q.map(q=>{const i=k++;return `<label class="opt"><input type="checkbox" name="lvt" ${old&&old.v[i]?"checked":""}><span>${esc(q)}</span></label>`}).join("")}</fieldset>`).join("")}</div>`;
+  return `<div class="lvsf stack"><p class="muted" style="margin:0">${S.t==="4"?"Watch the video, then score each part.":"Tick what you saw."}</p>${parts}<div><label for="lvfb"><b>One thing to work on</b></label><textarea id="lvfb" class="inp" rows="2" maxlength="3000">${esc(old?old.fb:"")}</textarea><span class="muted" style="font-size:12.5px">${esc(u.name.split(" ")[0])} sees this with the score.</span></div><div class="row"><button class="btn btn-y" data-act="lvsave" data-id="${it.id}" data-u="${u.id}">Save score</button><button class="link" data-act="lvopen" data-id="${it.id}" data-u="${u.id}">Cancel</button></div></div>`}
+const lvKeep=k=>{UI.lvDraft={};document.querySelectorAll("[data-lvk]").forEach(e=>{if(e.dataset.lvk!==k&&e.value.trim())UI.lvDraft[e.dataset.lvk]=e.value.trim()})};
+Object.assign(ACT,{
+  lvedit:d=>{lvKeep();UI.lvEd=d.v?d.id+d.v:null;render();if(d.v)document.getElementById("lv-"+d.v)?.focus()},
+  lvcheck:()=>location.reload(),
+  lvin:d=>{const e=document.getElementById("lv-"+d.v),v=(e&&e.value||"").trim();if(!v){toast("Fill in this box first.");e&&e.focus();return}
+    srvDo("liveIn",{item:d.id,k:d.v,v},r=>{const was=isDone(UI.uid,BY[d.id]);lvKeep(d.v);UI.lvEd=null;for(const id in r.recs)applyRecs(id,{[UI.uid]:r.recs[id]});log(UI.uid,"Handed in",d.id);
+      toast(!was&&isDone(UI.uid,BY[d.id])?(lvHands(BY[d.id])[0].t==="link"?"All handed in. You\u2019re marked attended.":"Saved. You\u2019re checked in."):"Handed in.");render()},
+      x=>{toast((x&&x.message)||"Couldn't save. Check your connection and try again.");e&&e.focus()})},
+  lvopen:d=>{const k=d.id+d.u;UI.lvOpen=UI.lvOpen===k?null:k;render()},
+  lvsave:d=>{const it=BY[d.id],S=lvScoring(it),fb=document.getElementById("lvfb"),v=S.t==="4"?S.p.map((_,i)=>+((document.querySelector(`input[name="lvs${i}"]:checked`)||{}).value||0)):[...document.querySelectorAll('input[name="lvt"]')].map(x=>x.checked?1:0);
+    if(v.length&&S.t==="4"&&v.some(n=>!n)){toast("Give every part a score from 1 to 4.");return}
+    if(!fb.value.trim()){toast("Write one thing to work on.");fb.focus();return}
+    srvDo("liveScore",{u:d.u,item:d.id,v,fb:fb.value.trim()},r=>{for(const id in r.recs)applyRecs(id,{[r.u]:r.recs[id]});UI.lvOpen=null;toast("Score saved. "+UBY[d.u].name+" is marked attended.");render()},x=>toast((x&&x.message)||"Couldn't save. Check your connection and try again."))}
+});
+/* end of AppLive */

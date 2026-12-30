@@ -34,6 +34,7 @@ function mkItem(r){
   let code=String(r.Code==null?"":r.Code);if(/^\d+$/.test(code))code+=".0";
   const it={id:r.ItemID,s:SN[r.SessionID],code,title:String(r.Title||""),type:r.Type,dur:num(r.DurationMin,0),pre:sp(r.Prerequisites,/[,\s]+/),desc:String(r.Description||""),slides:r.SlidesURL||"",
     rule:RULE_OF[r.CompletionRule]||r.CompletionRule,retake:r.RetakeRule||"",pass:num(r.PassPct,null),fmt:String(r.Format||""),from:num(r.BatchFrom,0),before:num(r.BatchBefore,0),rep:String(r.Replaces||""),chk:String(r.ChecklistItem||"").trim(),lib:libIdsOf(r.LibraryIDs),sid:String(r.SessionID||""),sv:SVER[r.SessionID]||false,time:String(r.Time||"").trim(),prac:(m=>m?(m[1]||"home"):"")(String(r.Format||"").trim().match(/^practice(?::\s*(\w+))?$/i)),film:/^video$/i.test(String(r.Format||"").trim())};
+  const LV=(C0.liveSteps||{})[r.ItemID];it.live=Array.isArray(LV)?LV:null;it.hand=LV===1||!!it.live&&it.live.some(x=>x.hand||x.score);   /* step-by-step live sessions (AppLive); centers get only the yes/no */
   if(CPMODE&&r.Type==="reflection"&&PMAP[r.ProgramID]==="psr"&&it.title==="Session reflection")it.title="Checkpoint reflection";
   if(r.MeetURL)it.meet=String(r.MeetURL);
   return it}
@@ -102,7 +103,7 @@ const VIEW_READ={login:1,resume:1,logout:1,codeRequest:1,codeLogin:1,changePassw
 const VIEW_ED_READ={edModules:1,edSlides:1,edMedia:1,edCourses:1,edModuleInfo:1,pgEditorData:1,edVideoInfo:1};
 function viewerMay(a,d){d=d||{};if(VIEW_READ[a])return true;if(a==="manage")return /^(settings|health|logs|rows|draftPreview)$/.test(d.do||"")||(d.do==="ed"&&!!VIEW_ED_READ[d.fn]);
   if(a==="centerAccounts")return !d.do||d.do==="list";if(a==="chkCenterRemind")return d.do!=="send";if(a==="invite")return !d.do||d.do==="preview";return false}
-const VIEW_BLOCK=new Set("dkcheck dkgo pwreview pwflag pwcenter pwadd pwaddold pwremove pwtry pwdeltest pwswitch pwimport pwhol pwaisave wcsave wcdiscard wcmove wcchkslide wcrestore wcforget wcasksave aopass attall attsave bkset chkfusend chkrev chkseen crldsave crsend decide dmsave dysave dyset feedback hiclearyes hisend hitick importcsv invsend mark markopen mgarchive mgaudio mgcaadd mgcaedit mgcaonoff mgcaresend mgcasave mgchkadd mgchkdel mgdeck mgdeldraft mgfix mgfromdeck mgfromdeckgo mggadd mggdel mggmove mggsave mgimgdel mgjob mgnewopen mgnewsave mgpagedel mgpagemove mgpagesave mgpidel mgpimove mgpisave mgpublish mgpw mgqadd mgqdel mgqmove mgrepair mgretrysave mgrowadd mgrowdel mgsetup mgslideadd mgslidedel mgslidemove mgsure mgsync mgunpub mgvideo mgvq mgvsec mgvsecopen qdone qdoneall repgdoc rsubmit rvsave simsave staddtr stchips stmeet stprofile stremind strole sync tformopen tssubmit trdel trreset trcourse useradd userdel useredit usersave hiedit taskedit redit dmopen attopen chkfu crb samplecsv toggleupload".split(" "));
+const VIEW_BLOCK=new Set("lvin lvsave dkcheck dkgo pwreview pwflag pwcenter pwadd pwaddold pwremove pwtry pwdeltest pwswitch pwimport pwhol pwaisave wcsave wcdiscard wcmove wcchkslide wcrestore wcforget wcasksave aopass attall attsave bkset chkfusend chkrev chkseen crldsave crsend decide dmsave dysave dyset feedback hiclearyes hisend hitick importcsv invsend mark markopen mgarchive mgaudio mgcaadd mgcaedit mgcaonoff mgcaresend mgcasave mgchkadd mgchkdel mgdeck mgdeldraft mgfix mgfromdeck mgfromdeckgo mggadd mggdel mggmove mggsave mgimgdel mgjob mgnewopen mgnewsave mgpagedel mgpagemove mgpagesave mgpidel mgpimove mgpisave mgpublish mgpw mgqadd mgqdel mgqmove mgrepair mgretrysave mgrowadd mgrowdel mgsetup mgslideadd mgslidedel mgslidemove mgsure mgsync mgunpub mgvideo mgvq mgvsec mgvsecopen qdone qdoneall repgdoc rsubmit rvsave simsave staddtr stchips stmeet stprofile stremind strole sync tformopen tssubmit trdel trreset trcourse useradd userdel useredit usersave hiedit taskedit redit dmopen attopen chkfu crb samplecsv toggleupload".split(" "));
 function viewMark(){if(!viewOnly())return;document.querySelectorAll("[data-act]").forEach(el=>{if(VIEW_BLOCK.has(el.dataset.act)&&!el.classList.contains("vo-off")){el.classList.add("vo-off");el.setAttribute("aria-disabled","true");el.title="Preview only"}});
   document.querySelectorAll("#app [data-mgc], #app textarea, #app select[data-k]").forEach(el=>{if(!el.closest("#srch,.filters,.tfilters")&&!el.matches("[type=search],#tsel,.mgselect select"))el.disabled=true})}
 const SRV={dirty:{},timer:null,logs:[],ltimer:null,
@@ -166,6 +167,7 @@ function prefetch(c){const nx=c.L[c.i+1];if(!nx)return;if(nx.img&&nx.img.startsW
 /* Put the server's saved attendance back into the page (so what you see is what was stored). */
 function applyRecs(item,recs){for(const u in recs||{}){const r=recs[u];DB.trainer[u]??={};DB.absent[u]??={};
   if(r.trainer){DB.trainer[u][item]=r.trainer;if(r.trainer.self)((DB.joined??={})[u]??={})[item]=r.trainer.at}else delete DB.trainer[u][item];
+  if(r.live)((DB.live??={})[u]??={})[item]=r.live;
   if(r.absent)DB.absent[u][item]=r.absent;else delete DB.absent[u][item]}}
 /* Edited report text is saved a couple of seconds after typing stops. */
 const REPQ={keys:{},timer:null,
@@ -444,7 +446,11 @@ const effPre=(it,u,seen)=>{seen=seen||new Set();if(seen.has(it.id))return [];see
 const lmsItems=(c,u)=>cItems(c).filter(i=>!isSkipIt(i,u));
 const blockers=(u,it)=>u==="PV"||isAttIt(it)?[]:effPre(it,u).filter(p=>(myCourses(u).includes(cOf(BY[p]))||isOptC(u,cOf(it))&&cOf(BY[p])===cOf(it))&&!tried(u,BY[p]));
 /* "Pass it later" (rule passed_later, Onboarding version 2): one attempt lets the teacher go on; the course is complete, and the certificate earned, once it is passed. */
-const tried=(u,it)=>isDone(u,it)||it.rule==="passed_later"&&ATT(u,it.id).length>0;
+const tried=(u,it)=>isDone(u,it)||tried0(u,it);
+/* A live training with something to hand in or score never holds the day up: when its time is over the next step opens (server: util.js liveOver). It stays open until the work is in, and the certificate waits for it. */
+const liveLate=(u,it)=>it.hand&&!!UBY[u]&&tmin(it,true)!=null&&Date.now()>=openAt(u,it)+tmin(it,true)*6e4;
+const lvHands=it=>(it.live||[]).filter(x=>x.hand).map(x=>x.hand),lvScoring=it=>((it.live||[]).find(x=>x.score)||{}).score||null;
+const liveDue=(u,c)=>u==="PV"?[]:cItems(c).filter(it=>it.hand&&!isSkipIt(it,u)&&liveLate(u,it)&&!isDone(u,it));
 const retakes=(u,c)=>rm("rt|"+u+"|"+c,()=>u==="PV"?[]:cItems(c).filter(it=>it.rule==="passed_later"&&!isSkipIt(it,u)&&tried(u,it)&&!isDone(u,it)));
 const courseDone=(u,c)=>u!=="PV"&&!!UBY[u]&&cOpen(u,c)&&!nextItem(u,c)&&(c!=="onb"||tasksDone(u));
 function canAttempt(u,it){const a=ATT(u,it.id);if(courseDone(u,cOf(it)))return false;if(it.retake==="none")return a.length===0;if(it.retake==="until_pass")return !a.some(x=>x.passed);return true}
@@ -452,6 +458,7 @@ function state(u,it){
   if(aoP(u)&&cOf(it)==="onb") return "done";
   if(isAttIt(it)){const r=TR(u,it.id);return r?"attended":(DB.absent[u]||{})[it.id]?"absent":"unmarked"}
   if(!isDone(u,it)&&timeLock(u,it)) return "locked";
+  if(it.hand&&!isDone(u,it)&&!blockers(u,it).length) return it.live&&!lvHands(it).length?"wait":"hand";
   if(it.rule==="self_confirmed"&&!isDone(u,it)&&!blockers(u,it).length) return "join";
   if(isDone(u,it)) return "done";
   if(timeLock(u,it)) return "locked";
@@ -462,14 +469,14 @@ function state(u,it){
   if(it.type==="module"&&P(u,it.id).started) return "progress";
   return "new";
 }
-const CHIP={joined:["c-done","Joined"],join:["c-wait","Open to join"],attended:["c-done","Attended"],absent:["c-bad","Absent"],unmarked:["","Attendance not marked"],done:["c-done","Completed"],locked:["","Locked"],wait:["c-wait","Waiting for trainer"],retake:["c-bad","Retake needed"],progress:["c-progress","In progress"],new:["","Not started"]};
+const CHIP={hand:["c-wait","To hand in"],joined:["c-done","Joined"],join:["c-wait","Open to join"],attended:["c-done","Attended"],absent:["c-bad","Absent"],unmarked:["","Attendance not marked"],done:["c-done","Completed"],locked:["","Locked"],wait:["c-wait","Waiting for trainer"],retake:["c-bad","Retake needed"],progress:["c-progress","In progress"],new:["","Not started"]};
 const nextItem=(u,c)=>rm("ni|"+u+"|"+(c||""),()=>{const L=(c?cItems(c):ownItems(u)),todo=it=>!isSkipIt(it,u)&&!isDone(u,it);return isFull(u)&&L.find(it=>todo(it)&&!tried0(u,it)&&!itWaits(u,it))||L.find(it=>todo(it)&&!tried0(u,it))||L.find(todo)});   /* a post-test to retake comes after the other steps */
-const tried0=(u,it)=>it.rule==="passed_later"&&ATT(u,it.id).length>0;
+const tried0=(u,it)=>it.rule==="passed_later"&&ATT(u,it.id).length>0||liveLate(u,it);
 /* a practice step that is with the center now: go on with the next lesson */
 const itWaits=(u,it)=>it.rule==="checklist"&&chkSt(u,CHKBY[chkPick(u,it)]||{})==="wait";
 const doneCount=(u,c)=>rm("dc|"+u+"|"+(c||""),()=>(c?cItems(c):ownItems(u)).filter(it=>!isSkipIt(it,u)&&isDone(u,it)).length);
 const onbDone=u=>tcSee("onb")?(!nextItem(u,"onb")||tried(u,nextItem(u,"onb")))&&tasksDone(u):!!(DB.onbOK&&DB.onbOK[u]);   /* retakes may still be open: the next courses open anyway */
-const onbAll=u=>onbDone(u)&&(aoP(u)||!retakes(u,"onb").length);   /* everything passed: the certificate */
+const onbAll=u=>onbDone(u)&&(aoP(u)||!retakes(u,"onb").length&&!liveDue(u,"onb").length);   /* everything passed: the certificate */
    /* without onboarding records: the server's yes/no */
 const psrDone=u=>!nextItem(u,"psr");
 const psrOpen=u=>u==="PV"||(isPresale(u)&&onbDone(u));
@@ -492,7 +499,7 @@ const cOpen=(u,c)=>{if(c==="onb")return onbStarted(u);if(c==="psr")return psrOpe
 const best=(u,id)=>{const a=ATT(u,id);return a.length?Math.max(...a.map(x=>x.pct)):null};
 const latest=(u,id)=>{const a=ATT(u,id);return a.length?a[a.length-1]:null};
 const lastAct=u=>{const l=DB.log[u];return l&&l.length?Math.max(...l.map(x=>x.t)):null};
-const req=it=>it.type==="module"&&it.film?"Watch to the end":it.type==="module"&&it.time?"Read every slide":it.rule==="passed_later"?"Pass "+pmLab(it)+" \u00b7 you can retake it later":it.rule==="self_confirmed"&&it.time?"In person or Google Meet":it.rule==="self_confirmed"?"Google Meet \u00b7 open it to join, then confirm":REQ[it.type];
+const req=it=>it.type==="module"&&it.film?"Watch to the end":it.type==="module"&&it.time?"Read every slide":it.rule==="passed_later"?"Pass "+pmLab(it)+" \u00b7 you can retake it later":it.hand&&it.live?(lvHands(it).length?"Hand in: "+lvHands(it).map(h=>h.l.replace(/\s*\(.*/,"")).join(", "):"Your trainer scores your demo"):it.rule==="self_confirmed"&&it.time?"In person or Google Meet":it.rule==="self_confirmed"?"Google Meet \u00b7 open it to join, then confirm":REQ[it.type];
 const REQ={reflection:"Write a short reflection",task:"Hand in your work",sim:"Role-play \u00b7 outcome recorded by trainer",live:"Google Meet \u00b7 attendance recorded, doesn't lock the LMS",discussion:"Google Meet \u00b7 attendance recorded, doesn't lock the LMS",module:"Listen to the end",pre_test:"One attempt \u00b7 no pass mark",post_test:"Pass 80% \u00b7 retake only if below",check:"Pass 80% \u00b7 unlimited retakes"};
 const KN=x=>x&&x.film?"Video":x&&x.reading?"Reading slides":KIND[x&&x.type];
 const KIND={task:"Task",reflection:"Reflection",sim:"Simulation",live:"Live session",discussion:"Trainer discussion",module:"Slides with audio",practice:"Practice in your center",pre_test:"Pre-test",post_test:"Post-test",check:"Quiz"};

@@ -143,7 +143,7 @@ const ACT={
   userdel:d=>{const x=UBY[d.v];if(!x)return;const a=prompt("This deletes "+x.name+" and all their records. It can't be undone.\n\nType DELETE to confirm.");if(a===null)return;
     if(a.trim()!=="DELETE"){toast("Not deleted. Type DELETE in capitals to confirm.");return}
     srvDo("deleteUser",{id:x.id,confirm:"DELETE"},()=>{const i=USERS.indexOf(x);if(i>=0)USERS.splice(i,1);delete UBY[x.id];
-      for(const k of ["progress","attempts","trainer","absent","joined","tasks","reflections","questions","sim","log","gmail","readiness"])if(DB[k])delete DB[k][x.id];
+      for(const k of ["progress","attempts","trainer","absent","joined","live","tasks","reflections","questions","sim","log","gmail","readiness"])if(DB[k])delete DB[k][x.id];
       UI.uform=null;UI.sel=null;UI.tTab="users";toast(x.name+" was deleted.");render();scrollTo(0,0)})},
   trdel:d=>{const t=TRAINERS.find(x=>x.id===d.v);if(!t||t.id===UI.auth.id)return;const n=USERS.filter(u=>u.trainer===t.id).length;
     if(n){toast(t.name+" still has "+n+" onboarding participant"+(n>1?"s":"")+". Reassign them first with Edit details.");return}
