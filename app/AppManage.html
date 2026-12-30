@@ -242,7 +242,7 @@ function mgBuilder(){
   const back=`<button class="backpill" data-act="mgclosemod">${ic("back",16)} Modules</button>`;
   if(!w)return `<div class="mgbar">${back}</div>`+(mgErrBox("info:"+id)||mgErrBox("slides:"+id)||mgErrBox("rows:QuickChecks")||mgErrBox("rows:Items")||mgWait("Opening…"));
   w.ui=mgBackState(id);const node=UI.mnode||"details", checks=wcChecks(w);
-  const aOff=I.audioOff, warnOf=s=>s.video?(checks.some(q=>q._sid===s.id)?"":"No questions"):(!s.imgId&&!String(s.heading||"").trim())?"No heading":(s.amode==="Off"||(s.amode!=="On"&&aOff))?"":(!s.audioId&&!String(s.narr||"").trim()?"No audio":"");
+  const aOff=I.audioOff, warnOf=s=>s.video?"":(!s.imgId&&!String(s.heading||"").trim())?"No heading":(s.amode==="Off"||(s.amode!=="On"&&aOff))?"":(!s.audioId&&!String(s.narr||"").trim()?"No audio":"");
   const tn=(v,label,icn,extra="")=>`<button type="button" class="mgtn" data-act="mgnode" data-v="${esc(v)}" aria-current="${node===v?"true":"false"}">${ic(icn,16)}<span>${label}</span>${extra}</button>`;
   const tree=`<nav class="mgtree" aria-label="Parts of this ${esc((MG_TYPE[I.type]||"item").toLowerCase())}">
     ${tn("details","Details and rules","info")}
@@ -387,7 +387,7 @@ function mgSlidePanel(I,s,checks,SL){
        ${UI.vsecOpen===s.id?`<div class="row" style="gap:8px"><input class="inp" id="mg-vsec" placeholder="e.g. 2:30" style="max-width:120px" value="${s.sec?mmss(s.sec):""}"><button class="btn btn-g" data-act="mgvsec">Save length</button><button class="link" data-act="mgvsecopen" data-v="">Cancel</button></div>`:""}
        <div class="row" style="gap:8px"><button class="btn btn-g" data-act="mgvideo" data-v="rm">Remove video</button></div>`
       :`<div class="row" style="gap:8px"><input class="inp" id="mg-vlink" placeholder="Google Drive link of the video" style="flex:1;min-width:200px"><button class="btn btn-g" data-act="mgvideo">Use this video</button></div>
-       <small class="muted">The video stays in Google Drive. One video can replace several slides. After it, teachers answer this slide's questions to go on.</small>`}</div>
+       <small class="muted">The video stays in Google Drive. One video can replace several slides. You can ask questions after it (optional).</small>`}</div>
      ${vid?mgVidQs(I,s,checks||[],SL||[]):""}
      ${vid?"":`<div class="mgmedia"><span class="eyebrow">Picture</span><div class="row" style="gap:8px"><label class="btn btn-g mgfile">${ic("img",16)} ${s.imgId?"Replace":"Add"} picture<input type="file" accept="image/png,image/jpeg" data-mgc="img"></label>${I.deck?`<button class="btn btn-g" data-act="mgfromdeck">From the deck…</button>`:""}${s.imgId?`<button class="link" data-act="mgimgdel">Remove (make it a text slide)</button>`:""}</div>
       ${UI.deckAsk?`<div class="row"><input class="inp" id="mg-deckno" type="number" min="1" placeholder="Deck slide number" style="max-width:180px"><button class="btn btn-g" data-act="mgfromdeckgo">Use it</button></div>`:""}</div>`}
@@ -571,10 +571,13 @@ Object.assign(ACT,{
     const go=share=>{toast("Checking the video\u2026");w.up++;wcPaint();mgCall({do:"ed",fn:"edCheckVideo",args:[{link,share}]},{quiet:true}).then(r=>{w.up--;
       if(r&&r.needShare){render();if(confirm("\u201c"+r.name+"\u201d is not shared yet. Teachers' browsers load it straight from Google Drive, so it must be shared \u201cAnyone with the link can view\u201d. Share it that way now?"))setTimeout(()=>go(true),0);return}
       s._vid={fid:r.fid,sec:r.sec||0};s.video=r.fid;s.sec=r.sec>0?r.sec:(s.sec>20?s.sec:60);MG.vinfo[s.id]={done:1,sec:r.sec||0,issue:r.issue||"",staged:1};
-      wcEdit(w,{draw:true});toast("Video added. Now add 1 to 3 questions for it.")},e=>{w.up--;toast((e&&e.message)||"Couldn't check the video.");render()})};go(false)},
+      wcEdit(w,{draw:true});toast("Video added.")},e=>{w.up--;toast((e&&e.message)||"Couldn't check the video.");render()})};go(false)},
   mgvsec:()=>{const {w,s}=wcCur(),v=((document.getElementById("mg-vsec")||{}).value||"").trim(),m=v.match(/^(?:(\d+):)?(\d{1,2})$/);if(!m){toast("Type the length like 2:30.");return}
     const sec=(+(m[1]||0))*60+(+m[2]);UI.vsecOpen=null;s.sec=sec;s._vid=Object.assign({},s._vid&&!s._vid.rm?s._vid:{},{sec});wcEdit(w,{draw:true})},
   mgvq:()=>{const {w,s}=wcCur();if(!s)return;const cid="new-"+(++w.k);w.checks.push({CheckID:cid,isNew:true,ItemID:w.id,_sid:s.id,SlideNo:s.no,Question:"",OptionA:"",OptionB:"",OptionC:"",Answer:"A",Explanation:""});UI.vqFocus=cid;wcEdit(w,{draw:true})},
+  mgvqoff:()=>{const {w,s}=wcCur();if(!s)return;const qs=w.checks.filter(q=>q._sid===s.id);if(!qs.length)return;
+    if(qs.every(q=>q.isNew&&!["Question","OptionA","OptionB","OptionC","Explanation"].some(k=>String(q[k]||"").trim()))){ACT.mgvqclear();return}UI.mgSure="vqoff";render()},
+  mgvqclear:()=>{const {w,s}=wcCur();if(!s)return;UI.mgSure=null;w.checks=w.checks.filter(q=>q._sid!==s.id);wcEdit(w,{draw:true})},
   mgvsecopen:d=>{UI.vsecOpen=d.v||null;render();if(d.v)setTimeout(()=>document.getElementById("mg-vsec")?.focus(),0)},
   mgimgdel:()=>{const {w,s}=wcCur();if(!s)return;s._img={rm:1};s.imgId="";s.img=false;wcEdit(w,{draw:true})},
   mgfromdeck:()=>{UI.deckAsk=!UI.deckAsk;render()},
@@ -716,10 +719,13 @@ function mgVidLine(s){const inf=MG.vinfo[s.id]||{},pl=MG.vplay[VURL(s.video)];
 function mgVShow(){const s=mgCurSlide(),el=document.getElementById("mgvline");if(s&&s.video&&el)el.outerHTML=mgVidLine(s)}
 function mgVInfo(){const s=mgCurSlide();if(!s||!s.video||MG.vinfo[s.id]||s.isNew||s._vid)return;MG.vinfo[s.id]={pending:1};
   mgCall({do:"ed",fn:"edVideoInfo",args:[{item:UI.mod,id:s.id}]},{quiet:true}).then(r=>{MG.vinfo[s.id]=Object.assign({done:1},r||{});if(r&&r.saved>0)s.sec=r.saved;mgVShow();const vp=document.getElementById("mgvprev");if(vp&&!(r&&r.sec>0)&&vp.readyState>=1)mgVMeta(vp)},()=>{MG.vinfo[s.id]={done:1};mgVShow()})}
-function mgVidQs(I,s,checks,SL){const qs=checks.filter(q=>q._sid===s.id);
-  return `<div class="mgmedia"><span class="eyebrow">Questions after the video</span><small class="muted">Teachers answer these one by one after watching; each must be right to go on.</small>
-   ${qs.map((q,k)=>mgChkOne(q,SL,k+1)).join("")||`<small class="t-bad">No questions yet: add 1 to 3 so teachers must answer them after watching.</small>`}
-   <div class="row"><button class="btn btn-g" data-act="mgvq">${ic("plus",16)} Add a question</button></div></div>`}
+/* Questions after a video are optional (30 Dec 2026): the choice follows from the questions themselves, nothing extra is saved. */
+function mgVidQs(I,s,checks,SL){const qs=checks.filter(q=>q._sid===s.id),on=qs.length>0,off=UI.mgSure==="vqoff";
+  return `<div class="mgmedia"><span class="eyebrow">Questions after the video</span>
+   <div class="seg vqseg" role="group" aria-label="Questions after the video"><button type="button" data-act="mgvqoff" aria-pressed="${!on}">No questions</button><button type="button" data-act="${on?"mgsureoff":"mgvq"}" aria-pressed="${on}">Ask questions</button></div>
+   ${off&&on?`<div class="rv wrong row">Remove ${qs.length>1?`the ${qs.length} questions`:"the question"} from this video? <button class="btn btn-danger" data-act="mgvqclear">Remove</button><button class="link" data-act="mgsureoff">Cancel</button></div>`:""}
+   <small class="muted">${on?"Teachers answer these one by one after watching. Each must be right to go on.":"Teachers go on when the video ends."}</small>
+   ${on?`${qs.map((q,k)=>mgChkOne(q,SL,k+1)).join("")}<div class="row"><button class="btn btn-g" data-act="mgvq">${ic("plus",16)} Add a question</button></div>`:""}</div>`}
 /* Publish (9 Dec 2026): which batches must do it, and what it replaces. Earlier batches see it as "New \u00b7 optional" and keep their progress and reports. */
 const mgDay=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s||""));return m?new Date(+m[1],+m[2]-1,+m[3]).toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short",year:"numeric"}):String(s||"")};
 function mgPubForm(I){const nb=I.nextBatch||"";
