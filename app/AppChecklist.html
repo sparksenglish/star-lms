@@ -36,7 +36,7 @@ const chkAud=u=>(UBY[u]&&UBY[u].chk)||"";
 const chkIdsOf=v=>String(v||"").split(/[|,;\s]+/).filter(Boolean);
 /* The lesson that teaches a checklist step: the module in the same session as the course's practice step for it (only in the teacher's own courses) */
 const chkLesson=(u,id)=>{const mine=myCourses(u);
-  if(isFull(u)){const at=(CHKBY[id]||{}).les,q=at&&BY[at]||ITEMS.find(i=>i.rule==="checklist"&&chkPick(u,i)===id&&mine.includes(cOf(i))),m=at&&BY[at]||q&&ITEMS.find(i=>i.s===q.s&&i.type==="module"&&!lesMoved(i));if(!m||!mine.includes(cOf(m)))return null;
+  if(isFull(u)){const at=(CHKBY[id]||{}).les,q=at&&BY[at]||ITEMS.find(i=>i.rule==="checklist"&&chkPick(u,i)===id&&mine.includes(cOf(i))),m=at&&BY[at]||q&&ITEMS.find(i=>i.s===q.s&&i.type==="module"&&!lesMoved(i));if(!m||!mine.includes(cOf(m))||itHidden(u,m)&&!itFor(u,m))return null;
     const c=cOf(m),lock=!cOpen(u,c);return {c,id:m.id,title:m.title,lock,why:lock?"Opens after Academic Onboarding":""}}
   const p=ITEMS.find(i=>i.rule==="checklist"&&chkIdsOf(i.chk).includes(id)&&mine.includes(cOf(i))&&!isSkipIt(i,u));if(!p)return null;const m=ITEMS.find(i=>i.s===p.s&&i.type==="module")||p;const c=cOf(m),lock=!cOpen(u,c),af=lock&&CREG[c]&&CREG[c].after;return {c,id:m.id,title:m.title,lock,why:af?"Opens after "+((CREG[af]||{}).Name||"the course before it"):"Not open yet"}};
 const chkPick=(u,it)=>{const ids=chkIdsOf(it&&it.chk);if(u==="PV"||u==null)return ids[0]||"";if(!chkAud(u))return "";const m=new Set(chkFor(u).map(i=>i.id)),own=ids.find(x=>m.has(x));return own||(isFull(u)?ids.flatMap(x=>(CHKBY[x]||{}).same||[]).find(x=>m.has(x)):"")||""};
