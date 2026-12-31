@@ -21,11 +21,12 @@ const chkLater=(u,it)=>{if(isFull(u))return chkGrp(u,it)!=="now"||!!it.lat&&UBY[
 const chkOldU=u=>!!(UBY[u]&&UBY[u].chkOld);
 const chkLaterLab=(u,it)=>{if(isFull(u))return chkGrp(u,it)==="after"?"After you start teaching":chkGrp(u,it)==="also"?"Before your first class":"If there is a chance";const L=chkLaterSets(u),s=(it.stg||[]).find(x=>L.includes(x));return s?"Later \u00b7 from "+(STAGE_LAB[s]||s):"If there is a chance"};
 const chkSets=u=>(u==="PV"||!UBY[u])?["mature"]:(UBY[u].chkSets||["mature"]);
-const chkFor=u=>rm("cf|"+u,()=>{const S=chkSets(u),L=CHKALL.filter(i=>(i.stg||["mature"]).some(x=>S.includes(x)));if(!isFull(u))return L;
+const chkB=(u,i)=>(!i.bf&&!i.bb)||(b=>(!i.bf||b>=i.bf)&&(!i.bb||b<i.bb))(((UBY[u]&&UBY[u].batch)||batchStart(Date.now()))+432e5);   /* a step for some batches only (server forBatch) */
+const chkFor=u=>rm("cf|"+u,()=>{const S=chkSets(u),L=CHKALL.filter(i=>(i.stg||["mature"]).some(x=>S.includes(x))&&chkB(u,i));if(!isFull(u))return L;
   const has=new Set(L.map(i=>i.id));return L.filter(i=>!(i.same||[]).some(x=>has.has(x)))});   /* a topic two lists ask for is done once */
 /* Teachers of earlier batches (server u.see): the topics that are not on their own list, to read and learn. Never due, counted or submitted. */
 const chkMore=u=>rm("cm|"+u,()=>{if(u==="PV"||!UBY[u]||!UBY[u].see)return [];const own=chkFor(u),has=new Set(own.map(i=>i.id)),cov=new Set(own.flatMap(i=>i.same||[])),
-  L=CHKALL.filter(i=>!has.has(i.id)&&!cov.has(i.id)&&!isMonthly(i)&&i.appr!=="auto"&&(i.stg||["mature"]).some(x=>x==="opening"||x==="new"||x==="mature")&&!(i.same||[]).some(x=>has.has(x))),ids=new Set(L.map(i=>i.id));
+  L=CHKALL.filter(i=>chkB(u,i)&&!has.has(i.id)&&!cov.has(i.id)&&!isMonthly(i)&&i.appr!=="auto"&&(i.stg||["mature"]).some(x=>x==="opening"||x==="new"||x==="mature")&&!(i.same||[]).some(x=>has.has(x))),ids=new Set(L.map(i=>i.id));
   return L.filter(i=>!(i.same||[]).some(x=>ids.has(x)))});
 const chkMon=t=>new Date((t==null?Date.now():t)+7*3600e3).toISOString().slice(0,7);
 const isMonthly=i=>!!i&&(i.stg||[]).includes("monthly");
