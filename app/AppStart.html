@@ -23,7 +23,7 @@
     for(const x of S.users||[]){addUser(x);fill(x.id,(S.records||{})[x.id])}
     DB.repNotes={};DB.repDocs={};DB.liveNotes=S.liveNotes||{};
     for(const k in S.reports||{}){const r=S.reports[k];Object.assign(DB.repNotes,r.notes||{});if(r.url)DB.repDocs[k]={url:r.url,at:fmt(r.at),by:trName(r.by)}}
-    DB.cpKeys=S.cpKeys||{};   /* trainer keys for Presale forms: L&D only */
+    DB.cpKeys=S.cpKeys||{};DB.taskRub=S.taskRub||{};   /* trainer keys for Presale forms: L&D only */
     const ST=S.settings||{};DB.cpDays=S.bookDays||[];   /* Presale booking days (L&D) */
     DB.settings={remind:Object.assign({digest:false,sat:false,inactive:false,psr:false},ST.remind||{}),inactiveDays:ST.inactiveDays||3};
     UI.auth={kind:"trainer",id:me.id};UI.role="trainer";UI.tTab="home";UI.uid="PV";

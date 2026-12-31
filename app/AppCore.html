@@ -97,7 +97,7 @@ const tkOf=name=>{const cards=[],byId={};C0.toolkits.filter(r=>r.Toolkit===name)
   const b=pj(r.BlockJSON,null);if(b)c.blocks.push(b)});return cards};
 const TOOLKIT=tkOf("Presale Toolkit");
 /* Onboarding tasks: Instructions = one step per line; ResourceURL = one "Label | URL" per line */
-const TASKS=C0.tasks.filter(r=>BY[r.ShownAfterItem]).slice().sort((a,b)=>num(a.No,0)-num(b.No,0)).map(r=>({id:String(r.TaskID),BatchFrom:r.BatchFrom,BatchBefore:r.BatchBefore,after:String(r.ShownAfterItem||""),n:num(r.No,0),title:String(r.Title||""),focus:String(r.Focus||""),kind:String(r.SubmissionType||"link"),days:Math.max(1,num(r.DueDays,7)||7),
+const TASKS=C0.tasks.filter(r=>BY[r.ShownAfterItem]).slice().sort((a,b)=>num(a.No,0)-num(b.No,0)).map(r=>({id:String(r.TaskID),BatchFrom:r.BatchFrom,BatchBefore:r.BatchBefore,after:String(r.ShownAfterItem||""),n:num(r.No,0),title:String(r.Title||""),focus:String(r.Focus||""),kind:String(r.SubmissionType||"link"),
   steps:sp(r.Instructions),links:sp(r.ResourceURL).map(l=>{const m=l.match(/^(.*?)\s*\|\s*(https?:\/\/\S+)\s*$/)||l.match(/^(.*?):\s*(https?:\/\/\S+)\s*$/);return m?{label:m[1]||"Open link",u:m[2]}:{label:"Open link",u:l}}).filter(x=>/^https?:/.test(x.u))}));
 
 /* ---------- Server connection ---------- */
@@ -227,14 +227,11 @@ const UBY={};
    Public Speaking Teacher) takes Academic Onboarding first. Presale Teacher = Yes adds Presale Readiness, which opens after Academic Onboarding.
    Senior Teachers and Public Speaking Teachers then continue in another app (ST Hub / SLSA Teacher LMS, AppHandoff). */
 /* Onboarding tasks: submitted at the end of NH 02, 03 and 04. They never block the next module, but Academic Onboarding
-   is only complete (100%, certificate) once all three are in. The next courses do not wait for them (30 Dec 2026). Deadline: the Sunday of the participant's batch week, or later when the task has its own
-   number of days (OnboardingTasks.DueDays, 31 Dec 2026: 14 = the second Sunday). Overdue tasks are flagged. */
+   is only complete (100%, certificate) once all three are in. The next courses do not wait for them (30 Dec 2026). Deadline: the Sunday of the participant's batch week. Overdue tasks are flagged. */
 const taskSub=(u,id)=>((DB.tasks||{})[u]||{})[id];
 const aoP=u=>!!(UBY[u]&&UBY[u].aoPassed);
 const tasksDone=u=>aoP(u)||tasksOf(u).every(t=>taskSub(u,t.id));
-const taskDue=(u,t)=>UBY[u].batch+(t&&t.days||7)*DAY-1;
-const dueSplit=L=>L.some(t=>t.days!==L[0].days);   /* the tasks do not all have the same deadline */
-const dueWhen=t=>t&&t.days>7?t.days<=14?"the Sunday of the second week":"day "+t.days:"the Sunday of the batch week";
+const taskDue=u=>UBY[u].batch+7*DAY-1;
 const TASK_W=20;
 const sessTask=n=>TASKS.find(t=>BY[t.after].s===n);
 function sessPct(u,n){if(aoP(u)&&SB(n).c==="onb")return 100;const its=ITEMS.filter(i=>i.s===n&&!isSkipIt(i,u)),d=its.filter(i=>isDone(u,i)).length,base=its.length?d/its.length:1,t=sessTask(n);
@@ -529,7 +526,7 @@ const KIND={task:"Task",reflection:"Reflection",sim:"Simulation",live:"Live sess
 const flags=u=>rm("fl|"+u,()=>flags0(u));
 function flags0(u){
   const f=[], n=nextItem(u), user=UBY[u];
-  if(u!=="PV"&&tcSee("onb")&&!aoP(u)) for(const t of tasksOf(u)) if(!taskSub(u,t.id)&&pNow()>taskDue(u,t)) f.push("Onboarding task overdue: "+t.title);
+  if(u!=="PV"&&tcSee("onb")&&!aoP(u)&&pNow()>taskDue(u)) for(const t of tasksOf(u)) if(!taskSub(u,t.id)) f.push("Onboarding task overdue: "+t.title);
   if(u!=="PV"&&typeof cpFlags==="function") f.push(...cpFlags(u));   /* Presale checkpoint hand-ins past their due date */
   if(!n) return f;
   for(const it of ITEMS){if(aoP(u)&&cOf(it)==="onb")continue;const a=ATT(u,it.id);if(it.pass&&a.length&&!a.some(x=>x.passed))f.push("Below the pass mark on "+short(it))}
