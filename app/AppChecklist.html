@@ -80,7 +80,7 @@ function chkSubForm(it,self,r){return `<div class="chkf">
    "Yes/Partially/No:" rubrics (PTM): each part Yes / Partially / No, overall = weighted %, PTM bands (90 / 76 / 48). */
 const chkYpn=rub=>!!(rub[0]&&rub[0].k==="ypn");
 const chkOv=(rub,sc)=>{if(!rub.length||!sc||!rub.every((_,i)=>sc[i]!=null))return null;const o=rub.reduce((a,x,i)=>a+sc[i]*x.w,0);return chkYpn(rub)?Math.round(o*100):Math.round(o*100)/100};
-const chkBandOf=(rub,o)=>chkYpn(rub)?(o>=90?"High Impact":o>=76?"Proficient":o>=48?"Developing":"Critical"):o>3.4?"High Impact":o>=3?"Proficient":o>=1.9?"Developing":"Critical";
+const chkBandOf=(rub,o)=>chkYpn(rub)?(o>=90?"High Impact":o>=76?"Proficient":o>=48?"Developing":"Critical"):o>3.4?"High Impact":o>=3.2?"Proficient":o>=1.9?"Developing":"Critical";
 const chkOvTxt=(rub,o)=>chkYpn(rub)?o+"%":Number(o).toFixed(2)+" / 4";
 const YPN=[[1,"Yes"],[0.5,"Partially"],[0,"No"]],ypnL=v=>(YPN.find(x=>x[0]===v)||[0,"\u2014"])[1];
 function chkRubForm(it){const F=UI.chkF,rub=it.rub||[];if(!rub.length)return "";F.sc??=[];const ov=chkOv(rub,F.sc),y=chkYpn(rub);

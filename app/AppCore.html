@@ -462,7 +462,7 @@ const tried=(u,it)=>isDone(u,it)||tried0(u,it);
 const liveLate=(u,it)=>!PCOPY_ANY&&it.hand&&!!UBY[u]&&tmin(it,true)!=null&&pNow()>=dayAt(u,it)+tmin(it,true)*6e4;
 /* Microteaching (31 Dec 2026, Day 3; server: live.js microPath): the level of the trial class demo decides the pathway. "a" = lesson plan and full teaching video, "b" = observed session, "" = the demo has no result yet. */
 const lvPath=(u,it)=>{if(!it||!it.micro||u==="PV")return "";const L=(DB.live||{})[u]||{},own=L[it.id];if(own&&own.score&&own.score.path)return own.score.path;
-  const s=it.pre.map(p=>(L[p]||{}).score).find(x=>x&&(x.lv||x.cat));return s?/^(proficient|high impact)$/i.test(s.lv||s.cat)?"a":"b":PCOPY_ANY&&B.kind==="teacher"||PFREE.i===it.id?"a":""};
+  const s=it.pre.map(p=>(L[p]||{}).score).find(x=>x&&(x.lv||x.cat));return s?(s.lv?/^(proficient|high impact)$/i.test(s.lv):s.tot>=3)?"a":"b":PCOPY_ANY&&B.kind==="teacher"||PFREE.i===it.id?"a":""};
 const microOf=u=>rm("mi|"+u,()=>UBY[u]&&!aoP(u)&&myCourses(u).includes("onb")&&ITEMS.find(i=>i.micro&&!isSkipIt(i,u)&&SB(i.s).days)||null);
 const lvHands=(it,u)=>{const p=u&&it.micro?lvPath(u,it):"";return (it.live||[]).filter(x=>x.hand&&(!p||!x.path||x.path===p)).map(x=>x.hand)},lvScoring=it=>((it.live||[]).find(x=>x.score)||{}).score||null;
 const liveDue=(u,c)=>u==="PV"?[]:cItems(c).filter(it=>it.hand&&!isSkipIt(it,u)&&liveLate(u,it)&&!isDone(u,it));
