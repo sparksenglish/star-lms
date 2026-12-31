@@ -642,6 +642,12 @@ div.chksec{margin-top:10px}
 @media (max-width:640px){.pwt thead{display:none}.pwt tr,.pwt td{display:block;border:0;white-space:normal!important}.pwt tr{border-bottom:1px solid var(--line);padding:8px 0}.pwt td{padding:2px 0}.pwt td[data-l]:not(:first-child)::before{content:attr(data-l) ": ";color:var(--muted)}.pwt td small{display:inline;margin-left:6px}}
 .pracard{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:12px;padding:14px}.pracard>div{display:grid;gap:4px;font-size:13.5px;flex:1 1 260px}.pracard b{font-size:15px}
 .lvways{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}.lvways>div{border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:6px;align-content:start;justify-items:start;font-size:13.5px}
+/* Day 3 and readiness (AppDay3) */
+.d3list,.rdl{list-style:none;margin:0;padding:0;display:grid;gap:8px}.d3 h3,.rd h3{font-size:14px;font-weight:600;margin:6px 0 0}.d3 .ststep .chip{flex:none}
+.rdl{gap:0;border-top:1px solid var(--line)}.rdl li{display:grid;grid-template-columns:minmax(150px,1fr) minmax(0,2fr) minmax(104px,auto);gap:4px 16px;align-items:center;padding:12px 0;justify-items:start;border-bottom:1px solid var(--line);font-size:14px}.rdl li>b{font-weight:600}.rdl li>span{min-width:0;overflow-wrap:anywhere}.rdl li>.chip{justify-self:end}.rdl small{display:block;color:var(--muted);font-size:12.5px}
+.rdsum{border-radius:12px;padding:12px 14px;background:var(--info-bg);font-size:14px}.rdsum.ok{background:var(--ok-bg)}
+.lvseg.two{grid-template-columns:repeat(2,minmax(0,1fr));max-width:360px}.lvsd{display:flex;flex-wrap:wrap;gap:12px}.lvsd label,.lvsf>label{display:grid;gap:6px}.lvsd label{flex:1 1 160px}.lvsf input.inp{min-height:44px;font-size:16px}.tchoice{border:0;margin:0;padding:0;display:grid;gap:4px}.tchoice .opt{min-height:44px;align-items:center}
+@media (max-width:640px){.rdl li{grid-template-columns:minmax(0,1fr) auto}.rdl li>span:nth-child(2){grid-column:1/-1;grid-row:2}}
 /* Step-by-step live sessions (AppLive) */
 .lvs{list-style:none;margin:0;padding:0;display:grid;gap:0}.lvs>li{display:grid;grid-template-columns:32px minmax(0,1fr);gap:14px;position:relative;padding-bottom:22px}.lvs>li:last-child{padding-bottom:0}.lvs>li:only-child{grid-template-columns:minmax(0,1fr)}.lvs>li:only-child>.lvn{display:none}
 .lvs>li:not(:last-child)::before{content:"";position:absolute;left:15px;top:34px;bottom:2px;width:2px;background:var(--line)}

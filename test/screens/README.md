@@ -11,6 +11,8 @@ node test/screens/crawl.mjs 1360 lia   # opens every menu and tab; prints ERRORS
 node test/screens/overlap.mjs 390 lia  # text spilling out of its card (prints TOTAL 0 when clean; hits inside a sideways-scrolling table are fine)
 ```
 
+Day 3 (microteaching, OPT, Presale checkpoint, readiness overview): start the server with `ONB2_DEMO=2027-01-04 LIVE_STEPS=1 ONB2_TASKS=1 ONB2_DAY3=1 ONB2_AT=2027-01-07T08:00:00+07:00 ONB2_DONE=lia:Proficient,nina:Developing:presale` (Day 1 and 2 finished, with that demo level) and set the browser clock to the same time.
+
 Set `PLAYWRIGHT=/path/to/playwright/index.mjs` if Playwright is installed globally. Test password: Secret#2026.
 
 ## Practice system

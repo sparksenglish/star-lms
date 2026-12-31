@@ -377,7 +377,8 @@ document.addEventListener("submit",e=>{
   if(e.target.dataset&&e.target.dataset.task){e.preventDefault();const id=e.target.dataset.task,t=TASKS.find(x=>x.id===id);let rec;
     if(t.kind==="link"){const v=(document.getElementById("tl-"+id).value||"").trim();const okUrl=/^https:\/\/(docs|drive)\.google\.com\/\S+/.test(v), tmpl=t.links.some(x=>{const m=x.u.match(/\/d\/([\w-]{20,})/);return m&&v.includes(m[1])});
       if(!okUrl){toast("Paste a working Google Docs or Google Drive link (it starts with https://docs.google.com or https://drive.google.com).");return}
-      if(tmpl){toast("That's the original template. Make your own copy, complete it, and paste the link to your copy.");return}rec={link:v}}
+      if(tmpl){toast("That's the original template. Make your own copy, complete it, and paste the link to your copy.");return}rec={link:v};
+      if((t.choices||[]).length){const ch=document.querySelector(`input[name="tch-${id}"]:checked`);if(!ch){toast("Choose what you observed.");return}rec.note=ch.value}}
     else{const c=(document.getElementById("tc-"+id).value||"").trim(),nt=(document.getElementById("tn-"+id).value||"").trim();if(!c){toast("Add the name of the colleague you discussed with.");return}if(!document.getElementById("tk-"+id).checked){toast("Tick the box to confirm you completed the discussion.");return}rec={colleague:c,note:nt}}
     srvDo("task",{task:id,...rec},r=>{((DB.tasks??={})[UI.uid]??={})[id]={...(((DB.tasks||{})[UI.uid]||{})[id]||{}),...rec,at:r.at,status:r.status};UI.taskEdit=null;log(UI.uid,"Submitted onboarding task: "+t.title,null);
     toast(tasksDone(UI.uid)?"All onboarding tasks submitted.":"Task submitted.");render()});return}

@@ -6,7 +6,7 @@ const PCOPY=B.practice||null,PLOOK=!!(PCOPY&&PCOPY.look&&B.kind==="teacher"),PCO
 const PFREE=(()=>{try{return PLOOK&&JSON.parse(sessionStorage.getItem("starlms.pcfree")||"null")||{}}catch(e){return {}}})();
 const PT0=Date.now();
 /* the date the locks and deadlines go by: today, or the chosen day of the walkthrough */
-const pNow=()=>{if(!PLOOK)return Date.now();const b=batchStart(B.me.enroll||PT0),d=+PCOPY.day||0,H=36e5,D=24*H;return (d?onbDayAt(b,Math.min(d,2))+(d===3?D:0)+9*H:b-2*D+10*H)+Date.now()-PT0};
+const pNow=()=>{if(!PLOOK)return Date.now();const b=batchStart(B.me.enroll||PT0),d=+PCOPY.day||0,H=36e5,D=24*H;return (d?onbDayAt(b,d)+9*H:b-2*D+10*H)+Date.now()-PT0};
 /* 27 Dec 2026: STAR Library trainings named on a step (Items / ChecklistItems LibraryIDs) open in the Library. */
 const libIdsOf=v=>Array.isArray(v)?v:String(v||"").split(/[|,;\s]+/).map(x=>x.trim()).filter(x=>/^[A-Za-z0-9][A-Za-z0-9._-]{0,30}$/.test(x)).slice(0,5);
 const libBase=()=>String((C0.settings&&C0.settings.LibraryLink)||"https://starlibrary.pages.dev/").replace(/#.*$/,"").replace(/\/?$/,"/");
@@ -42,7 +42,7 @@ function mkItem(r){
   let code=String(r.Code==null?"":r.Code);if(/^\d+$/.test(code))code+=".0";
   const it={id:r.ItemID,s:SN[r.SessionID],code,title:String(r.Title||""),type:r.Type,dur:num(r.DurationMin,0),pre:sp(r.Prerequisites,/[,\s]+/),desc:String(r.Description||""),slides:r.SlidesURL||"",
     rule:RULE_OF[r.CompletionRule]||r.CompletionRule,retake:r.RetakeRule||"",pass:num(r.PassPct,null),fmt:String(r.Format||""),from:num(r.BatchFrom,0),before:num(r.BatchBefore,0),rep:String(r.Replaces||""),chk:String(r.ChecklistItem||"").trim(),lib:libIdsOf(r.LibraryIDs),sid:String(r.SessionID||""),sv:SVER[r.SessionID]||false,time:String(r.Time||"").trim(),prac:(m=>m?(m[1]||"home"):"")(String(r.Format||"").trim().match(/^practice(?::\s*(\w+))?$/i)),film:/^video$/i.test(String(r.Format||"").trim())};
-  const LV=(C0.liveSteps||{})[r.ItemID];it.live=Array.isArray(LV)?LV:null;it.hand=LV===1||!!it.live&&it.live.some(x=>x.hand||x.score);   /* step-by-step live sessions (AppLive); centers get only the yes/no */
+  const LV=(C0.liveSteps||{})[r.ItemID];it.live=Array.isArray(LV)?LV:null;it.hand=LV===1||!!it.live&&it.live.some(x=>x.hand||x.score);it.micro=r.Type==="live"&&/^microteaching\b/i.test(it.fmt.trim());   /* step-by-step live sessions (AppLive); centers get only the yes/no */
   if(CPMODE&&r.Type==="reflection"&&PMAP[r.ProgramID]==="psr"&&it.title==="Session reflection")it.title="Checkpoint reflection";
   if(r.MeetURL)it.meet=String(r.MeetURL);
   return it}
@@ -98,7 +98,7 @@ const tkOf=name=>{const cards=[],byId={};C0.toolkits.filter(r=>r.Toolkit===name)
 const TOOLKIT=tkOf("Presale Toolkit");
 /* Onboarding tasks: Instructions = one step per line; ResourceURL = one "Label | URL" per line */
 const TASKS=C0.tasks.filter(r=>BY[r.ShownAfterItem]).slice().sort((a,b)=>num(a.No,0)-num(b.No,0)).map(r=>({id:String(r.TaskID),BatchFrom:r.BatchFrom,BatchBefore:r.BatchBefore,after:String(r.ShownAfterItem||""),n:num(r.No,0),title:String(r.Title||""),focus:String(r.Focus||""),kind:String(r.SubmissionType||"link"),
-  steps:sp(r.Instructions),links:sp(r.ResourceURL).map(l=>{const m=l.match(/^(.*?)\s*\|\s*(https?:\/\/\S+)\s*$/)||l.match(/^(.*?):\s*(https?:\/\/\S+)\s*$/);return m?{label:m[1]||"Open link",u:m[2]}:{label:"Open link",u:l}}).filter(x=>/^https?:/.test(x.u))}));
+  steps:sp(r.Instructions),choices:String(r.Choices||"").split(/[;\n]/).map(x=>x.trim()).filter(Boolean),links:sp(r.ResourceURL).map(l=>{const m=l.match(/^(.*?)\s*\|\s*(https?:\/\/\S+)\s*$/)||l.match(/^(.*?):\s*(https?:\/\/\S+)\s*$/);return m?{label:m[1]||"Open link",u:m[2]}:{label:"Open link",u:l}}).filter(x=>/^https?:/.test(x.u))}));
 
 /* ---------- Server connection ---------- */
 /* Events the server already writes to the ActivityLog itself (not sent twice). */
@@ -111,7 +111,7 @@ const VIEW_READ={login:1,resume:1,logout:1,codeRequest:1,codeLogin:1,changePassw
 const VIEW_ED_READ={edModules:1,edSlides:1,edMedia:1,edCourses:1,edModuleInfo:1,pgEditorData:1,edVideoInfo:1};
 function viewerMay(a,d){d=d||{};if(VIEW_READ[a])return true;if(a==="manage")return /^(settings|health|logs|rows|draftPreview)$/.test(d.do||"")||(d.do==="ed"&&!!VIEW_ED_READ[d.fn]);
   if(a==="centerAccounts")return !d.do||d.do==="list";if(a==="chkCenterRemind")return d.do!=="send";if(a==="invite")return !d.do||d.do==="preview";return false}
-const VIEW_BLOCK=new Set("lvin lvsave dkcheck dkgo pwreview pwflag pwcenter pwadd pwaddold pwremove pwtry pwdeltest pwswitch pwimport pwhol pwaisave wcsave wcdiscard wcmove wcchkslide wcrestore wcforget wcasksave aopass attall attsave bkset chkfusend chkrev chkseen crldsave crsend decide dmsave dysave dyset feedback hiclearyes hisend hitick importcsv invsend bisend biopen mark markopen mgarchive mgaudio mgcaadd mgcaedit mgcaonoff mgcaresend mgcasave mgchkadd mgchkdel mgdeck mgdeldraft mgfix mgfromdeck mgfromdeckgo mggadd mggdel mggmove mggsave mgimgdel mgjob mgnewopen mgnewsave mgpagedel mgpagemove mgpagesave mgpidel mgpimove mgpisave mgpublish mgpw mgqadd mgqdel mgqmove mgrepair mgretrysave mgrowadd mgrowdel mgsetup mgslideadd mgslidedel mgslidemove mgsure mgsync mgunpub mgvideo mgvq mgvsec mgvsecopen qdone qdoneall repgdoc rsubmit rvsave simsave staddtr stchips stmeet stprofile stremind strole sync tformopen tssubmit trdel trreset trcourse useradd userdel useredit usersave hiedit taskedit redit dmopen attopen chkfu crb samplecsv toggleupload".split(" "));
+const VIEW_BLOCK=new Set("lvin lvsave lvsess dkcheck dkgo pwreview pwflag pwcenter pwadd pwaddold pwremove pwtry pwdeltest pwswitch pwimport pwhol pwaisave wcsave wcdiscard wcmove wcchkslide wcrestore wcforget wcasksave aopass attall attsave bkset chkfusend chkrev chkseen crldsave crsend decide dmsave dysave dyset feedback hiclearyes hisend hitick importcsv invsend bisend biopen mark markopen mgarchive mgaudio mgcaadd mgcaedit mgcaonoff mgcaresend mgcasave mgchkadd mgchkdel mgdeck mgdeldraft mgfix mgfromdeck mgfromdeckgo mggadd mggdel mggmove mggsave mgimgdel mgjob mgnewopen mgnewsave mgpagedel mgpagemove mgpagesave mgpidel mgpimove mgpisave mgpublish mgpw mgqadd mgqdel mgqmove mgrepair mgretrysave mgrowadd mgrowdel mgsetup mgslideadd mgslidedel mgslidemove mgsure mgsync mgunpub mgvideo mgvq mgvsec mgvsecopen qdone qdoneall repgdoc rsubmit rvsave simsave staddtr stchips stmeet stprofile stremind strole sync tformopen tssubmit trdel trreset trcourse useradd userdel useredit usersave hiedit taskedit redit dmopen attopen chkfu crb samplecsv toggleupload".split(" "));
 function viewMark(){if(!viewOnly())return;document.querySelectorAll("[data-act]").forEach(el=>{if(VIEW_BLOCK.has(el.dataset.act)&&!el.classList.contains("vo-off")){el.classList.add("vo-off");el.setAttribute("aria-disabled","true");el.title="Preview only"}});
   document.querySelectorAll("#app [data-mgc], #app textarea, #app select[data-k]").forEach(el=>{if(!el.closest("#srch,.filters,.tfilters")&&!el.matches("[type=search],#tsel,.mgselect select"))el.disabled=true})}
 const SRV={dirty:{},timer:null,logs:[],ltimer:null,
@@ -413,7 +413,7 @@ const TR=(u,id)=>(DB.trainer[u]??={})[id];
 function log(u,ev,id,t){const x={t:t??Date.now(),ev,id};(DB.log[u]??=[]).push(x);if(u===UI.uid&&UI.role==="teacher"&&!SERVER_EV.test(ev))SRV.queueLog(x)}
 
 const msTxt=ms=>{const s=Math.max(0,Math.round(ms/1000));return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0")};
-const qWhere=q=>{const it=BY[q.item];return `${it.code} ${short(it)} \u00b7 slide ${q.slide}`};
+const qWhere=q=>{const it=BY[q.item];return (it?it.code+" "+short(it):"A step that was removed")+" \u00b7 slide "+q.slide};
 function qList(list,trainer){return `<div class="stack" style="gap:8px">${list.slice().sort((a,b)=>a.item.localeCompare(b.item)||a.slide-b.slide).map(q=>`<div class="qrow"><div style="min-width:0"><div class="muted" style="font-size:12px">${trainer&&q.u?`<b style="color:var(--fg)">${esc(UBY[q.u].name)}</b> \u00b7 `:""}${esc(qWhere(q))} \u00b7 ${fmt(q.at)}</div><div>${esc(q.text)}</div></div>${q.status==="discussed"?`<span class="chip c-done">Discussed</span>`:trainer?`<button class="btn btn-g" data-act="qdone" data-u="${q.u}" data-v="${q.id}" style="padding:6px 12px">Mark discussed</button>`:`<span class="chip">Open</span>`}</div>`).join("")}</div>`}
 /* ---------- Rules ---------- */
 /* Presale overrides (24 Dec 2026, server psrplus.js): C1-C5 / D (Demo day) Mark done or Excuse count the checkpoint's steps as done; ALL clear = the whole course */
@@ -446,7 +446,7 @@ const itFor=(u,it)=>{if(!it||u==null||u==="PV"||(!it.from&&!it.before))return tr
 const itHidden=(u,it)=>!!(it&&(it.sv&&!itFor(u,it)||it.rule==="checklist"&&isOptC(u,cOf(it))||it.before&&!itFor(u,it)||isFull(u)&&(it.type==="module"||it.rule==="checklist"&&fullSkip(u,it))&&ITEMS.some(m=>m.s===it.s&&m.type==="module"&&lesMoved(m))));   /* also: a session another course already teaches (T2T, PTM, Graduation) */
 /* the sessions of a course this person sees */
 const cSessU=(u,c)=>c==="onb"?(u==="PV"||!UBY[u]?cSess(c):cSessB(c,UBY[u].batch)):isFull(u)?cSess(c).filter(S=>{const L=ITEMS.filter(i=>i.s===S.n);return !L.length||L.some(i=>!itHidden(u,i))}):cSess(c);
-const itNewOpt=(u,it)=>!!(it&&it.from&&!itFor(u,it));
+const itNewOpt=(u,it)=>!!(it&&it.from&&!itFor(u,it)&&!itHidden(u,it));   /* a lesson that is for some batches in between is not "new" for the others */
 const isSkipIt=(it,u)=>isAttIt(it)||it.rule==="optional"||!itFor(u,it)||(it.rule==="checklist"&&u!=="PV"&&u!=null&&!chkPick(u,it))||fullSkip(u,it);   /* a practice step needs a checklist */   /* attendance records, optional reflections, items not for their batch */
 /* Every topic for every new hire (server fullSkip): not in the course = a practice that needs a real class (it stays in the checklist), and a lesson another course already teaches */
 const isFull=u=>!!(u&&u!=="PV"&&UBY[u]&&UBY[u].full);
@@ -460,7 +460,11 @@ const blockers=(u,it)=>u==="PV"||PCOPY_ANY||PFREE.i===it.id||isAttIt(it)?[]:effP
 const tried=(u,it)=>isDone(u,it)||tried0(u,it);
 /* A live training with something to hand in or score never holds the day up: when its time is over the next step opens (server: util.js liveOver). It stays open until the work is in, and the certificate waits for it. */
 const liveLate=(u,it)=>!PCOPY_ANY&&it.hand&&!!UBY[u]&&tmin(it,true)!=null&&pNow()>=dayAt(u,it)+tmin(it,true)*6e4;
-const lvHands=it=>(it.live||[]).filter(x=>x.hand).map(x=>x.hand),lvScoring=it=>((it.live||[]).find(x=>x.score)||{}).score||null;
+/* Microteaching (31 Dec 2026, Day 3; server: live.js microPath): the level of the trial class demo decides the pathway. "a" = lesson plan and full teaching video, "b" = observed session, "" = the demo has no result yet. */
+const lvPath=(u,it)=>{if(!it||!it.micro||u==="PV")return "";const L=(DB.live||{})[u]||{},own=L[it.id];if(own&&own.score&&own.score.path)return own.score.path;
+  const s=it.pre.map(p=>(L[p]||{}).score).find(x=>x&&(x.lv||x.cat));return s?/^(proficient|high impact)$/i.test(s.lv||s.cat)?"a":"b":PCOPY_ANY&&B.kind==="teacher"||PFREE.i===it.id?"a":""};
+const microOf=u=>rm("mi|"+u,()=>UBY[u]&&!aoP(u)&&myCourses(u).includes("onb")&&ITEMS.find(i=>i.micro&&!isSkipIt(i,u)&&SB(i.s).days)||null);
+const lvHands=(it,u)=>{const p=u&&it.micro?lvPath(u,it):"";return (it.live||[]).filter(x=>x.hand&&(!p||!x.path||x.path===p)).map(x=>x.hand)},lvScoring=it=>((it.live||[]).find(x=>x.score)||{}).score||null;
 const liveDue=(u,c)=>u==="PV"?[]:cItems(c).filter(it=>it.hand&&!isSkipIt(it,u)&&liveLate(u,it)&&!isDone(u,it));
 const retakes=(u,c)=>rm("rt|"+u+"|"+c,()=>u==="PV"?[]:cItems(c).filter(it=>it.rule==="passed_later"&&!isSkipIt(it,u)&&tried(u,it)&&!isDone(u,it)));
 const courseDone=(u,c)=>u!=="PV"&&!!UBY[u]&&cOpen(u,c)&&!nextItem(u,c)&&(c!=="onb"||tasksDone(u));
@@ -469,6 +473,7 @@ function state(u,it){
   if(aoP(u)&&cOf(it)==="onb"&&!isExtra(it)) return "done";
   if(isAttIt(it)){const r=TR(u,it.id);return r?"attended":(DB.absent[u]||{})[it.id]?"absent":"unmarked"}
   if(!isDone(u,it)&&timeLock(u,it)) return "locked";
+  if(it.micro&&!isDone(u,it)){const p=lvPath(u,it);return !p||blockers(u,it).length?"locked":p==="a"&&lvIn(u,it).left?"hand":"wait"}
   if(it.hand&&!isDone(u,it)&&!blockers(u,it).length) return it.live&&!lvHands(it).length?"wait":"hand";
   if(it.rule==="self_confirmed"&&!isDone(u,it)&&!blockers(u,it).length) return "join";
   if(isDone(u,it)) return "done";
@@ -482,14 +487,15 @@ function state(u,it){
 }
 const CHIP={hand:["c-wait","To hand in"],joined:["c-done","Joined"],join:["c-wait","Open to join"],attended:["c-done","Attended"],absent:["c-bad","Absent"],unmarked:["","Attendance not marked"],done:["c-done","Completed"],locked:["","Locked"],wait:["c-wait","Waiting for trainer"],retake:["c-bad","Retake needed"],progress:["c-progress","In progress"],new:["","Not started"]};
 const nextItem=(u,c)=>rm("ni|"+u+"|"+(c||""),()=>{const L=(c?cItems(c):ownItems(u)),todo=it=>!isSkipIt(it,u)&&!isDone(u,it);return isFull(u)&&L.find(it=>todo(it)&&!tried0(u,it)&&!itWaits(u,it))||L.find(it=>todo(it)&&!tried0(u,it))||L.find(todo)});   /* a post-test to retake comes after the other steps */
-const tried0=(u,it)=>it.rule==="passed_later"&&ATT(u,it.id).length>0||liveLate(u,it);
+const tried0=(u,it)=>!!it.micro||it.rule==="passed_later"&&ATT(u,it.id).length>0||liveLate(u,it);
 /* a practice step that is with the center now: go on with the next lesson */
 const itWaits=(u,it)=>it.rule==="checklist"&&chkSt(u,CHKBY[chkPick(u,it)]||{})==="wait";
 const doneCount=(u,c)=>rm("dc|"+u+"|"+(c||""),()=>(c?cItems(c):ownItems(u)).filter(it=>!isSkipIt(it,u)&&isDone(u,it)).length);
 const onbDone=u=>tcSee("onb")?(!nextItem(u,"onb")||tried(u,nextItem(u,"onb"))):!!(DB.onbOK&&DB.onbOK[u]);   /* retakes may still be open: the next courses open anyway */
 const onbFin=u=>onbDone(u)&&(!tcSee("onb")||tasksDone(u));   /* the steps and the onboarding tasks */
-const onbAll=u=>onbFin(u)&&(aoP(u)||!retakes(u,"onb").length&&!liveDue(u,"onb").length);   /* everything passed: the certificate */
+const onbAll=u=>onbFin(u)&&(aoP(u)||!retakes(u,"onb").length&&!liveDue(u,"onb").length&&microOK(u));   /* everything passed: the certificate */
    /* without onboarding records: the server's yes/no */
+const microOK=u=>{const it=microOf(u);return !it||isDone(u,it)};   /* no microteaching for this batch, or its result is saved */
 const psrDone=u=>!nextItem(u,"psr");
 const psrOpen=u=>u==="PV"||(isPresale(u)&&onbDone(u));
 /* Academic Onboarding opens on the batch's Monday: Sessions 1\u20132 on Monday, Sessions 3\u20134 on Tuesday.
@@ -497,18 +503,18 @@ const psrOpen=u=>u==="PV"||(isPresale(u)&&onbDone(u));
 const needNames=b=>[...new Set(b.map(x=>short(BY[x])))];   /* steps to finish first, each name once */
 /* Settings OnboardingDates, one line per batch: batch Monday | Day 2 date | Day 1 Meet | Day 2 Meet. No line: Day 2 is Tuesday and the links are the steps' own. (onbDayAt in the server's util.js) */
 const onbLine=b=>{const mon=new Date(+b+7*36e5).toISOString().slice(0,10);return String((C0.settings||{}).OnboardingDates||"").split("\n").map(l=>l.split("|").map(s=>s.trim())).find(p=>p[0]===mon)||[]};
-const onbDayAt=(b,day)=>{const p=onbLine(b),d=day>1&&day<3&&/^\d{4}-\d{2}-\d{2}$/.test(p[1]||"")?Date.parse(p[1])-Date.parse(p[0]):(day-1)*DAY;return +b+d};
+const onbDayAt=(b,day)=>{if(day>2)return onbDayAt(b,day-1)+DAY;const p=onbLine(b),d=day>1&&day<3&&/^\d{4}-\d{2}-\d{2}$/.test(p[1]||"")?Date.parse(p[1])-Date.parse(p[0]):(day-1)*DAY;return +b+d};
 const meetOf=(b,it)=>{const l=b&&it.time?onbLine(b)[SB(it.s).day+1]:"";return /^https:\/\/meet\.google\.com\//.test(l||"")?l:it.meet||""};
 const dayAt=(u,it)=>u==="PV"||cOf(it)!=="onb"?0:onbDayAt(UBY[u].batch,SB(it.s).day);
 /* Version 2 (30 Dec 2026, owner; server: util.js onbEarly, LIVE_FROM): the steps before the first live training open as soon as the account exists; a live training opens at 09.00 on its day. */
 const afterLive=(it,seen={})=>it.pre.some(p=>{const x=BY[p];if(!x||seen[p])return false;seen[p]=1;return x.type==="live"||afterLive(x,seen)});
 const onbEarly=it=>cOf(it)==="onb"&&SB(it.s).days===1&&it.type!=="live"&&!afterLive(it);
 const LIVE_FROM=9*36e5;
-const openAt=(u,it)=>u==="PV"||cOf(it)!=="onb"||onbEarly(it)?0:dayAt(u,it)+(SB(it.s).days&&it.type==="live"?LIVE_FROM:0);
+const openAt=(u,it)=>u==="PV"||cOf(it)!=="onb"||onbEarly(it)?0:dayAt(u,it)+(SB(it.s).days&&it.type==="live"&&!it.micro?LIVE_FROM:0);
 const openTxt=(u,it)=>{const t=openAt(u,it),h=Math.floor((t+7*36e5)%DAY/36e5);return dayTxt(t)+(h?" at "+String(h).padStart(2,"0")+".00":"")};
 const timeLock=(u,it)=>!PCOPY_ANY&&PFREE.i!==it.id&&pNow()<openAt(u,it);
 const onbV2=u=>{const L=cSessU(u,"onb");return L.length>0&&L.every(S=>S.days)};
-const onbWhen=u=>onbV2(u)?`Day 1 opens on ${dayTxt(UBY[u].batch)} and Day 2 on ${dayTxt(onbDayAt(UBY[u].batch,2))}.`:"Sessions 1\u20132 open on your batch's Monday and Sessions 3\u20134 on Tuesday.";
+const onbWhen=u=>onbV2(u)?`Day 1 opens on ${dayTxt(UBY[u].batch)}${cSessU(u,"onb").some(S=>S.days===3)?`, Day 2 on ${dayTxt(onbDayAt(UBY[u].batch,2))} and Day 3 on ${dayTxt(onbDayAt(UBY[u].batch,3))}`:` and Day 2 on ${dayTxt(onbDayAt(UBY[u].batch,2))}`}.`:"Sessions 1\u20132 open on your batch's Monday and Sessions 3\u20134 on Tuesday.";
 const dayTxt=t=>dl(t,{weekday:"long",day:"numeric",month:"short"});
 const onbStarted=u=>u==="PV"||PCOPY_ANY||aoP(u)||pNow()>=UBY[u].batch;
 /* A course opens when the course in its OpensAfter is complete (Presale: after Academic Onboarding), or on the batch Monday. */
@@ -518,9 +524,9 @@ const cOpen=(u,c)=>{if(PFREE.c===c)return true;if(c==="onb")return onbStarted(u)
 const best=(u,id)=>{const a=ATT(u,id);return a.length?Math.max(...a.map(x=>x.pct)):null};
 const latest=(u,id)=>{const a=ATT(u,id);return a.length?a[a.length-1]:null};
 const lastAct=u=>{const l=DB.log[u];return l&&l.length?Math.max(...l.map(x=>x.t)):null};
-const req=it=>isExtra(it)?"Watch any time":it.type==="module"&&it.film?"Watch to the end":it.type==="module"&&it.time?"Read every slide":it.rule==="passed_later"?"Pass "+pmLab(it)+" \u00b7 you can retake it later":it.hand&&it.live?(lvHands(it).length?"Hand in: "+lvHands(it).map(h=>h.l.replace(/\s*\(.*/,"")).join(", "):"Your trainer scores your demo"):it.rule==="self_confirmed"&&it.time?"In person or Google Meet":it.rule==="self_confirmed"?"Google Meet \u00b7 open it to join, then confirm":REQ[it.type];
+const req=it=>isExtra(it)?"Watch any time":it.micro?"Full lesson plan and teaching demonstration":it.type==="module"&&it.film?"Watch to the end":it.type==="module"&&it.time?"Read every slide":it.rule==="passed_later"?"Pass "+pmLab(it)+" \u00b7 you can retake it later":it.hand&&it.live?(lvHands(it).length?"Hand in: "+lvHands(it).map(h=>h.l.replace(/\s*\(.*/,"")).join(", "):"Your trainer scores your demo"):it.rule==="self_confirmed"&&it.time?"In person or Google Meet":it.rule==="self_confirmed"?"Google Meet \u00b7 open it to join, then confirm":REQ[it.type];
 const REQ={reflection:"Write a short reflection",task:"Hand in your work",sim:"Role-play \u00b7 outcome recorded by trainer",live:"Google Meet \u00b7 attendance recorded, doesn't lock the LMS",discussion:"Google Meet \u00b7 attendance recorded, doesn't lock the LMS",module:"Listen to the end",pre_test:"One attempt \u00b7 no pass mark",post_test:"Pass 80% \u00b7 retake only if below",check:"Pass 80% \u00b7 unlimited retakes"};
-const KN=x=>x&&x.film?"Video":x&&x.reading?"Reading slides":KIND[x&&x.type];
+const KN=x=>x&&x.micro?"Teaching demonstration":x&&x.film?"Video":x&&x.reading?"Reading slides":KIND[x&&x.type];
 const KIND={task:"Task",reflection:"Reflection",sim:"Simulation",live:"Live session",discussion:"Trainer discussion",module:"Slides with audio",practice:"Practice in your center",pre_test:"Pre-test",post_test:"Post-test",check:"Quiz"};
 
 const flags=u=>rm("fl|"+u,()=>flags0(u));
@@ -558,7 +564,7 @@ function status(u){
     if(flags(u).length) return ["c-bad","Needs attention"];
     return doneCount(u,c)?["c-progress",nm+" in progress"]:["","Not started"];
   }
-  if(onbFin(u)){
+  if(onbFin(u)&&(microOK(u)||DB.readiness[u])){
     if(!DB.readiness[u]) return ["c-warn","Awaiting readiness decision"];
     if(psrDone(u)) return ["c-done",TR(u,"PSR-5.2")?.o==="support"?"Presale: cleared with support":"Cleared for presale"];
     if(flags(u).length) return ["c-bad","Needs attention"];
